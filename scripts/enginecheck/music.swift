@@ -32,11 +32,11 @@ for core in Campaign.cores { check(!core.isBoss || MusicScore.taps(GridEngine(co
 // MARK: Mixer
 
 /// A track whose every layer is the same sine, a whole number of periods per bar.
-func tone(_ sector: MusicSector, _ hz: Double) -> LoopDeck {
+func tone(_ sector: MusicSector, _ hz: Double, phase: Double = 0) -> LoopDeck {
     LoopDeck(sector: sector, layers: MusicLayer.allCases.map { layer in
         let loop = LoopSamples(frames: layer.bars * LoopMixer.barFrames)
         for i in 0..<loop.frames {
-            let v = Int16(6000 * sin(2 * .pi * hz * Double(i) / LoopMixer.sampleRate))
+            let v = Int16(6000 * sin(2 * .pi * hz * Double(i) / LoopMixer.sampleRate + phase))
             loop.data[i * 2] = v; loop.data[i * 2 + 1] = v
         }
         return loop
@@ -70,7 +70,13 @@ play(2.6)
 check(mixer.collect() == .warden, "the next track is in within a bar")
 // While they swap, both tones sound at once. In phase that is twice as steep; a click would be far steeper.
 check(roughest(before, out.count) < steady * 2.1, "tracks change without a click")
+// The hardest case: a track that starts at the top of its wave. Without a rise this is 38 times as steep.
 var mark = out.count
+mixer.queue(tone(.kernel, unit * 420, phase: .pi / 2))
+play(2.6)
+check(mixer.collect() == .kernel && roughest(mark, out.count) < steady * 2.5, "a track that does not start at zero comes in without a click")
+print(String(format: "       steepest step %.2f times the steady tone", roughest(mark, out.count) / steady))
+mark = out.count
 mixer.set(score: score, volume: 0.5, slow: 1); play(1)
 mixer.set(score: score, volume: 0.5, slow: 0); play(1.5)
 check(roughest(mark, out.count) < steady * 1.6, "slow motion in and out without a click")

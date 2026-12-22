@@ -3,6 +3,13 @@
 Append-only record of completed runs (newest first). This file — not commit
 prefixes — is the sole record of what's done.
 
+## Run #118 — Sound: silent music costs nothing, softer track changes (2026-12-22)
+- With the music slider at 0, or when the audio engine cannot start, `Soundtrack` decoded the same track again every
+  4 seconds. It now remembers what it handed to the mixer: 0.6 s of CPU per 12 s became 0.02 s (measured on a Mac).
+- A new track rises over 3 ms (`LoopMixer.rise`), so a loop that does not start at zero gives no step. The jump at the
+  switch between the real tracks went from 0.04-0.09 to 0.01-0.03. New check for it in `music`.
+- Not checked: starting the app, and how it sounds on a real iPhone.
+
 ## Run #117 — Sound: everything in outrun (2026-12-22)
 Maintainer on the first set: not cyberpunk synth enough, and the effects should fit better. Liked "Nightdrive" (outrun)
 best of three directions on the listening page.

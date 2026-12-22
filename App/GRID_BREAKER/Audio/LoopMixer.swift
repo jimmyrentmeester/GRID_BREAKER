@@ -37,6 +37,8 @@ final class LoopMixer: @unchecked Sendable {
     static let barFrames = 98_000
     private static let count = MusicLayer.allCases.count
     private static let block = 64
+    /// A new track rises over this many frames (3 ms): too short to soften a kick, enough to not click.
+    private static let rise: Float = 128
 
     /// The wishes. Only touched while holding the lock.
     private struct Wishes {
@@ -59,6 +61,7 @@ final class LoopMixer: @unchecked Sendable {
     private var position = 0.0
     private var fadingPosition = 0.0
     private var fade: Float = 0
+    private var risen: Float = 1
     private var rate = 1.0
     private let level: UnsafeMutablePointer<Float>
     private var volume: Float = 0
@@ -168,22 +171,25 @@ final class LoopMixer: @unchecked Sendable {
                 deck = wish.next
                 wish.next = nil
                 position = 0
+                risen = 0
             }
         }
         guard let deck else { return }
 
+        let up = min(1, risen + Float(n) / Self.rise)
         for layer in 0..<Self.count {
             let from = level[layer], to = wish.gains[layer]
             var end = from + (to - from) * Float(1 - exp(-dt * (to > from ? 8 : 2.6)))
             if abs(to - end) < 0.0005 { end = to }
             level[layer] = end
             if from == 0 && end == 0 { continue }
-            Self.add(deck.layers[layer], at: position, rate: rate, n, from, end, left, right)
+            Self.add(deck.layers[layer], at: position, rate: rate, n, from * risen, end * up, left, right)
             if let fading {
                 let gone = max(0, fade - Float(dt / 0.06))
                 Self.add(fading.layers[layer], at: fadingPosition, rate: rate, n, from * fade, end * gone, left, right)
             }
         }
+        risen = up
         position += rate * Double(n)
         if fading != nil {
             fadingPosition += rate * Double(n)

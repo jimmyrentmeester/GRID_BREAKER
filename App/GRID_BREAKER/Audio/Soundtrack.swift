@@ -13,6 +13,9 @@ final class Soundtrack {
     let node: AVAudioSourceNode
     private let mixer = LoopMixer()
     private var loading: MusicSector?
+    /// Handed to the mixer, but not heard yet. While the music is silent or the engine is
+    /// stopped that can take forever, and decoding the same track again would not help.
+    private var queued: MusicSector?
     private var timer: Timer?
 
     /// The files repeat themselves this many frames past both ends. See `scripts/sound/pack.py`.
@@ -54,12 +57,16 @@ final class Soundtrack {
     /// Is the right track playing? If not, fetch it; the mixer brings it in on the bar.
     private func look() {
         let playing = mixer.collect()
-        guard enabled, loading == nil, playing != score.sector else { return }
+        if playing == queued { queued = nil }
+        guard enabled, loading == nil, playing != score.sector, queued != score.sector else { return }
         let sector = score.sector
         loading = sector
         Task.detached(priority: .userInitiated) { [mixer] in
             let deck = Self.load(sector)
-            if let deck { mixer.queue(deck) }
+            if let deck {
+                mixer.queue(deck)
+                await MainActor.run { self.queued = sector }
+            }
             // Leave room for the bar line to pass before looking again. A file that cannot
             // be read is not worth trying ten times a second either.
             try? await Task.sleep(for: .seconds(deck == nil ? 30 : 4.2))
