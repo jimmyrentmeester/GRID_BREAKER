@@ -169,7 +169,7 @@ struct CyberdeckView: View {
             if let p = pending {
                 let lvl = p.currentLevel(in: store.cyberdeck)
                 ConfirmDialog(title: "Confirm purchase",
-                              message: "\(p.title) → Lv \(lvl + 1)\n\(p.cost(atLevel: lvl)) CR",
+                              message: "\(p.title) → Lv \(lvl + 1)\n\(p.cost(atLevel: lvl).formatted()) CR",
                               onConfirm: {
                                   let ok = store.purchase(p)
                                   pending = nil
@@ -525,21 +525,21 @@ struct CosmeticsView: View {
 
             if let p = pending {
                 ConfirmDialog(title: "Confirm purchase",
-                              message: "\(p.name) palette\n\(p.cost) CR",
+                              message: "\(p.name) palette\n\(p.cost.formatted()) CR",
                               confirmLabel: "Buy and equip",
                               onConfirm: { purchaseAndEquip(p); pending = nil },
                               onCancel: { pending = nil; endPreview() })
             }
             if let t = pendingTrail {
                 ConfirmDialog(title: "Confirm purchase",
-                              message: "\(t.name) trail\n\(t.cost) CR",
+                              message: "\(t.name) trail\n\(t.cost.formatted()) CR",
                               confirmLabel: "Buy and equip",
                               onConfirm: { purchaseAndEquipTrail(t); pendingTrail = nil },
                               onCancel: { pendingTrail = nil })
             }
             if let g = pendingGlyphs {
                 ConfirmDialog(title: "Confirm purchase",
-                              message: "\(g.name) glyphs\n\(g.cost) CR",
+                              message: "\(g.name) glyphs\n\(g.cost.formatted()) CR",
                               confirmLabel: "Buy and equip",
                               onConfirm: { purchaseAndEquipGlyphs(g); pendingGlyphs = nil },
                               onCancel: { pendingGlyphs = nil })
@@ -701,7 +701,7 @@ private struct TrailRow: View {
                     Text(skin.name)
                         .font(.neonBody(15, .bold))
                         .foregroundStyle(NeonTheme.textPrimary)
-                    Text(equipped ? "Equipped" : owned ? "Owned" : (lockGoal ?? "\(skin.cost) CR"))
+                    Text(equipped ? "Equipped" : owned ? "Owned" : (lockGoal ?? "\(skin.cost.formatted()) CR"))
                         .font(.neonBody(12))
                         .foregroundStyle(equipped ? skin.color() : NeonTheme.textDim)
                 }
@@ -868,7 +868,7 @@ private struct GlyphRow: View {
                     Text(set.name)
                         .font(.neonBody(15, .bold))
                         .foregroundStyle(NeonTheme.textPrimary)
-                    Text(equipped ? "Equipped" : (owned ? "Owned" : "\(set.cost) CR"))
+                    Text(equipped ? "Equipped" : (owned ? "Owned" : "\(set.cost.formatted()) CR"))
                         .font(.neonBody(12))
                         .foregroundStyle(equipped ? NeonTheme.cyan : NeonTheme.textDim)
                 }
@@ -1012,7 +1012,7 @@ private struct PaletteRow: View {
                     Text(palette.name)
                         .font(.neonBody(15, .bold))
                         .foregroundStyle(NeonTheme.textPrimary)
-                    Text(equipped ? "Equipped" : owned ? "Owned" : (lockGoal ?? "\(palette.cost) CR"))
+                    Text(equipped ? "Equipped" : owned ? "Owned" : (lockGoal ?? "\(palette.cost.formatted()) CR"))
                         .font(.neonBody(12))
                         .foregroundStyle(equipped ? palette.primary : NeonTheme.textDim)
                 }
