@@ -351,7 +351,9 @@ static float4 drawNode(float2 uv, float seed, float3 c, float4 prm, float extra,
             q.a = max(q.a, alpha);
             if (i > 0) continue;
             float2 dir = float2(-sin(t), cos(t)), across = float2(-dir.y, dir.x), e = p - at - dir * .10;
-            q.rgb = mix(q.rgb, float3(2.4), ss(.075, .050, min(length(e - across * .10), length(e + across * .10))));
+            float2 pupil = e - dir * .025;
+            q.rgb = mix(q.rgb, float3(2.2), ss(.088, .065, min(length(e - across * .105), length(e + across * .105))));
+            q.rgb = mix(q.rgb, float3(0), ss(.052, .030, min(length(pupil - across * .105), length(pupil + across * .105))));
         }
     }
 

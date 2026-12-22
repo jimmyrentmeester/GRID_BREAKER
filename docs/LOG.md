@@ -16,6 +16,9 @@ clearer daemon kinds.
   (`breachSeenKinds`, tolerant decode).
 - **Breaking**: every kind falls apart in its own way, and the core comes apart in real crystal pieces.
 - Rules and balance numbers of `BreachEngine` did not change. New check: `scripts/enginecheck/run.sh tempo`.
+- Checked on an iPhone 17 simulator (iOS 27.3), playing by itself: all kinds in three palettes and in Fever, every slow-motion
+  moment, lessons 4 and 6. 60 fps at full quality there. All 12 engine checks pass.
+- Pending (maintainer): sound, haptics and frame rate on a real iPhone.
 - Looked at on a fresh iPhone 17 simulator with a throwaway copy that plays by itself. Fixed: the white flash of a
   breaking core and the red one at game over faded in slowed time and hid the picture; the core burst melted
   into one white ball over the shards; DATA CACHE ran off the screen in the outer columns.
