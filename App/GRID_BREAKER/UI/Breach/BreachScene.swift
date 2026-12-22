@@ -322,6 +322,10 @@ final class BreachScene {
         onCue(.coreBreached)
     }
 
+    private static func tumble(_ reach: Float) -> SIMD3<Float> {
+        SIMD3(Float.random(in: -reach...reach), Float.random(in: -reach...reach), Float.random(in: -reach...reach))
+    }
+
     /// The core comes apart in real pieces, and a few of them fly right past you.
     private func shatterCore() {
         let radius = Float(layout.coreRadius)
@@ -329,7 +333,7 @@ final class BreachScene {
             let a = Float(i) * 2.4, out = Vec(cos(a), sin(a)), close = i % 5 == 0
             let speed = Float.random(in: 220...640)
             shards.append(Shard(p: core + out * radius * .random(in: 0.1...0.8), v: out * speed,
-                                angle: .random(in: -3...3), spin: .random(in: -7...7),
+                                angle: Self.tumble(3), spin: Self.tumble(7),
                                 size: radius * .random(in: 0.10...0.34),
                                 tint: [colors.primary, colors.secondary, Colors.white, colors.accent][i % 4],
                                 life: .random(in: 0.8...1.5), gravity: 260, grow: close && !calm ? 3.2 : 0.4))
@@ -341,7 +345,7 @@ final class BreachScene {
         func chip(_ tint: Tint, _ size: Float, up: Float, gravity: Float, life: Float) {
             guard shards.count < 60 else { return }
             shards.append(Shard(p: p, v: Vec(.random(in: -190...190), .random(in: -1...0.35) * up),
-                                angle: .random(in: -3...3), spin: .random(in: -9...9),
+                                angle: Self.tumble(3), spin: Self.tumble(9),
                                 size: cellSize * size * .random(in: 0.7...1.3), tint: tint, life: life, gravity: gravity))
         }
         let few = calm ? 1 : 3
