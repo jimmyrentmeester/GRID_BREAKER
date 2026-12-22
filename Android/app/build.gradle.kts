@@ -5,7 +5,7 @@ plugins {
 
 android {
     namespace = "nl.gridbreaker"
-    compileSdk = 37
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
     defaultConfig {
         applicationId = "nl.gridbreaker.app"
         minSdk = 26
