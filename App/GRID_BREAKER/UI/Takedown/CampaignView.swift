@@ -420,12 +420,18 @@ private struct BriefingPage: View {
         let got = save.stars(job)
         return VStack(alignment: .leading, spacing: 8) {
             JobExample(job: job, isEasier: !up.isEmpty).frame(height: example).padding(.bottom, 4)
-            Text("\(job.corp.name) \(job.isBoss ? "boss" : "job")")
-                .font(.neonBody(14, .semibold)).foregroundStyle(job.corp.color)
-            Text(job.name).font(.neonTitle(32)).foregroundStyle(NeonTheme.textPrimary)
-                .lineLimit(1).minimumScaleFactor(0.6)
-                .shadow(color: job.corp.color, radius: 16)
-                .accessibilityAddTraits(.isHeader)
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("\(job.corp.name) \(job.isBoss ? "boss" : "job")")
+                        .font(.neonBody(14, .semibold)).foregroundStyle(job.corp.color)
+                    Text(job.name).font(.neonTitle(32)).foregroundStyle(NeonTheme.textPrimary)
+                        .lineLimit(1).minimumScaleFactor(0.6)
+                        .shadow(color: job.corp.color, radius: 16)
+                        .accessibilityAddTraits(.isHeader)
+                }
+                Spacer(minLength: 0)
+                if job.isBoss && save.isDone(job) { alertSwitch }
+            }
             Text(job.verb).font(.neonTitle(18)).foregroundStyle(NeonTheme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 14) {
@@ -477,6 +483,18 @@ private struct BriefingPage: View {
             .minimumScaleFactor(0.8)
     }
 
+    /// For a boss you have beaten: every defence back online.
+    private var alertSwitch: some View {
+        Button { AudioEngine.shared.play(.uiTap); fullAlert.toggle() } label: {
+            NeonTag(text: save.fullAlert.contains(job.id) ? "Full alert, beaten" : "Full alert", tint: NeonTheme.danger, filled: fullAlert)
+                .fixedSize()
+                .contentShape(Rectangle().inset(by: -6))
+        }
+        .buttonStyle(TerminalButtonStyle())
+        .accessibilityLabel("Full alert: every defence back online")
+        .accessibilityAddTraits(fullAlert ? [.isButton, .isSelected] : .isButton)
+    }
+
     private var defences: some View {
         VStack(alignment: .leading, spacing: 6) {
             ForEach(job.corp.jobs.compactMap(\.defence)) { defence in
@@ -494,15 +512,6 @@ private struct BriefingPage: View {
                     .fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityElement(children: .combine)
-            }
-            if save.isDone(job) {
-                Button { AudioEngine.shared.play(.uiTap); fullAlert.toggle() } label: {
-                    NeonTag(text: save.fullAlert.contains(job.id) ? "Full alert, beaten" : "Full alert", tint: NeonTheme.danger, filled: fullAlert)
-                }
-                .buttonStyle(TerminalButtonStyle())
-                .frame(minHeight: 44)
-                .accessibilityLabel("Full alert: every defence back online")
-                .accessibilityAddTraits(fullAlert ? [.isButton, .isSelected] : .isButton)
             }
         }
     }
@@ -557,8 +566,9 @@ private struct JobExample: View {
         .overlay { CutCorner(16).stroke(job.corp.color.opacity(0.6), lineWidth: 1) }
         .overlay(alignment: .bottomLeading) {
             Text(isEasier ? "Example, defences down" : "Example").font(.neonBody(12, .bold)).foregroundStyle(job.corp.color)
-                .shadow(color: NeonTheme.background, radius: 3)
-                .padding(.leading, 10).padding(.bottom, 8)
+                .padding(.horizontal, 7).padding(.vertical, 3)
+                .background(NeonTheme.background.opacity(0.8))
+                .padding(.leading, 9).padding(.bottom, 6)
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)      // the steps below say the same in words

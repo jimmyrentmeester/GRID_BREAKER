@@ -121,6 +121,8 @@ final class BreachScene {
     var pulse = [Float](repeating: 0, count: 25)
 
     var time: Float = 0
+    private var headlineTime: Float = -1
+    private var headlineRow = 0
     var frameIndex = 0
     var cameraZ: Float = 0
     var warp: Float = 0
@@ -251,12 +253,12 @@ final class BreachScene {
             flash = 0.5
             flashTint = colors.accent
             wave(boardCenter, 1.6, speed: 900, life: 0.9)
-            say("FEVER", at: headline, colors.accent, 46, 1.3, rise: 14)
+            say("FEVER", at: nextHeadline(), colors.accent, 46, 1.3, rise: 14)
         case .rebooted:
             flash = 0.7
             flashTint = Colors.white
             wave(boardCenter, 2, speed: 900, life: 1)
-            say("REBOOTED", at: headline, Colors.white, 34, 1.3, rise: 14)
+            say("REBOOTED", at: nextHeadline(), Colors.white, 34, 1.3, rise: 14)
         case .gameOver:
             flash = 0.6
             flashTint = Colors.danger
@@ -314,7 +316,7 @@ final class BreachScene {
         let last = center(blast.cells.last ?? 0)
         let big = blast.good && (count >= 5 || blast.circuit)
         if blast.clutch && blast.note.isEmpty {
-            say("CLUTCH ×1.5", at: headline, colors.accent, 30, 1.1, rise: 14)
+            say("CLUTCH ×1.5", at: nextHeadline(), colors.accent, 30, 1.1, rise: 14)
         }
         schedule(end * 0.6) { [weak self] in
             guard let self else { return }
@@ -322,7 +324,7 @@ final class BreachScene {
                 18 + CGFloat(min(26, Double(count) * 3.2))) }
             if !blast.note.isEmpty {
                 let over = inPoints && blast.gain > 0
-                say(blast.note, at: over ? headline : last - Vec(0, 26), blast.good ? colors.accent : Tint(1, 0.62, 0.68),
+                say(blast.note, at: over ? nextHeadline() : last - Vec(0, 26), blast.good ? colors.accent : Tint(1, 0.62, 0.68),
                     blast.good ? 25 : 19, 1, rise: over ? 12 : 50)
             }
             if big {
@@ -333,9 +335,9 @@ final class BreachScene {
             }
             guard !blast.clutch, state.rule == nil else { return }
             if blast.circuit {
-                say("CLOSED CIRCUIT", at: headline, colors.accent, 26, 1.1, rise: 12)
+                say("CLOSED CIRCUIT", at: nextHeadline(), colors.accent, 26, 1.1, rise: 12)
             } else if count >= 7 {
-                say(count >= 10 ? "GOD CHAIN" : "MEGA CHAIN", at: headline, colors.primary, 26, 1, rise: 12)
+                say(count >= 10 ? "GOD CHAIN" : "MEGA CHAIN", at: nextHeadline(), colors.primary, 26, 1, rise: 12)
             }
         }
         if breached { schedule(end + 0.32) { [weak self] in
@@ -460,7 +462,12 @@ final class BreachScene {
     var cellSize: Float { Float(layout.cellSize(columns)) }
     var core: Vec { Vec(layout.core) }
     var boardCenter: Vec { Vec(CGPoint(x: layout.board.midX, y: layout.board.midY)) }
-    var headline: Vec { Vec(CGPoint(x: layout.board.midX, y: layout.headlineY)) }
+    /// The place for a big word. One that follows quickly goes above the last, so both can be read.
+    func nextHeadline() -> Vec {
+        headlineRow = time - headlineTime < 0.9 ? (headlineRow + 1) % 3 : 0
+        headlineTime = time
+        return Vec(CGPoint(x: layout.board.midX, y: layout.headlineY - 38 * CGFloat(headlineRow)))
+    }
     func center(_ cell: Int) -> Vec { Vec(layout.center(of: cell, columns: columns)) }
 
     func tint(_ kind: BreachKind) -> Tint {

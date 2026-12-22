@@ -151,7 +151,7 @@ extension BreachScene {
     }
 
     private func headlineSay(_ text: String, _ tint: Tint, _ size: CGFloat = 28) {
-        say(text, at: headline, tint, size, 1.15, rise: 14)
+        say(text, at: nextHeadline(), tint, size, 1.15, rise: 14)
     }
 
     // MARK: What a rule reports
@@ -218,8 +218,7 @@ extension BreachScene {
                 headlineSay("HEART EXPOSED", Self.bareHeart)
             }
         case .regrown:
-            // Above the word for the hit that often closes it.
-            say("IT GROWS BACK", at: headline - Vec(0, 38), colors.worm, 24, 1.15, rise: 14)
+            headlineSay("IT GROWS BACK", colors.worm, 24)
         case .fed:
             ring(core, colors.worm, radius: radius * 1.8, life: 0.6)
             headlineSay("FED BY ITS BROOD", colors.worm, 20)
