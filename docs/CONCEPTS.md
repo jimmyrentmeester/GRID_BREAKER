@@ -17,6 +17,8 @@ Numbers live in `Core/Models/BreachConfig.swift`.
 - **Trace**: a lane lights up, then fires. **Clutch**: let go just before it does, for extra damage.
 - **Closed circuit**: a line of four or more that ends where it began. Burns every firewall.
 - **Overkill**: leftover damage carries into the next core, up to a cap.
+- **Fever** in BREACH: more damage, no hazards, RAM drains at half speed. It carries over to the next layer. The pace to
+  keep: a core takes a good player about three lines or more, also in Fever.
 - **Slow motion**: time bends around a dodge, a clutch, a huge line, a breaking core and the last second of
   RAM. Numbers live in `Core/Engine/BreachTempo.swift`.
 - **Kinds**, told apart by shape and movement first, colour second: *daemon* a crystal, *armored* a cube with two
