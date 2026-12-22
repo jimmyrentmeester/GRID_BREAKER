@@ -453,7 +453,14 @@ struct RunPause<Details: View>: View {
             // A long run collects more exploits than a small screen has room for.
             ViewThatFits(in: .vertical) {
                 VStack(alignment: .leading, spacing: 14) { details }
-                ScrollView { VStack(alignment: .leading, spacing: 14) { details } }.scrollIndicators(.hidden)
+                ScrollView { VStack(alignment: .leading, spacing: 14) { details }.padding(.bottom, 30) }
+                    .scrollIndicatorsFlash(onAppear: true)
+                    .mask {          // the last row fades out: there is more below
+                        VStack(spacing: 0) {
+                            Color.black
+                            LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 34)
+                        }
+                    }
             }
             .layoutPriority(1)
             NeonCTA(title: "Resume", action: onResume).padding(.top, 8)

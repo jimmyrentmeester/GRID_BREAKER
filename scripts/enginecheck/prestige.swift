@@ -43,7 +43,7 @@ check(Prestige.dailyStreak(7).goal == "7-day Daily streak", "goal label for .dai
 check(Prestige.stars(24).progressLabel(totalStars: 18, campaignProgress: 0, dailyStreak: 0) == "18/24★", "progress 18/24★")
 check(Prestige.stars(24).progressLabel(totalStars: 99, campaignProgress: 0, dailyStreak: 0) == "24/24★", "progress clamps at the goal")
 check(Prestige.campaignComplete.progressLabel(totalStars: 0, campaignProgress: 5, dailyStreak: 0) == "5/\(Campaign.count)", "progress 5/\(Campaign.count) cores")
-check(Prestige.dailyStreak(7).progressLabel(totalStars: 0, campaignProgress: 0, dailyStreak: 3) == "3/7 DAYS", "progress 3/7 days")
+check(Prestige.dailyStreak(7).progressLabel(totalStars: 0, campaignProgress: 0, dailyStreak: 3) == "3/7 days", "progress 3/7 days")
 
 // MARK: the star economy — the ladder can actually pay out every threshold
 check(maxStars == 48, "16 cores × 3★ = 48 obtainable stars (thresholds 12/24/48 all reachable)")
