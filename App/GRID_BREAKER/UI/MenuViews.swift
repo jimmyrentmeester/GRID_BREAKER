@@ -1522,7 +1522,6 @@ struct SettingsView: View {
     }
 }
 
-/// A labelled ON/OFF preference toggle (tap to flip).
 /// One track of the soundtrack: listen to it on the left, on or off on the right.
 private struct TrackRow: View {
     let track: MusicSector
@@ -1533,10 +1532,10 @@ private struct TrackRow: View {
 
     private var about: String {
         switch track {
-        case .skyline:  return "Night drive along the coast"
-        case .undertow: return "Electro funk in the side streets"
+        case .skyline:  return "Coastal night drive"
+        case .undertow: return "Side-street electro"
         case .kernel:   return "The chase"
-        case .warden:   return "Slow and huge, plays for every boss"
+        case .warden:   return "Slow, huge, for bosses"
         }
     }
 
@@ -1573,6 +1572,7 @@ private struct TrackRow: View {
     }
 }
 
+/// A labelled ON/OFF preference toggle (tap to flip).
 private struct SettingToggleRow: View {
     let label: String
     let systemImage: String
