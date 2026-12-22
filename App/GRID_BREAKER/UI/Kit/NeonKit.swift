@@ -209,6 +209,18 @@ struct Scrim: View {
     }
 }
 
+/// The last row of a scrolling text fades out: there is more below.
+struct FadesOut: ViewModifier {
+    func body(content: Content) -> some View {
+        content.mask {
+            VStack(spacing: 0) {
+                Color.black
+                LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 34)
+            }
+        }
+    }
+}
+
 struct RunStat: View {
     let label: String
     let value: Int

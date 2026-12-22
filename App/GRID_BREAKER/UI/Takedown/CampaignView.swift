@@ -382,7 +382,9 @@ private struct BriefingPage: View {
             ViewThatFits(in: .vertical) {
                 content(example: 330)
                 content(example: 270)
-                ScrollView { content(example: 250) }
+                ScrollView { content(example: 250).padding(.bottom, 30) }
+                    .scrollIndicatorsFlash(onAppear: true)
+                    .modifier(FadesOut())
             }
             .frame(maxHeight: .infinity, alignment: .bottom)
             NeonCTA(title: "Jack in", tint: job.corp.color, action: onStart)
