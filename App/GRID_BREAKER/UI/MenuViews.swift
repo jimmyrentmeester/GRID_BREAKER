@@ -818,31 +818,18 @@ private struct IconRow: View {
     }
 }
 
-/// A small vector rendition of the app icon (chevron + cursor block) — the real
-/// appiconset PNGs aren't loadable by name, and a crisp vector reads better anyway.
-/// Colors are the icon's own (palette-independent, like the icon itself).
+/// The app icon in the shop. The appiconset images can't be loaded by name, so
+/// `scripts/makeicon.py` writes a small copy next to them.
 private struct MiniIconPreview: View {
     let gold: Bool
 
     var body: some View {
-        ZStack {
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(gold ? Color(red: 0.07, green: 0.05, blue: 0.015)
-                           : Color(red: 0.035, green: 0.04, blue: 0.085))
-            HStack(spacing: 3.5) {
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 14, weight: .heavy))
-                    .foregroundStyle(gold ? Color(red: 1.00, green: 0.83, blue: 0.30)
-                                          : Color(red: 0.20, green: 0.95, blue: 1.00))
-                RoundedRectangle(cornerRadius: 2.5)
-                    .fill(gold ? Color(red: 1.00, green: 0.95, blue: 0.75)
-                               : Color(red: 1.00, green: 0.20, blue: 0.80))
-                    .frame(width: 9, height: 9)
-            }
-        }
-        .frame(width: 40, height: 40)
-        .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous)
-            .stroke(Color.white.opacity(0.16), lineWidth: 1))
+        Image(gold ? "AppIconMonolithPreview" : "AppIconPreview")
+            .resizable()
+            .frame(width: 44, height: 44)
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .stroke(Color.white.opacity(0.16), lineWidth: 1))
     }
 }
 

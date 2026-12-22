@@ -3,6 +3,14 @@
 Append-only record of completed runs (newest first). This file — not commit
 prefixes — is the sole record of what's done.
 
+## Run #114 — New app icon: the split crystal (2026-12-22)
+- Replaces the `>_` prompt: a core crystal cut in two by the line you draw, over the tunnel. Same objects
+  as BREACH, cyan and magenta as before.
+- Each icon now has its own dark and tinted version. Monolith Gold got the same composition in gold.
+- `scripts/makeicon.py` (numpy, Pillow) replaces `makeicon.swift` and writes the whole set, including the
+  small previews in the shop. Checked at 180 down to 29 px.
+- Not updated: store screenshots and the landing page still show the old icon.
+
 ## Run #113 — BREACH: fixes from the first iPhone test (2026-12-22)
 - Settings: Back sat at the end of the scrolling list, out of sight on an iPhone 17. Title and Back now stay
   in place and only the settings scroll. Every other screen already worked that way (checked in code).
