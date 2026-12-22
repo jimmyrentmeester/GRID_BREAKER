@@ -21,11 +21,13 @@ CORE=(
   App/GRID_BREAKER/Core/Models/BreachTraining.swift
   App/GRID_BREAKER/Core/Engine/BreachEngine.swift
   App/GRID_BREAKER/Core/Engine/BreachTempo.swift
+  App/GRID_BREAKER/Core/Models/Takedown.swift
+  App/GRID_BREAKER/Core/Engine/TakedownRules.swift
   App/GRID_BREAKER/Core/Models/MusicScore.swift
   App/GRID_BREAKER/Audio/LoopMixer.swift
 )
 
-checks=("${@:-daemonset dmz escalation ramp campaignboss stars prestige feverdur modifiers breach training save tempo music}")
+checks=("${@:-daemonset dmz escalation ramp campaignboss stars prestige feverdur modifiers breach takedown training save tempo music}")
 status=0
 for name in ${checks[@]}; do
   src="scripts/enginecheck/${name}.swift"

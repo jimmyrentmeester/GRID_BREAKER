@@ -1,9 +1,11 @@
 import Foundation
 
-/// The five things that can sit on a BREACH grid. The raw value doubles as the
-/// shape index the renderer uses, so the order is part of the contract.
+/// Everything that can sit on a BREACH grid: five kinds in a run, and the pieces that
+/// campaign rules add. The raw value doubles as the shape index the renderer uses, so
+/// the order is part of the contract.
 enum BreachKind: Int, Sendable, Equatable {
     case daemon, armored, cache, firewall, worm
+    case packet, port, segment, key, bar, ice
 
     var title: String {
         switch self {
@@ -12,13 +14,19 @@ enum BreachKind: Int, Sendable, Equatable {
         case .cache:    return "DATA CACHE"
         case .firewall: return "FIREWALL"
         case .worm:     return "WORM"
+        case .packet:   return "PACKET"
+        case .port:     return "PORT"
+        case .segment:  return "SEGMENT"
+        case .key:      return "KEY"
+        case .bar:      return "GOLD"
+        case .ice:      return "ICE"
         }
     }
 
     /// One line for the first time you meet it in a run. A daemon needs none.
     var introduction: String? {
         switch self {
-        case .daemon:   return nil
+        case .daemon, .packet, .port, .segment, .key, .bar, .ice: return nil
         case .armored:  return "Link two others first, then this one"
         case .cache:    return "Pays the most, leaves the soonest"
         case .firewall: return "Cuts your line. Draw around it"
@@ -184,7 +192,9 @@ struct BreachConfig: Sendable {
         case .armored:  return 25
         case .cache:    return 40
         case .worm:     return 20
-        case .firewall: return 0
+        case .firewall, .packet, .port, .ice: return 0
+        case .segment:  return 15
+        case .key, .bar: return 20
         }
     }
 }

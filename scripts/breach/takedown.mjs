@@ -100,16 +100,18 @@ export class Takedown extends Breach{
   this.job=j;this.weapon=weapon;this.up=new Set(defences);this.ex={...ex};
   this.ramMax+=5*this.lv('buffer');this.ram=this.ramMax;
   this.layer=j.tier;this.cols=j.cols;this.cool=new Array(this.cells).fill(0);this.ghosts=this.lv('ghost');
-  this.coreMax=this.core=j.goal;this.focus=0;this.stasis=weapon==='stasis';this.rule=RULES[j.rule](this)}
+  this.coreMax=this.core=j.goal;this.focus=0;this.stasis=weapon==='stasis';this.healing=0;this.rule=RULES[j.rule](this)}
  get isBoss(){return !!this.job?.boss}
  // pieces that belong to the rule do not count as daemons, so the board stays equally full
  target(){return super.target()+this.nodes.filter(n=>n.fixed&&n.kind!=='firewall').length}
  center(cell){return[cell%this.cols+.5,Math.floor(cell/this.cols)+.5]}
  piece(cell,kind,more={}){this.clear(cell);const n={id:this.nextID++,cell,kind,life:FOREVER,max:FOREVER,linked:false,shell:false,hop:FOREVER,age:0,fixed:true,...more};this.nodes.push(n);return n}
  clear(cell){const n=this.at(cell);if(!n)return;this.chain=this.chain.filter(id=>id!==n.id);this.nodes.splice(this.nodes.indexOf(n),1)}
+ /** Healing builds up in whole points, so the core stays an integer. */
+ mend(x){this.healing+=x;const n=Math.floor(this.healing);this.healing-=n;this.core=Math.min(this.coreMax,this.core+n)}
  /** Runs `f` while the rule's loose pieces are off the board, so no exploit or loop can eat them. */
  shelter(f){const keep=this.nodes.filter(n=>n.fixed&&!n.linked);this.nodes=this.nodes.filter(n=>!keep.includes(n));const r=f();this.nodes.push(...keep);return r}
- checkRAM(){return this.shelter(()=>super.checkRAM())}
+ checkRAM(){return this.ram>0||this.phase!=='play'?[]:this.shelter(()=>super.checkRAM())}
  slowed(){return this.weapon==='overseer'&&this.holding&&this.chain.length>=5&&this.focus<.8}
  tick(dt){if(dt<=0||this.phase==='won'||this.phase==='over')return[];
   if(this.phase==='breach'){this.phaseT+=dt;if(this.phaseT<this.c.breachTime)return[];this.phase='won';return[{t:'won'}]}
@@ -310,7 +312,7 @@ const RULES={
     if(open>0){open-=dt;if(open<=0){open=0;main=rise();if(main)ev.push({t:'rise',round})}}else if(!main){main=rise();if(main)ev.push({t:'rise',round})}
     else if(up.has('brood')){call+=dt;if(call>=6&&S.list.length<2){call=0;const s=S.grow(2,{step:.8});if(s)ev.push({t:'hatch',cell:g.node(s.ids[0]).cell})}
      // a hatchling left alone feeds the body
-     const kid=S.list.find(s=>s!==main&&s.age>7);if(kid&&!kid.ids.some(id=>g.node(id).linked)){for(const id of kid.ids)g.clear(g.node(id).cell);S.list=S.list.filter(s=>s!==kid);g.core=Math.min(g.coreMax,g.core+g.coreMax*.05);ev.push({t:'heal'})}}
+     const kid=S.list.find(s=>s!==main&&s.age>7);if(kid&&!kid.ids.some(id=>g.node(id).linked)){for(const id of kid.ids)g.clear(g.node(id).cell);S.list=S.list.filter(s=>s!==kid);g.mend(g.coreMax*.05);ev.push({t:'heal'})}}
     return[...ev,...S.tick(dt)]},
    hit(d,nodes){const r=S.settle(nodes),cut=r.find(o=>o.s===main);
     if(cut?.dead){main=null;open=7;return{gain:d.dmg,note:'',ev:[{t:'expose',round}]}}
@@ -333,7 +335,7 @@ const RULES={
   return{lock:K,get open(){return open},get stage(){return stage},enter:n=>K.enter(n),before:()=>K.before(),
    tick(dt){const ev=[];
     if(open>0){open-=dt;if(open<=0){open=0;g.c.cache=usual;K.deal(4+stage);ev.push({t:'shut'})}}
-    else{ev.push(...K.tick(dt));if(up.has('interest'))g.core=Math.min(g.coreMax,g.core+g.coreMax*.006*dt)}
+    else{ev.push(...K.tick(dt));if(up.has('interest'))g.mend(g.coreMax*.006*dt)}
     if(up.has('tripwires'))ev.push(...W.tick(dt));return ev},
    hit(d,nodes){if(K.opened(nodes)){open=7.5;g.c.cache=.45;for(const n of g.nodes)if(n.kind==='daemon'&&!n.linked)n.kind='cache';return{gain:d.dmg,note:'',ev:[{t:'vault'}]}}
     if(open<=0)return{gain:0,note:'LOCKED',good:false};
@@ -351,7 +353,7 @@ const RULES={
   return{ice:up.has('armour')?I:null,floor:up.has('drift')?F:null,cold:up.has('snaps')?C:null,get heat(){return heat},get warm(){return heat?1-t/hold():0},get stage(){return stage},get power(){return 1+.5*heat},
    enter:n=>I.enter(n),
    tick(dt){const ev=[];t+=dt;if(heat>0&&t>=hold()){t=0;heat--;ev.push({t:'cool',heat})}
-    if(!heat&&t>2)g.core=Math.min(g.coreMax,g.core+g.coreMax*.008*dt);
+    if(!heat&&t>2)g.mend(g.coreMax*.008*dt);
     if(up.has('armour'))ev.push(...I.tick(dt));if(up.has('drift'))ev.push(...F.tick(dt));if(up.has('snaps'))ev.push(...C.tick(dt));if(stage>0)ev.push(...W.tick(dt));return ev},
    hit(d){const r=up.has('armour')?I.blast(d):{ev:[]},soak=Math.max(.4,1-.1*I.count),m=C.take(),gain=d.dmg*(1+.5*heat)*soak*m,left=g.core-gain,next=left<g.coreMax*.33?2:left<g.coreMax*.66?1:0,ev=[...r.ev];
     if(d.n>=3){heat=Math.min(4,heat+1);t=0;ev.push({t:'burn',heat})}

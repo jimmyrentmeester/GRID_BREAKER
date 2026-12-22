@@ -14,6 +14,11 @@ struct BreachNode: Identifiable, Sendable, Equatable {
     /// Armored only: the shell is still closed.
     var shell: Bool
     var hop: Double
+    /// Put there by a campaign rule, which is also the only one to take it away.
+    var isFixed = false
+    /// Gold bar: what it is worth. Ice: blasts it can still take.
+    var value = 0
+    var age = 0.0
 
     var lifeFraction: Double { max(0, life / maxLife) }
 }
@@ -36,7 +41,7 @@ struct BreachStats: Sendable, Equatable {
     var clutches = 0
 }
 
-enum BreachPhase: Sendable, Equatable { case play, breach, draft, over }
+enum BreachPhase: Sendable, Equatable { case play, breach, draft, over, won }
 
 struct BreachDetonation: Sendable, Equatable {
     var cells: [Int]
@@ -47,12 +52,17 @@ struct BreachDetonation: Sendable, Equatable {
     var circuit: Bool
     var clutch: Bool
     var refill: Double
+    /// What it took off the core. The damage in a run; in the campaign the rule decides.
+    var gain = 0
+    /// A word from the campaign rule, such as TOO SHORT.
+    var note = ""
+    var good = true
 
     var count: Int { cells.count }
 }
 
 enum BreachEvent: Sendable, Equatable {
-    enum CutReason: Sendable { case wall, sweep }
+    enum CutReason: Sendable { case wall, sweep, light, bite, overrun, cold }
 
     case spawned(cell: Int, kind: BreachKind)
     case faded(cell: Int)
@@ -72,6 +82,7 @@ enum BreachEvent: Sendable, Equatable {
     case draftReady
     case layerStarted(layer: Int)
     case gameOver
+    case job(JobEvent)
 }
 
 /// Everything a view may know about a run at one instant.
@@ -105,50 +116,59 @@ struct BreachSnapshot: Sendable, Equatable {
     var exploits: [BreachExploit: Int]
     var ghostCharges: Int
     var stats: BreachStats
+    /// Campaign only: the rule in play and everything it keeps track of.
+    var rule: JobRule?
+    var isSlowed = false
 
     var ramFraction: Double { max(0, min(1, ram / ramMax)) }
     var coreFraction: Double { coreMax > 0 ? Double(core) / Double(coreMax) : 0 }
     func node(at cell: Int) -> BreachNode? { nodes.first { $0.cell == cell } }
 }
 
+/// The campaign adds its rules in TakedownRules.swift, which is why nothing here is private.
+/// Views never hold an engine: they get a snapshot.
 struct BreachEngine: Sendable {
-    let config: BreachConfig
+    var config: BreachConfig
     let deck: BreachDeck
 
-    private(set) var phase: BreachPhase = .play
-    private(set) var layer = 0
-    private(set) var columns = 4
-    private(set) var score = 0
-    private(set) var ram: Double
-    private(set) var ramMax: Double
-    private(set) var heat = 0.0
-    private(set) var fever = 0.0
-    private(set) var core = 0
-    private(set) var coreMax = 0
-    private(set) var nodes: [BreachNode] = []
-    private(set) var sweeps: [BreachSweep] = []
-    private(set) var draft: [BreachExploit] = []
-    private(set) var exploits: [BreachExploit: Int] = [:]
-    private(set) var stats = BreachStats()
-    private(set) var holding = false
+    var phase: BreachPhase = .play
+    var layer = 0
+    var columns = 4
+    var score = 0
+    var ram: Double
+    var ramMax: Double
+    var heat = 0.0
+    var fever = 0.0
+    var core = 0
+    var coreMax = 0
+    var nodes: [BreachNode] = []
+    var sweeps: [BreachSweep] = []
+    var draft: [BreachExploit] = []
+    var exploits: [BreachExploit: Int] = [:]
+    var stats = BreachStats()
+    var holding = false
     /// Seconds of actual play, without the breach and draft pauses.
-    private(set) var clock = 0.0
+    var clock = 0.0
     /// Node ids of the line, in link order.
-    private(set) var chain: [Int] = []
+    var chain: [Int] = []
 
-    private var rng: SeededRNG
-    private var nextID = 1
-    private var cooldowns: [Double] = []
-    private var finger = (x: 0.0, y: 0.0)
+    var rng: SeededRNG
+    var nextID = 1
+    var cooldowns: [Double] = []
+    var finger = (x: 0.0, y: 0.0)
     /// The cell the finger last entered; only *entering* a cell can link or cut.
-    private var inside = -1
-    private var spawnTimer = 0.0
-    private var sweepTimer = 0.0
-    private var phaseTimer = 0.0
-    private var layerGhosts = 0
-    private var deckGhosts: Int
-    private var rebootUsed = false
-    private var overkill = 0
+    var inside = -1
+    var spawnTimer = 0.0
+    var sweepTimer = 0.0
+    var phaseTimer = 0.0
+    var layerGhosts = 0
+    var deckGhosts: Int
+    var rebootUsed = false
+    var overkill = 0
+    /// Campaign only.
+    var rule: JobRule?
+    /// Extra daemons this one blast arcs to (HYDRA FANG).
+    var bonusArcs = 0
 
     init(seed: UInt64, deck: BreachDeck = .starter, config: BreachConfig = BreachConfig()) {
         self.config = config
@@ -163,7 +183,7 @@ struct BreachEngine: Sendable {
     // MARK: Derived
 
     func level(_ exploit: BreachExploit) -> Int { exploits[exploit] ?? 0 }
-    var isBoss: Bool { layer % config.bossEvery == 0 }
+    var isBoss: Bool { rule?.job.isBoss ?? (layer % config.bossEvery == 0) }
     var cellCount: Int { columns * columns }
     var feverMax: Double { config.feverTime + deck.feverBonus }
 
@@ -183,30 +203,29 @@ struct BreachEngine: Sendable {
             ram: ram, ramMax: ramMax, heat: heat, fever: fever, feverMax: feverMax,
             core: core, coreMax: coreMax, nodes: nodes, chain: line.map(\.cell),
             multiplier: mult,
-            pendingDamage: Double(sum) * mult * (fever > 0 ? config.feverMult : 1),
+            pendingDamage: pending(Double(sum) * mult * (fever > 0 ? config.feverMult : 1), line),
             circuitMin: circuitMin, sweeps: sweeps, sweepWarn: config.sweepWarn,
             sweepLive: config.sweepLive, clutchOpen: isClutch(line), holding: holding, draft: draft,
-            exploits: exploits, ghostCharges: layerGhosts + deckGhosts, stats: stats)
+            exploits: exploits, ghostCharges: layerGhosts + deckGhosts, stats: stats,
+            rule: rule, isSlowed: isSlowed)
     }
 
-    private func index(of id: Int) -> Int? { nodes.firstIndex { $0.id == id } }
-    private func index(at cell: Int) -> Int? { nodes.firstIndex { $0.cell == cell } }
+    func index(of id: Int) -> Int? { nodes.firstIndex { $0.id == id } }
+    func index(at cell: Int) -> Int? { nodes.firstIndex { $0.cell == cell } }
 
     /// Integer power as plain multiplication, so every platform agrees to the last bit.
-    private func power(_ base: Double, _ exponent: Int) -> Double {
+    func power(_ base: Double, _ exponent: Int) -> Double {
         var result = 1.0
         for _ in 0..<max(0, exponent) { result *= base }
         return result
     }
 
-    private func distance(_ x: Double, _ y: Double) -> Double { (x * x + y * y).squareRoot() }
+    func distance(_ x: Double, _ y: Double) -> Double { (x * x + y * y).squareRoot() }
 
     // MARK: Randomness
 
-    private mutating func randomUnit() -> Double { Double(rng.next() >> 11) * 0x1p-53 }
-    private mutating func randomInt(_ count: Int) -> Int {
-        min(count - 1, Int(randomUnit() * Double(count)))
-    }
+    mutating func randomUnit() -> Double { rng.unit() }
+    mutating func randomInt(_ count: Int) -> Int { rng.index(count) }
 
     // MARK: Difficulty curves
 
@@ -226,12 +245,12 @@ struct BreachEngine: Sendable {
 
     private var targetCount: Int {
         let target = Int(config.targetBase + config.targetPerLayer * Double(layer - 1))
-        return min(Int(Double(cellCount) * 0.62), fever > 0 ? target + 3 : target)
+        return min(Int(Double(cellCount) * 0.62), fever > 0 ? target + 3 : target) + ruleTarget
     }
 
     // MARK: Layers
 
-    private mutating func enterLayer() {
+    mutating func enterLayer() {
         layer += 1
         columns = layer >= config.gridGrowLayer ? 5 : 4
         coreMax = Int((config.coreBase * power(config.coreGrowth, layer - 1)
@@ -251,7 +270,7 @@ struct BreachEngine: Sendable {
         phaseTimer = 0
     }
 
-    private mutating func rollDraft() -> [BreachExploit] {
+    mutating func rollDraft() -> [BreachExploit] {
         var pool = BreachExploit.allCases.filter {
             level($0) < $0.maxLevel && !($0 == .reboot && rebootUsed)
         }
@@ -286,12 +305,17 @@ struct BreachEngine: Sendable {
         if phase == .breach {
             phaseTimer += dt
             guard phaseTimer >= config.breachTime else { return [] }
+            if rule != nil {
+                phase = .won
+                return [.job(.won)]
+            }
             phase = .draft
             draft = rollDraft()
             return [.draftReady]
         }
 
         var events: [BreachEvent] = []
+        let dt = rule == nil ? dt : ruleTime(dt)
         clock += dt
         let lineHeld = holding && !chain.isEmpty
         // COLD BOOT slows the grid, never the RAM clock.
@@ -312,11 +336,15 @@ struct BreachEngine: Sendable {
         spawnNodes(world, &events)
         runSweeps(world, &events)
         checkRAM(&events)
+        if rule != nil && phase == .play {
+            ruleTick(dt, &events)
+            checkRAM(&events)
+        }
         return events
     }
 
     /// A daemon you ignore corrupts into a firewall. Linked nodes do not age.
-    private mutating func ageNodes(_ world: Double, _ events: inout [BreachEvent]) {
+    mutating func ageNodes(_ world: Double, _ events: inout [BreachEvent]) {
         for id in nodes.map(\.id) {
             guard let i = index(of: id), !nodes[i].linked else { continue }
             nodes[i].life -= world
@@ -332,7 +360,7 @@ struct BreachEngine: Sendable {
                         nodes[i].maxLife = config.firewallLife
                         events.append(.corrupted(cell: nodes[i].cell))
                     }
-                case .cache, .firewall:
+                default:
                     events.append(.faded(cell: nodes[i].cell))
                     nodes.remove(at: i)
                 }
@@ -351,7 +379,7 @@ struct BreachEngine: Sendable {
         }
     }
 
-    private mutating func spawnNodes(_ world: Double, _ events: inout [BreachEvent]) {
+    mutating func spawnNodes(_ world: Double, _ events: inout [BreachEvent]) {
         spawnTimer += world
         let interval = spawnInterval
         var live = nodes.filter { $0.kind != .firewall }.count
@@ -364,7 +392,7 @@ struct BreachEngine: Sendable {
         spawnTimer = min(spawnTimer, interval)
     }
 
-    private mutating func spawn() -> BreachNode? {
+    mutating func spawn() -> BreachNode? {
         let free = (0..<cellCount).filter { cooldowns[$0] <= 0 && index(at: $0) == nil }
         guard !free.isEmpty else { return nil }
         let cell = free[randomInt(free.count)]
@@ -395,7 +423,7 @@ struct BreachEngine: Sendable {
         return node
     }
 
-    private mutating func runSweeps(_ world: Double, _ events: inout [BreachEvent]) {
+    mutating func runSweeps(_ world: Double, _ events: inout [BreachEvent]) {
         if layer >= config.sweepFrom && fever <= 0 {
             sweepTimer += world
             let every = isBoss ? config.sweepBoss
@@ -423,19 +451,19 @@ struct BreachEngine: Sendable {
         sweeps.removeAll { $0.time >= lifetime }
     }
 
-    private func isOn(_ sweep: BreachSweep, cell: Int) -> Bool {
+    func isOn(_ sweep: BreachSweep, cell: Int) -> Bool {
         (sweep.axis == .row ? cell / columns : cell % columns) == sweep.index
     }
 
     /// The last instant before a trace severs the line: letting go there pays extra.
-    private func isClutch(_ line: [BreachNode]) -> Bool {
+    func isClutch(_ line: [BreachNode]) -> Bool {
         let from = config.sweepWarn - config.clutchWindow
         return sweeps.contains { sweep in
             !sweep.fired && sweep.time >= from && line.contains { isOn(sweep, cell: $0.cell) }
         }
     }
 
-    private func adjacent(_ cell: Int) -> [Int] {
+    func adjacent(_ cell: Int) -> [Int] {
         let row = cell / columns, col = cell % columns
         var out: [Int] = []
         if row > 0 { out.append(cell - columns) }
@@ -445,12 +473,14 @@ struct BreachEngine: Sendable {
         return out
     }
 
-    private func isNear(_ a: Int, _ b: Int) -> Bool {
+    func isNear(_ a: Int, _ b: Int) -> Bool {
         a != b && abs(a / columns - b / columns) <= 1 && abs(a % columns - b % columns) <= 1
     }
 
-    private mutating func checkRAM(_ events: inout [BreachEvent]) {
+    mutating func checkRAM(_ events: inout [BreachEvent]) {
         guard ram <= 0, phase == .play else { return }
+        let kept = rule == nil ? [] : shelter()
+        defer { nodes += kept }
         if level(.reboot) > 0 && !rebootUsed {
             rebootUsed = true
             ram = min(ramMax, 10)
@@ -527,12 +557,19 @@ struct BreachEngine: Sendable {
         return events
     }
 
-    private func cellIndex(_ x: Double, _ y: Double) -> Int? {
+    func cellIndex(_ x: Double, _ y: Double) -> Int? {
         guard x >= 0, y >= 0, x < Double(columns), y < Double(columns) else { return nil }
         return Int(y) * columns + Int(x)
     }
 
-    private mutating func enter(_ cell: Int, _ events: inout [BreachEvent]) {
+    mutating func enter(_ cell: Int, _ events: inout [BreachEvent]) {
+        guard let i = index(at: cell) else { return }
+        if rule != nil && ruleEnter(i, &events) { return }
+        enterPlain(cell, &events)
+    }
+
+    /// What a cell does by itself, without a campaign rule in between.
+    mutating func enterPlain(_ cell: Int, _ events: inout [BreachEvent]) {
         guard let i = index(at: cell) else { return }
         if nodes[i].kind == .firewall {
             nodes.remove(at: i)
@@ -566,8 +603,13 @@ struct BreachEngine: Sendable {
         events.append(.linked(cell: cell, kind: nodes[i].kind, count: chain.count))
     }
 
-    private mutating func cut(_ reason: BreachEvent.CutReason, cell: Int?,
-                              _ events: inout [BreachEvent]) {
+    mutating func cut(_ reason: BreachEvent.CutReason, cell: Int?,
+                      _ events: inout [BreachEvent]) {
+        if rule?.stasisReady == true {
+            rule!.stasisReady = false
+            events.append(.job(.stasis(cell: cell)))
+            return
+        }
         var cells: [Int] = []
         for id in chain {
             guard let i = index(of: id) else { continue }
@@ -584,12 +626,16 @@ struct BreachEngine: Sendable {
         checkRAM(&events)
     }
 
-    private mutating func resolve(circuit: Bool, _ events: inout [BreachEvent]) {
+    mutating func resolve(circuit: Bool, _ events: inout [BreachEvent]) {
+        if rule == nil { detonate(circuit: circuit, &events) } else { ruleResolve(circuit: circuit, &events) }
+    }
+
+    mutating func detonate(circuit: Bool, _ events: inout [BreachEvent]) {
         let hit = chain.compactMap { id in nodes.first { $0.id == id } }
         let count = hit.count
         let arcs = nodes.filter { node in
             !node.linked && node.kind != .firewall && hit.contains { isNear($0.cell, node.cell) }
-        }.prefix(level(.fork))
+        }.prefix(level(.fork) + bonusArcs)
         var burned: [BreachNode] = []
         if circuit {
             burned = nodes.filter { $0.kind == .firewall }
@@ -629,7 +675,7 @@ struct BreachEngine: Sendable {
         events.append(.detonated(BreachDetonation(
             cells: hit.map(\.cell), kinds: hit.map(\.kind), arcs: arcs.map(\.cell),
             burned: burned.map(\.cell), damage: damage, circuit: circuit, clutch: clutch,
-            refill: refill)))
+            refill: refill, gain: damage)))
 
         if core <= 0 {
             overkill = -core
