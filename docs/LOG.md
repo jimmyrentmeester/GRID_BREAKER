@@ -3,6 +3,10 @@
 Append-only record of completed runs (newest first). This file — not commit
 prefixes — is the sole record of what's done.
 
+## Run #113 — BREACH: fixes from the first iPhone test (2026-12-22)
+- Settings: Back sat at the end of the scrolling list, out of sight on an iPhone 17. Title and Back now stay
+  in place and only the settings scroll. Every other screen already worked that way (checked in code).
+
 ## Run #112 — BREACH: first look on simulators, layout fixes (2026-12-22)
 - Metal Toolchain installed (27C47). The unmodified app now builds: Debug for the simulator and Release for
   `generic/platform=iOS` (unsigned) both succeed, without warnings from our code.

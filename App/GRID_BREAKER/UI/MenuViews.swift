@@ -1386,73 +1386,75 @@ struct SettingsView: View {
 
     var body: some View {
         ZStack {
-            ScrollView {
-                VStack(spacing: 22) {
-                    ScreenHeader("Settings")
-
-                    section("Sound and touch") {
-                        SettingToggleRow(label: "Sound",
-                                         systemImage: store.soundEnabled ? "speaker.wave.2.fill" : "speaker.slash.fill",
-                                         isOn: store.soundEnabled) {
-                            let on = !store.soundEnabled
-                            store.setSoundEnabled(on)
-                            AudioEngine.shared.enabled = on
-                            if on { AudioEngine.shared.play(.uiTap) }
+            // Title and Back stay put; only the settings scroll, as on every other screen.
+            VStack(spacing: 16) {
+                ScreenHeader("Settings")
+                ScrollView {
+                    VStack(spacing: 22) {
+                        section("Sound and touch") {
+                            SettingToggleRow(label: "Sound",
+                                             systemImage: store.soundEnabled ? "speaker.wave.2.fill" : "speaker.slash.fill",
+                                             isOn: store.soundEnabled) {
+                                let on = !store.soundEnabled
+                                store.setSoundEnabled(on)
+                                AudioEngine.shared.enabled = on
+                                if on { AudioEngine.shared.play(.uiTap) }
+                            }
+                            SettingSliderRow(label: "Music", systemImage: "music.note",
+                                             value: store.musicVolume) { v in
+                                store.setMusicVolume(v); AudioEngine.shared.musicVolume = v
+                            }
+                            SettingSliderRow(label: "Effects", systemImage: "waveform",
+                                             value: store.sfxVolume,
+                                             onCommit: { AudioEngine.shared.play(.decode) }) { v in
+                                store.setSfxVolume(v); AudioEngine.shared.sfxVolume = v
+                            }
+                            SettingToggleRow(label: "Haptics",
+                                             systemImage: "iphone.radiowaves.left.and.right",
+                                             isOn: store.hapticsEnabled) {
+                                let on = !store.hapticsEnabled
+                                store.setHapticsEnabled(on)
+                                Haptics.enabled = on
+                                if on { Haptics().impact(.light) }
+                            }
                         }
-                        SettingSliderRow(label: "Music", systemImage: "music.note",
-                                         value: store.musicVolume) { v in
-                            store.setMusicVolume(v); AudioEngine.shared.musicVolume = v
+
+                        section("Accessibility") {
+                            SettingInfoRow(label: "Reduce motion",
+                                           value: reduceMotion ? "On" : "Off",
+                                           note: "Follows iOS")
                         }
-                        SettingSliderRow(label: "Effects", systemImage: "waveform",
-                                         value: store.sfxVolume,
-                                         onCommit: { AudioEngine.shared.play(.decode) }) { v in
-                            store.setSfxVolume(v); AudioEngine.shared.sfxVolume = v
+
+                        section("Help") {
+                            SettingActionRow(label: "How to play", systemImage: "graduationcap",
+                                             color: NeonTheme.cyan, action: onTutorial)
+                            SettingActionRow(label: "Codex", systemImage: "book.closed.fill",
+                                             color: NeonTheme.cyan, action: onCodex)
                         }
-                        SettingToggleRow(label: "Haptics",
-                                         systemImage: "iphone.radiowaves.left.and.right",
-                                         isOn: store.hapticsEnabled) {
-                            let on = !store.hapticsEnabled
-                            store.setHapticsEnabled(on)
-                            Haptics.enabled = on
-                            if on { Haptics().impact(.light) }
+
+                        section("Data") {
+                            SettingActionRow(label: "Reset progress", systemImage: "trash",
+                                             color: NeonTheme.danger) { confirmingReset = true }
                         }
-                    }
 
-                    section("Accessibility") {
-                        SettingInfoRow(label: "Reduce motion",
-                                       value: reduceMotion ? "On" : "Off",
-                                       note: "Follows iOS")
+                        VStack(spacing: 4) {
+                            Text("GRID_BREAKER")
+                                .font(.neonBody(14, .heavy))
+                                .foregroundStyle(NeonTheme.magenta)
+                                .neonGlow(NeonTheme.magenta, radius: 5)
+                            Text(versionLine)
+                                .font(.neonBody(12))
+                                .foregroundStyle(NeonTheme.textDim)
+                        }
+                        .padding(.vertical, 8)
                     }
-
-                    section("Help") {
-                        SettingActionRow(label: "How to play", systemImage: "graduationcap",
-                                         color: NeonTheme.cyan, action: onTutorial)
-                        SettingActionRow(label: "Codex", systemImage: "book.closed.fill",
-                                         color: NeonTheme.cyan, action: onCodex)
-                    }
-
-                    section("Data") {
-                        SettingActionRow(label: "Reset progress", systemImage: "trash",
-                                         color: NeonTheme.danger) { confirmingReset = true }
-                    }
-
-                    VStack(spacing: 4) {
-                        Text("GRID_BREAKER")
-                            .font(.neonBody(14, .heavy))
-                            .foregroundStyle(NeonTheme.magenta)
-                            .neonGlow(NeonTheme.magenta, radius: 5)
-                        Text(versionLine)
-                            .font(.neonBody(12))
-                            .foregroundStyle(NeonTheme.textDim)
-                    }
-                    .padding(.top, 8)
-
-                    TerminalButton(title: "Back", color: NeonTheme.textDim, wide: true, action: onBack)
                 }
-                .padding(24)
-                .frame(maxWidth: 420)
-                .frame(maxWidth: .infinity)
+                .scrollIndicators(.hidden)
+                TerminalButton(title: "Back", color: NeonTheme.textDim, wide: true, action: onBack)
             }
+            .padding(24)
+            .frame(maxWidth: 420)
+            .frame(maxWidth: .infinity)
 
             if confirmingReset {
                 ConfirmDialog(title: "Reset progress",
