@@ -237,15 +237,15 @@ def convolve(x, ir, circular=False):
 class Loop:
     """A stretch of bars you can drop sounds onto. The end is joined to the start."""
 
-    def __init__(self, bars):
-        self.bars = bars
-        self.n = bars * BAR
+    def __init__(self, bars, step=STEP):
+        self.bars, self.step = bars, step
+        self.n = bars * 16 * step
         self.x = np.zeros((self.n, 2))
 
     def add(self, sound, step, gain=1.0, shift=0):
         """`step` counts sixteenths from the start and may be fractional."""
         sound = stereo(sound) * gain
-        at = (int(round(step * STEP)) + shift) % self.n
+        at = (int(round(step * self.step)) + shift) % self.n
         for s in range(0, len(sound), self.n):
             part = sound[s:s + self.n]
             head = min(len(part), self.n - at)
