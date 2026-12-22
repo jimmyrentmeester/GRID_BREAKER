@@ -478,6 +478,8 @@ static float3 drawDial(float2 px, float2 hs, float3 c, float4 p, constant Unifor
     return q + c * ss(1, 0, abs(r - R - 5.5)) * .18;
 }
 
+#include "TakedownShapes.h"
+
 vertex QuadOut breachQuadVertex(uint vid [[vertex_id]], uint iid [[instance_id]],
                                 constant Instance *instances [[buffer(1)]],
                                 constant Uniforms &u [[buffer(0)]]) {
@@ -505,8 +507,12 @@ fragment float4 breachQuad(QuadOut in [[stage_in]], constant Uniforms &u [[buffe
     float T = u.res.z;
     float4 q = float4(0);
     switch (kind) {
-    case 0: q = drawSocket(uv, px, in.hs, c, in.p, T); break;
-    case 1: q = drawNode(uv, in.k.z, c, in.p, in.k.w, u); break;
+    case 0: q = drawSocket(uv, px, in.hs, c, in.p, T) * in.c.a; break;
+    case 1: {                                                                               // a node, or a campaign piece
+        int shape = int(in.p.x + .5);
+        q = (shape > 7 ? drawPiece(shape, uv, in.k.z, c, in.p, u) : drawNode(uv, in.k.z, c, in.p, in.k.w, u)) * in.c.a;
+        break;
+    }
     case 2: q.rgb = c * in.c.a * pow(max(0., 1 - length(uv)), 2.2); break;                 // glow
     case 3: {                                                                               // spark
         float x = 1 - abs(uv.x);
@@ -522,6 +528,13 @@ fragment float4 breachQuad(QuadOut in [[stage_in]], constant Uniforms &u [[buffe
     case 6: q = drawCore(uv, c, in.c.a, in.p, u); break;
     case 7: q.rgb = drawSweep(uv, px, in.p, T); break;
     case 8: q.rgb = drawDial(px, in.hs, c, in.p, u); break;
+    case 10: q = drawEye(uv, in.k.z, c, in.p, u) * in.c.a; break;
+    case 11: q.rgb = drawLight(uv, c, in.p, T) * in.c.a; break;
+    case 12: q.rgb = drawPort(uv, c, in.p, T) * in.c.a; break;
+    case 13: q = drawHeart(uv, c, in.p, u) * in.c.a; break;
+    case 14: q = drawDoor(uv, c, in.p, u) * in.c.a; break;
+    case 15: q = drawStar(uv, c, in.p, u) * in.c.a; break;
+    case 16: q = drawFrost(uv, c, in.p) * in.c.a; break;
     default: q = crystal(0, .50, rotation(in.p.xyz), uv * .9, c, .09, .4, u) * in.c.a; break;   // shard
     }
     return float4(max(q.rgb, 0), saturate(q.a));
