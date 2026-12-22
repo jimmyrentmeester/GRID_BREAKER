@@ -14,7 +14,8 @@ bosses and mechanics are explained well.
   does, one line in slow motion the first time something happens, and the steps again in the pause menu.
 - **Save**: the new map starts empty. Earned cosmetics stay, and old stars and progress still count toward goals.
 - Tuned with bots: a good player wins 83 to 100% of the first tries, a casual one struggles with full defences.
-- Checked: engine checks, app build, every screen and all sixteen levels in the simulator on an iPhone 17 and an iPhone SE.
+- Checked: engine checks, app build, every screen and all sixteen levels in the simulator on an iPhone 17 and an iPhone SE,
+  a few screens on an iPad.
   Not checked: feel, difficulty and sound on a real iPhone.
 
 ## Run #124 — Sound: four tracks that take turns (2026-12-22)
