@@ -76,4 +76,6 @@ jobs:
           script: python3 Android/phonetest/play.py test.apk pictures --print
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: pictures-${{ matrix.api }}, path: pictures }
+        with:
+          name: pictures-${{ matrix.api }}
+          path: pictures
