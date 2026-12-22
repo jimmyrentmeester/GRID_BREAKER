@@ -450,7 +450,7 @@ function drawHint(){const g=G;if(g.stats.bestChain>=3){hint=false;$('tip').textC
 // ---------- sound: dark synth plucks on a minor scale ----------
 let muted=false;function audio(){A.unlock().catch(()=>{})}
 const A=new Sound(),P=(n,s,g)=>A.play(n,s,g);
-const snd={clutch:()=>P('clutch'),link:(n,k)=>{P('link',n-1);if(k!=='daemon')P('link_'+k)},pop:i=>P('pop',i),hit:()=>P('core_hit'),crack:()=>P('crack'),corrupt:()=>P('corrupt'),warn:()=>P('sweep_warn'),sweep:()=>P('sweep_fire'),cut:()=>P('cut'),fever:()=>P('fever'),breach:()=>P('core_breach'),pick:()=>{P('install');P('dive',0,.8)},over:()=>P('game_over')};
+const snd={clutch:()=>P('clutch'),link:(n,k)=>{P('link',n-1);if(k!=='daemon')P('link_'+k)},pop:i=>P('pop',i),hit:()=>P('core_hit'),crack:()=>P('crack'),corrupt:()=>P('corrupt'),warn:()=>P('sweep_warn'),sweep:()=>P('sweep_fire'),cut:()=>P('cut'),fever:()=>P('fever'),breach:()=>P('core_breach'),pick:()=>{P('install');P('dive',0,.8);if(G.isBoss)P('warden')},over:()=>P('game_over')};
 // the music follows the run: depth, chain, heat, fever and RAM decide what you hear
 let low=false,wasFever=false,drafting=false;function groove(){if(!A.ac)return;A.slow=stop>0?1:0;if(!G)A.set({scene:'menu',sector:'skyline'});else{const f=G.fever>0,r=G.ram/G.ramMax,p=G.phase;if(p==='play'){A.set({scene:'run',...breachScore({layer:G.layer,boss:G.isBoss,chain:G.chain.length,heat:G.heat,fever:f,ramFraction:r})});if(r<.25&&!low)P('ram_low');if(r<.25)low=true;else if(r>.35)low=false}else A.set({scene:over||G.over||p==='over'?'menu':'draft',danger:0});if(wasFever&&!f&&p==='play')P('fever_end');wasFever=f}A.tick()}
 // ---------- exploits ----------

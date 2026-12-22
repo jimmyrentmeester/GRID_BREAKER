@@ -61,7 +61,7 @@ const st = { sector: 'skyline', energy: .55, fever: false, danger: false, slow: 
 $('tracks').innerHTML = SECTORS.map(s => `<button data-s="${s}" style="--k:rgb(${TRACKS[s][2]})">${TRACKS[s][0]}</button>`).join('');
 const GROUPS = [['Lijn trekken', ['link', 'link_armored', 'link_cache', 'link_worm']], ['Loslaten', ['pop', 'pop_slow', 'core_hit', 'core_breach']],
   ['Grote momenten', ['clutch', 'fever', 'fever_end', 'slow_down', 'speed_up']], ['Gevaar', ['sweep_warn', 'sweep_fire', 'cut', 'corrupt', 'crack', 'ram_low', 'game_over']],
-  ['Tussen de lagen', ['draft', 'install', 'dive']], ['Andere modi', ['decode', 'decode_worm', 'decode_big', 'decode_armored', 'miss', 'power_up', 'milestone', 'record', 'win']], ['Menu', ['ui_tap', 'count', 'start']]];
+  ['Tussen de lagen', ['draft', 'install', 'dive', 'warden']], ['Andere modi', ['decode', 'decode_worm', 'decode_big', 'decode_armored', 'miss', 'power_up', 'milestone', 'record', 'win']], ['Menu', ['ui_tap', 'count', 'start']]];
 $('fx').innerHTML = GROUPS.map(([t, l]) => `<div><h3>${t}</h3><div>${l.map(n => `<button data-fx="${n}">${S.names[n]}</button>`).join('')}</div></div>`).join('');
 
 async function on() {
@@ -84,7 +84,7 @@ for (const k of ['fever', 'danger', 'slow']) $(k).onclick = async () => { demo =
 $('stop').onclick = async () => { demo = null; st.quiet = !st.quiet; await on(); apply(); };
 $('fx').onclick = async e => {
   const n = e.target.dataset.fx; if (!n) return; await on(); if (!demo) apply();
-  if (S.fx[n].length > 1) { let i = 0; const len = S.fx[n].length > 8 ? 7 : 8, t = setInterval(() => { S.play(n, i++); if (i >= len) clearInterval(t); }, n === 'pop_slow' ? 260 : n === 'link' ? 130 : 95); }
+  if (S.fx[n].length > 3) { let i = 0; const len = S.fx[n].length > 8 ? 7 : 8, t = setInterval(() => { S.play(n, i++); if (i >= len) clearInterval(t); }, n === 'pop_slow' ? 260 : n === 'link' ? 130 : 95); }
   else S.play(n);
 };
 
@@ -94,7 +94,7 @@ function script() {
   const run = { layer: 1, boss: false, chain: 0, heat: 0, fever: false, ramFraction: .8 };
   const set = o => () => Object.assign(run, o), say = s => () => { $('say').textContent = s; }, p = (n, i) => () => S.play(n, i);
   const line = n => { for (let i = 0; i < n; i++) { at(t, p('link', i)); at(t, set({ chain: i + 1 })); t += .16; } t += .12; for (let i = 0; i < n; i++) at(t + i * .07, p('pop', i)); at(t, set({ chain: 0 })); t += n * .07 + .15; at(t, p('core_hit')); t += .75; };
-  const next = (l, boss, text) => { at(t, p('core_breach')); at(t, set({ slow: 1 })); at(t + .7, set({ slow: 0 })); t += 1.4; at(t, set({ draft: true })); at(t, p('draft')); at(t, say('Core gekraakt. De beat valt weg terwijl je een exploit kiest.')); t += 3.2; at(t, p('install')); at(t + .15, p('dive')); at(t, set({ draft: false, layer: l, boss, heat: .2, fever: false, ramFraction: .8 })); at(t, say(text)); t += 1.6; };
+  const next = (l, boss, text) => { at(t, p('core_breach')); at(t, set({ slow: 1 })); at(t + .7, set({ slow: 0 })); t += 1.4; at(t, set({ draft: true })); at(t, p('draft')); at(t, say('Core gekraakt. De beat valt weg terwijl je een exploit kiest.')); t += 3.2; at(t, p('install')); at(t + .15, p('dive')); if (boss) at(t + .15, p('warden')); at(t, set({ draft: false, layer: l, boss, heat: .2, fever: false, ramFraction: .8 })); at(t, say(text)); t += 1.6; };
   at(0, p('start')); at(0, say('Laag 1: sfeer, bas en beat.')); t = 2.6; line(3); line(4);
   at(t, say('Langere lijnen halen hi-hats en arpeggio erbij.')); at(t, set({ heat: .5 })); line(5); line(6);
   next(3, false, 'Laag 3: de hele track staat aan.'); line(5); line(7);

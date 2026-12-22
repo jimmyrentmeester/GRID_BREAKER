@@ -150,6 +150,7 @@ def skyline_beat(rng):
                 x = drumtom(m, rng)
                 l.add(x, a + 10 + i, .8)
                 plate.add(x, a + 10 + i, .6)
+    l.add(cymbal(rng, .55, 420, 4000), 0, .5)              # a crash where the loop, and a new track, begins
     l.x += convolve(plate.x, gated(.24, rng), circular=True) * .11
     return l
 
@@ -270,6 +271,7 @@ def undertow_beat(rng):
                 x = drumtom(m, rng)
                 l.add(x, a + s, .7)
                 plate.add(x, a + s, .5)
+    l.add(cymbal(rng, .55, 420, 4000), 0, .5)              # a crash where the loop, and a new track, begins
     l.x += convolve(plate.x, gated(.22, rng, 6500), circular=True) * .10
     return l
 
@@ -383,6 +385,7 @@ def kernel_beat(rng):
         if bar % 4 == 3:
             for i in range(8):                             # snare roll into the next four
                 l.add(s1[:frames(.10)], a + 12 + i / 2, .25 + .06 * i)
+    l.add(cymbal(rng, .55, 420, 4000), 0, .5)              # a crash where the loop, and a new track, begins
     l.x += convolve(plate.x, gated(.20, rng, 7500), circular=True) * .11
     return l
 
@@ -499,6 +502,7 @@ def warden_beat(rng):
                 x = drumtom(m, rng, .2)
                 l.add(x, a + 12 + i / 2, .7)
                 plate.add(x, a + 12 + i / 2, .6)
+    l.add(cymbal(rng, .55, 420, 4000), 0, .5)              # a crash where the loop, and a new track, begins
     l.x += convolve(plate.x, gated(.42, rng, 6500), circular=True) * .13
     return l
 

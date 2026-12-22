@@ -133,33 +133,33 @@ final class GameViewModel {
                 switch type {
                 case .armoredDaemon:
                     haptics.impact(fever ? .rigid : .medium, intensity: fever ? 1.0 : 0.9)
-                    audio.play(.decodeArmored)
+                    audio.play(.decodeArmored, pan: side(cell))
                     if !reduceMotion { freezeRemaining = 0.08 }   // hit-stop on the heavy kill
                 case .dataCache:
                     haptics.impact(fever ? .rigid : .medium, intensity: fever ? 1.0 : 0.9)
-                    audio.play(.decodeBig)
+                    audio.play(.decodeBig, pan: side(cell))
                 case .wormDaemon:
                     haptics.decodeStreak(chain, threshold: threshold, fever: fever)
-                    audio.play(.decodeWorm)
+                    audio.play(.decodeWorm, pan: side(cell))
                 default:
                     haptics.decodeStreak(chain, threshold: threshold, fever: fever)
-                    audio.play(.decode, step: decodeRun)
+                    audio.play(.decode, step: decodeRun, pan: side(cell))
                 }
                 decodeRun += 1                                     // chain climbs the arpeggio
             case let .nodeBreached(cell):
                 scene.crack(cell: cell)
-                haptics.impact(.soft); audio.play(.crack)
+                haptics.impact(.soft); audio.play(.crack, pan: side(cell))
             case let .emptyMiss(cell), let .nodeExpired(_, cell), let .daemonSetWrongOrder(cell):
                 decodeRun = 0                                      // chain broken → arpeggio resets
                 scene.miss(cell: cell)
-                haptics.impact(.rigid); audio.play(.miss)
+                haptics.impact(.rigid); audio.play(.miss, pan: side(cell))
             case let .missAbsorbed(cell):
                 scene.ward(cell: cell)
-                haptics.impact(.soft); audio.play(.crack)
+                haptics.impact(.soft); audio.play(.crack, pan: side(cell))
                 GameCenterService.shared.report(.failsafe)
             case let .firewallDefused(cell):
                 scene.ward(cell: cell)
-                haptics.impact(.medium); audio.play(.decodeBig)
+                haptics.impact(.medium); audio.play(.decodeBig, pan: side(cell))
                 GameCenterService.shared.report(.failsafe)
             case let .firewallExploded(cell):
                 decodeRun = 0
@@ -201,10 +201,10 @@ final class GameViewModel {
                 haptics.impact(.medium); audio.play(.crack)
             case let .intrusionCleared(cell):
                 scene.crack(cell: cell, tint: BreachScene.Colors.danger)
-                haptics.impact(.light); audio.play(.decode)
+                haptics.impact(.light); audio.play(.decode, pan: side(cell))
             case let .dmzOverrunSpawned(cell):
                 scene.crack(cell: cell, tint: BreachScene.Colors.danger)
-                haptics.impact(.soft); audio.play(.crack)
+                haptics.impact(.soft); audio.play(.crack, pan: side(cell))
             case .dmzPurged:
                 scene.rally("DMZ PURGED")
                 if !reduceMotion { freezeRemaining = 0.08 }
@@ -215,6 +215,9 @@ final class GameViewModel {
             }
         }
     }
+
+    /// Sounds come from where they happen on the board.
+    private func side(_ cell: Int) -> Float { AudioEngine.pan(cell: cell, columns: snapshot.gridSize.columns) }
 
     /// The run just became the best ever.
     func celebrateBest(daily: Bool) {

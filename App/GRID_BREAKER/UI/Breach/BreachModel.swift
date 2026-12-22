@@ -309,6 +309,7 @@ final class BreachModel {
             stage = .trained
             return
         }
+        if snapshot.isBoss { AudioEngine.shared.play(.warden) }
         scene.announce(snapshot.isBoss ? "WARDEN" : "LAYER \(snapshot.layer)", danger: snapshot.isBoss)
         if snapshot.core < snapshot.coreMax { scene.announceOverkill(1 - snapshot.coreFraction) }
         switch snapshot.layer {
@@ -324,23 +325,26 @@ final class BreachModel {
 
     // MARK: Sound and touch feedback, all from events
 
+    /// Sounds come from where they happen on the board.
+    private func side(_ cell: Int) -> Float { AudioEngine.pan(cell: cell, columns: snapshot.columns) }
+
     private func feel(_ event: BreachEvent) {
         let audio = AudioEngine.shared
         switch event {
-        case let .linked(_, kind, count):
-            audio.play(.link, step: count - 1)
+        case let .linked(cell, kind, count):
+            audio.play(.link, step: count - 1, pan: side(cell))
             switch kind {
-            case .armored: audio.play(.linkArmored)
-            case .cache:   audio.play(.linkCache)
-            case .worm:    audio.play(.linkWorm)
+            case .armored: audio.play(.linkArmored, pan: side(cell))
+            case .cache:   audio.play(.linkCache, pan: side(cell))
+            case .worm:    audio.play(.linkWorm, pan: side(cell))
             case .daemon, .firewall: break
             }
             haptics.decodeStreak(count, threshold: 7, fever: snapshot.fever > 0)
-        case .cracked, .ghosted:
-            audio.play(.crack)
+        case let .cracked(cell), let .ghosted(cell):
+            audio.play(.crack, pan: side(cell))
             haptics.impact(.rigid, intensity: 0.7)
-        case .corrupted:
-            audio.play(.corrupt)
+        case let .corrupted(cell):
+            audio.play(.corrupt, pan: side(cell))
         case .sweepWarning:
             audio.play(.sweepWarn)
             haptics.impact(.soft, intensity: 0.6)
@@ -390,8 +394,8 @@ final class BreachModel {
 
     private func feel(_ cue: BreachScene.Cue) {
         switch cue {
-        case let .pop(index, count):
-            AudioEngine.shared.play(tempo.depth > 0.4 ? .popSlow : .pop, step: index)
+        case let .pop(index, count, cell):
+            AudioEngine.shared.play(tempo.depth > 0.4 ? .popSlow : .pop, step: index, pan: side(cell))
             haptics.impact(index >= 4 ? .rigid : .medium, intensity: 0.55 + 0.45 * Double(index + 1) / Double(max(1, count)))
         case let .finale(breached):
             slowDown(breached ? .closeIn : .blast)

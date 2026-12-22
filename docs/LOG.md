@@ -3,6 +3,17 @@
 Append-only record of completed runs (newest first). This file — not commit
 prefixes — is the sole record of what's done.
 
+## Run #119 — Sound: heard, varied and in its place (2026-12-22)
+Maintainer: see what else you can do before I test.
+- **Audible on a phone**: every effect measured against the busiest music above 300 Hz. The ones that drowned (corrupt,
+  miss, dive, worm, armored, core hit, low RAM, the first note of a line) got more body in the middle; the sweep is softer.
+- **Takes**: ten effects you hear all the time now have three versions, played in turn (`SFX.takes`).
+- **Place**: links, pops, cracks and decodes come from their column on the board (`AudioEngine.pan`).
+- **The Warden has an entrance** (`warden`), and every track opens with a crash.
+- **Your own music wins**: while another app plays, the soundtrack stays silent and the effects go on.
+- 96 effect files. Checked: loop points, audibility, names against the files, the web page.
+- Not checked: how it sounds in the app.
+
 ## Run #118 — Sound: silent music costs nothing, softer track changes (2026-12-22)
 - With the music slider at 0, or when the audio engine cannot start, `Soundtrack` decoded the same track again every
   4 seconds. It now remembers what it handed to the mixer: 0.6 s of CPU per 12 s became 0.02 s (measured on a Mac).

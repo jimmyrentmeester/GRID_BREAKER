@@ -9,6 +9,8 @@ final class Soundtrack {
     var slow = 0.0 { didSet { if slow != oldValue { push() } } }
     var volume = 0.85 { didSet { push() } }
     var enabled = true { didSet { push() } }
+    /// Another app is playing something the player chose: stay silent.
+    var yields = false { didSet { if yields != oldValue { push() } } }
 
     let node: AVAudioSourceNode
     private let mixer = LoopMixer()
@@ -51,14 +53,13 @@ final class Soundtrack {
     func duck(to depth: Double, release: Double) { mixer.duck(to: depth, release: release) }
 
     private func push() {
-        mixer.set(score: score, volume: enabled ? volume * 0.8 : 0, slow: slow)
+        mixer.set(score: score, volume: enabled && !yields ? volume * 0.8 : 0, slow: slow)
     }
 
     /// Is the right track playing? If not, fetch it; the mixer brings it in on the bar.
     private func look() {
         let playing = mixer.collect()
-        if playing == queued { queued = nil }
-        guard enabled, loading == nil, playing != score.sector, queued != score.sector else { return }
+        guard enabled, !yields, loading == nil, playing != score.sector, queued != score.sector else { return }
         let sector = score.sector
         loading = sector
         Task.detached(priority: .userInitiated) { [mixer] in

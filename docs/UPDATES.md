@@ -9,7 +9,9 @@ Short, human-readable changelog (newest first).
 - Every kind of daemon has its own shape, movement and way of breaking, and is introduced the first time you meet it.
 - **A new outrun synth soundtrack that plays along.** Longer lines and deeper layers bring in more of the music, Fever opens
   everything, bosses have their own track, and slow motion slows the music too.
-- **New sound effects**, lasers, synth toms and gated drums, played on the same synths as the music.
+- **New sound effects**, lasers, synth toms and gated drums, played on the same synths as the music. They come from their
+  place on the board, and the Warden gets an entrance.
+- Listening to your own music or a podcast? The soundtrack steps aside, the effects stay.
 - **A whole new look.** Everything now happens inside a live 3D tunnel, on the full resolution of your screen.
 - Campaign, Endless, Daily Hack and Protocol play in that same world, with the rules you know.
 - New menus, a new Codex, and a hands-on tutorial in Settings ▸ How to play.

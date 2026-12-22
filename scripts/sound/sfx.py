@@ -107,14 +107,14 @@ def run_up(notes, gap, rng, sec=1.0, bright=3600, tau=.12, start=0.0):
 # BREACH -----------------------------------------------------------------------
 
 def link(rng, i):
-    x = put(blank(.42), tone(note(i) + 12, .40, 2200 + 240 * i, .070, rng), 0, .9)
-    put(x, tone(note(i) + 24, .2, 3000, .025, rng), 0, .25)
+    x = put(blank(.42), tone(note(i) + 12, .40, 3000 + 200 * i, .070, rng), 0, .9)
+    put(x, tone(note(i) + 24, .2, 4200, .03, rng), 0, .25 + .06 * max(0, 5 - i))
     return space(x, rng, .018, .6, .16)
 
 
 def link_armored(rng):
-    x = put(blank(.4), clank(rng, 262, .07), 0, .6)
-    put(x, tone(45, .3, 1500, .05, rng), 0, .8)
+    x = put(blank(.4), clank(rng, 262, .07), 0, .9)
+    put(x, tone(57, .3, 3400, .05, rng), 0, .8)
     return space(x, rng, .03, .6)
 
 
@@ -165,8 +165,8 @@ def speed_up(rng):
 
 def core_hit(rng):
     x = put(blank(.5), hit(.5, rng), 0, .8)
-    put(x, stab([33, 45, 52], .4, 2600, .08, rng), 0, .6)
-    put(x, clank(rng, 220, .06), 0, .35)
+    put(x, stab([45, 52, 57], .4, 5200, .09, rng), 0, .8)
+    put(x, clank(rng, 330, .06), 0, .55)
     return space(np.tanh(x * 1.3), rng, .03, .8)
 
 
@@ -185,8 +185,8 @@ def core_breach(rng):
 def dive(rng):
     n = frames(1.1)
     p = np.arange(n) / n
-    x = ladder(vco(330 * 2 ** (-3 * p), n, rng, 3, 18, .4), 3200 * (1 - p) + 180, .5, 1.5) * np.sin(np.pi * p)[:, None] * .7
-    x = np.concatenate([x + air(1.1, rng, 5200, 200, .5) * .7, blank(.6)])
+    x = ladder(vco(660 * 2 ** (-3 * p), n, rng, 3, 18, .4), 6500 * (1 - p) + 300, .5, 1.5) * np.sin(np.pi * p ** .7)[:, None]
+    x = np.concatenate([x + air(1.1, rng, 7000, 350, .4), blank(.6)])
     put(x, hit(.8, rng), .95, 1.0)
     return space(x, rng, .035, 1.8)
 
@@ -229,8 +229,8 @@ def cut(rng):
 
 def corrupt(rng):
     n = frames(.32)
-    f = 220 * 2 ** (-3.4 * clock(n))
-    x = crushed(np.tanh(ladder(vco(f, n, rng, 2, 25, .8), 1900, .5, 2) * 2), 12, 3) * decay(n, .085)[:, None]
+    f = 520 * 2 ** (-3.4 * clock(n))
+    x = crushed(np.tanh(ladder(vco(f, n, rng, 2, 25, .8), 3800, .5, 2) * 2), 12, 3) * decay(n, .085)[:, None]
     return space(x, rng, .025, .6)
 
 
@@ -264,6 +264,18 @@ def draft(rng):
         put(x, tone(m + 12, .9, 2600, .20, rng), i * STEP / SR, .6)
     put(x, stab([45, 57, 64, 71], 1.4, 1500, .5, rng), 0, .5)
     return space(x, rng, .045, 2.0, .2)
+
+
+def warden(rng):
+    """The boss walks in: a breath held for as long as the dive lasts, then two doors."""
+    x = blank(3.4)
+    put(x, air(.95, rng, 180, 7000, .97), 0, .7)
+    put(x, sweep(55, 220, .95, rng, 2.0) * (np.linspace(0, 1, frames(.95)) ** 2)[:, None], 0, .35)
+    for at, notes, sec, tau in ((.95, [33, 45, 52, 57], .7, .22), (.95 + STEP * 5 / SR, [34, 46, 53, 58], 1.8, .60)):
+        put(x, stab(notes, sec, 6500, tau, rng), at, 1.0)
+        put(x, hit(1, rng), at, .9)
+    put(x, cymbal(rng, .6, 360, 3600), .95 + STEP * 5 / SR, .6)
+    return space(np.tanh(x * 1.4), rng, .055, 2.6)
 
 
 # Shared moments ---------------------------------------------------------------
@@ -326,8 +338,8 @@ def ram_low(rng):
     x = blank(.7)
     for at, g in ((0, 1), (.17, .8)):
         n = frames(.13)
-        y = ladder(vco(hz(69), n, rng, 2, 10, .7) + vco(hz(70), n, rng, 2, 10, .7), 2400, .4, 1.6) * adsr(n, .003, .06, .5, .02)[:, None]
-        put(x, y, at, .4 * g)
+        y = ladder(vco(hz(69), n, rng, 2, 10, .7) + vco(hz(70), n, rng, 2, 10, .7), 4600, .3, 1.6) * adsr(n, .003, .06, .5, .02)[:, None]
+        put(x, y, at, .65 * g)
         put(x, thud(80, 52, .02, .06, .02, .2, 2.4, .3), at, .7 * g)
     return space(x, rng, .02, .8)
 
@@ -345,8 +357,8 @@ def count(rng):
 # The tap modes ----------------------------------------------------------------
 
 def decode(rng, i):
-    x = put(blank(.42), tone(note(i), .40, 2600 + 380 * i, .075, rng), 0, .85)
-    put(x, tone(note(i) + 12, .25, 3800, .04, rng), 0, .35)
+    x = put(blank(.42), tone(note(i), .40, 3800 + 300 * i, .075, rng), 0, .85)
+    put(x, tone(note(i) + 12, .25, 4600, .045, rng), 0, .35 + .08 * max(0, 5 - i))
     put(x, hit(.05, rng), 0, .42)
     return space(put(x, bits(.25, 4 + i, rng), .01, .6), rng, .02, .6)
 
@@ -372,30 +384,38 @@ def decode_armored(rng):
 
 def miss(rng):
     n = frames(.26)
-    f = 116 * 2 ** (-2.4 * clock(n))
-    x = np.tanh(ladder(vco(f, n, rng, 2, 40, .8), 1300, .5, 2.2) * 2) * decay(n, .07)[:, None]
+    f = 174 * 2 ** (-2.4 * clock(n))
+    x = np.tanh(ladder(vco(f, n, rng, 2, 40, .8), 3000, .5, 2.2) * 2) * decay(n, .07)[:, None]
     return space(x, rng, .012, .4)
 
 
-# Name, peak level. Families have a third value: how many steps.
+# Name, peak level. Families have a third value: how many pitches, or "x3" for three takes of
+# one sound, so that hearing it often does not wear it out.
 SOUNDS = [
-    ("link", .50, 12), ("link_armored", .34), ("link_cache", .34), ("link_worm", .30),
-    ("pop", .62, 12), ("pop_slow", .70, 12), ("slow_down", .52), ("speed_up", .26),
-    ("core_hit", .55), ("core_breach", .80), ("dive", .46), ("sweep_warn", .34), ("sweep_fire", .56),
-    ("clutch", .55), ("cut", .80), ("corrupt", .26), ("crack", .48), ("fever", .66), ("fever_end", .34),
-    ("draft", .44), ("install", .54), ("start", .62), ("milestone", .52), ("power_up", .54), ("win", .80),
+    ("link", .50, 12), ("link_armored", .46, "x3"), ("link_cache", .34, "x3"), ("link_worm", .46, "x3"),
+    ("pop", .62, 12), ("pop_slow", .70, 12), ("slow_down", .52), ("speed_up", .32),
+    ("core_hit", .62, "x3"), ("core_breach", .80), ("dive", .58), ("sweep_warn", .34), ("sweep_fire", .44),
+    ("clutch", .55), ("cut", .80), ("corrupt", .40, "x3"), ("crack", .48, "x3"), ("fever", .66), ("fever_end", .34),
+    ("draft", .44), ("warden", .78), ("install", .54), ("start", .62), ("milestone", .52), ("power_up", .54), ("win", .80),
     ("record", .62), ("game_over", .76), ("ram_low", .56), ("ui_tap", .26), ("count", .42),
-    ("decode", .50, 8), ("decode_worm", .46), ("decode_big", .64), ("decode_armored", .62), ("miss", .42),
+    ("decode", .50, 8), ("decode_worm", .46, "x3"), ("decode_big", .64, "x3"), ("decode_armored", .62, "x3"), ("miss", .48, "x3"),
 ]
+
+LOOSE = {"crack", "corrupt", "miss", "link_worm", "decode_worm"}      # no pitch, so takes may differ in it
 
 
 def render(job):
-    name, peak, step, out = job
+    name, peak, step, take, out = job
     rng = np.random.default_rng(zlib.crc32(f"{name}{step}".encode()))
-    x = globals()[name](rng) if step is None else globals()[name](rng, step)
+    x = globals()[name](rng) if step is None or take else globals()[name](rng, step)
+    if take and name in LOOSE:
+        at = np.arange(0, len(x) - 1, [1, .94, 1.07][step])
+        x = np.stack([np.interp(at, np.arange(len(x)), x[:, k]) for k in (0, 1)], 1)
     x = fade(high(x, 28), 0.0003, 0.06)
     if not np.isfinite(x).all():
         raise ValueError(name)
+    if step == 0 and name in ("link", "decode"):
+        peak *= 1.35                    # the lowest note is the most common one and a phone plays it softest
     x = x * peak / np.abs(x).max()
     # Cut the tail where it can no longer be heard.
     loud = np.nonzero(np.abs(x).max(1) > 0.0012)[0][-1]
@@ -406,7 +426,10 @@ def render(job):
 if __name__ == "__main__":
     out = Path(sys.argv[1])
     out.mkdir(parents=True, exist_ok=True)
-    jobs = [(s[0], s[1], i, out) for s in SOUNDS for i in (range(s[2]) if len(s) > 2 else [None])]
+    jobs = []
+    for name, peak, *more in SOUNDS:
+        take = more == ["x3"]
+        jobs += [(name, peak, i, take, out) for i in (range(3 if take else more[0]) if more else [None])]
     with ProcessPoolExecutor(4) as pool:
         list(pool.map(render, jobs))
     print(len(jobs), "sounds")

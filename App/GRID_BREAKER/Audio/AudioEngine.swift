@@ -22,7 +22,7 @@ final class AudioEngine {
         case pop, popSlow = "pop_slow", coreHit = "core_hit", coreBreach = "core_breach"
         case slowDown = "slow_down", speedUp = "speed_up", clutch
         case sweepWarn = "sweep_warn", sweepFire = "sweep_fire", cut, corrupt, crack
-        case draft, install, dive
+        case draft, install, dive, warden
         // Shared
         case fever, feverEnd = "fever_end", ramLow = "ram_low", gameOver = "game_over", win
         case start, count, milestone, record, powerUp = "power_up", uiTap = "ui_tap"
@@ -38,12 +38,23 @@ final class AudioEngine {
             }
         }
 
+        /// Sounds you hear over and over come in a few takes, played in turn. Same names on disk
+        /// as the pitches: `crack_00`, `crack_01`...
+        var takes: Int {
+            switch self {
+            case .linkArmored, .linkCache, .linkWorm, .coreHit, .crack, .corrupt,
+                 .miss, .decodeWorm, .decodeBig, .decodeArmored: return 3
+            default: return 1
+            }
+        }
+
         /// Heavy sounds push the music aside: down to this level, and back in so many seconds.
         var duck: (depth: Double, release: Double)? {
             switch self {
             case .coreBreach, .win: return (0.30, 0.35)
             case .cut:              return (0.40, 0.35)
             case .gameOver:         return (0.15, 0.90)
+            case .warden:           return (0.45, 1.10)
             case .fever, .record:   return (0.60, 0.35)
             default:                return nil
             }
@@ -62,6 +73,7 @@ final class AudioEngine {
     private var sfxPool: [AVAudioPlayerNode] = []
     private var sfxIndex = 0
     private var buffers: [SFX: [AVAudioPCMBuffer]] = [:]
+    private var lastTake: [SFX: Int] = [:]
 
     private(set) var isRunning = false
     /// Master toggle (persisted in settings). Stops and starts effects and music.
@@ -121,6 +133,15 @@ final class AudioEngine {
             isRunning = false      // game continues silently
         }
         soundtrack.start()
+        makeRoom()
+    }
+
+    /// Someone who is already listening to music or a podcast keeps it: ours stays silent, the
+    /// effects play on top.
+    private func makeRoom() {
+        #if canImport(UIKit)
+        soundtrack.yields = AVAudioSession.sharedInstance().secondaryAudioShouldBeSilencedHint
+        #endif
     }
 
     private var isResuming = false
@@ -144,6 +165,7 @@ final class AudioEngine {
         if engine.isRunning {
             sfxPool.forEach { if !$0.isPlaying { $0.play() } }
         }
+        makeRoom()
     }
 
     private func registerObservers() {
@@ -159,6 +181,12 @@ final class AudioEngine {
                   AVAudioSession.InterruptionType(rawValue: raw) == .ended else { return }
             MainActor.assumeIsolated { self?.resume() }
         }
+        // Another app starts or stops its music while the game is open.
+        nc.addObserver(forName: AVAudioSession.silenceSecondaryAudioHintNotification, object: nil, queue: .main) { [weak self] note in
+            let begins = note.userInfo?[AVAudioSessionSilenceSecondaryAudioHintTypeKey] as? UInt
+                == AVAudioSession.SilenceSecondaryAudioHintType.begin.rawValue
+            MainActor.assumeIsolated { self?.soundtrack.yields = begins }
+        }
         // Returning to the foreground is a reliable moment to re-check audio.
         nc.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.resume() }
@@ -169,14 +197,27 @@ final class AudioEngine {
     // MARK: Effects
 
     /// `step` selects the pitch (clamped to the top) of the sounds that have more than
-    /// one, so a chain climbs the scale. `gain` is relative to how the sound was mixed.
-    func play(_ sfx: SFX, step: Int = 0, gain: Float = 1) {
+    /// one, so a chain climbs the scale. `gain` is relative to how the sound was mixed, `pan`
+    /// runs from -1 (left) to 1.
+    func play(_ sfx: SFX, step: Int = 0, gain: Float = 1, pan: Float = 0) {
         guard isRunning, engine.isRunning, enabled, let family = buffers[sfx], !family.isEmpty else { return }
         let node = sfxPool[sfxIndex]
         sfxIndex = (sfxIndex + 1) % sfxPool.count
         node.volume = gain
-        node.scheduleBuffer(family[min(max(0, step), family.count - 1)], at: nil, options: .interrupts, completionHandler: nil)
+        node.pan = pan
+        var index = step
+        if sfx.takes > 1 {
+            index = ((lastTake[sfx] ?? -1) + 1) % family.count
+            lastTake[sfx] = index
+        }
+        node.scheduleBuffer(family[min(max(0, index), family.count - 1)], at: nil, options: .interrupts, completionHandler: nil)
         if let duck = sfx.duck { soundtrack.duck(to: duck.depth, release: duck.release) }
+    }
+
+    /// Where a cell of the board sits between left and right. Not all the way to the sides:
+    /// with headphones on, one empty ear is unpleasant.
+    static func pan(cell: Int, columns: Int) -> Float {
+        columns > 1 ? (Float(cell % columns) / Float(columns - 1) * 2 - 1) * 0.55 : 0
     }
 
     /// Decode every effect off the main thread. Until a sound is in, it is simply silent.
@@ -184,8 +225,8 @@ final class AudioEngine {
         let format = format
         Task.detached(priority: .userInitiated) {
             for sfx in SFX.allCases {
-                let family = Loaded((0..<sfx.steps).compactMap { step in
-                    Self.read(sfx.steps == 1 ? sfx.rawValue : String(format: "%@_%02d", sfx.rawValue, step), format)
+                let family = Loaded((0..<max(sfx.steps, sfx.takes)).compactMap { step in
+                    Self.read(max(sfx.steps, sfx.takes) == 1 ? sfx.rawValue : String(format: "%@_%02d", sfx.rawValue, step), format)
                 })
                 await MainActor.run { AudioEngine.shared.buffers[sfx] = family.buffers }
             }

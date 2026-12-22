@@ -4,7 +4,7 @@ export const SR = 44100, BAR = 98000, MARGIN = 8192;
 export const LAYERS = ['atmos', 'bass', 'beat', 'tops', 'arp', 'hype'];
 export const SECTORS = ['skyline', 'undertow', 'kernel', 'warden'];
 const BARS = { atmos: 16, bass: 16, beat: 8, tops: 8, arp: 16, hype: 16, danger: 4 };
-const HEAVY = { core_breach: .3, win: .3, cut: .4, game_over: .15, fever: .6 };   // how far the music steps back
+const HEAVY = { core_breach: .3, win: .3, cut: .4, game_over: .15, fever: .6, warden: .45 };   // how far the music steps back
 
 const clamp = x => Math.max(0, Math.min(1, x));
 const ramp = (x, a, b) => clamp((x - a) / (b - a));
@@ -39,7 +39,7 @@ export function breachScore({ layer, boss, chain, heat, fever, ramFraction }) {
 
 export class Sound {
   constructor(base = '') {
-    this.base = base; this.loops = {}; this.fx = {}; this.playing = null; this.pos = 0; this.rate = 1;
+    this.base = base; this.loops = {}; this.take = {}; this.fx = {}; this.playing = null; this.pos = 0; this.rate = 1;
     this.state = { sector: 'skyline', energy: 0, danger: 0, scene: 'menu' }; this.slow = 0; this.muted = false;
     this.gains = {}; this.level = {};
   }
@@ -128,6 +128,7 @@ export class Sound {
   mute(on) { this.muted = on; this.master?.gain.setTargetAtTime(on ? 0 : 1, this.ac.currentTime, .02); }
   play(name, step = 0, gain = 1) {
     const bufs = this.fx[name]; if (!bufs || this.ac.state !== 'running') return;
+    if (bufs.length === 3) step = this.take[name] = ((this.take[name] ?? -1) + 1) % 3;      // takes of one sound, in turn
     const n = this.ac.createBufferSource(), g = this.ac.createGain(), t = this.ac.currentTime;
     n.buffer = bufs[Math.min(bufs.length - 1, Math.max(0, step))]; g.gain.value = gain; n.connect(g).connect(this.sfx); n.start();
     const h = HEAVY[name];
@@ -141,7 +142,7 @@ Sound.prototype.names = {
   pop: 'Ontploffing', pop_slow: 'Ontploffing in slow motion', core_hit: 'Core geraakt', core_breach: 'Core breekt',
   slow_down: 'Tijd remt af', speed_up: 'Tijd trekt op', clutch: 'Clutch', fever: 'Fever', fever_end: 'Fever voorbij',
   sweep_warn: 'Trace komt eraan', sweep_fire: 'Trace', cut: 'Lijn geknipt', corrupt: 'Daemon bedorven', crack: 'Pantser barst', ram_low: 'RAM bijna leeg', game_over: 'Game over',
-  draft: 'Exploits verschijnen', install: 'Exploit gekozen', dive: 'Duik naar volgende laag',
+  draft: 'Exploits verschijnen', install: 'Exploit gekozen', dive: 'Duik naar volgende laag', warden: 'De Warden komt',
   start: 'Run start', count: 'Aftellen', milestone: 'Mijlpaal', record: 'Record', win: 'Core gekraakt', power_up: 'Power-up',
   decode: 'Tik raak', decode_worm: 'Worm geraakt', decode_big: 'Cache geraakt', decode_armored: 'Armored kapot', miss: 'Mis', ui_tap: 'Knop',
 };

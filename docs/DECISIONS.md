@@ -403,3 +403,5 @@ the first BREACH run shows the verb with a ghost finger, the lessons are in Sett
   found it not cyberpunk enough and, after hearing three directions on the listening page (outrun, darksynth,
   noir), liked "Nightdrive" (outrun) best: pulsing octave bass, gated snare, string machine, gliding lead.
   Effects are built from the same voices as the music. The darksynth set is in commit 01e8a89.
+- **Own music wins** (same day). The session mixes with other apps, so two songs could play at once. While another app
+  plays, ours is silent. The three takes of a frequent effect are played in turn, not at random: never the same twice.
