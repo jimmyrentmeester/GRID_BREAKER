@@ -40,7 +40,9 @@ abstract class SharedAssets : DefaultTask() {
 }
 val sharedAssets = tasks.register<SharedAssets>("sharedAssets") {
     val ios = rootDir.resolve("../App/GRID_BREAKER")
-    files.from(fileTree(ios.resolve("Sounds")) { include("*.flac") }, fileTree(ios.resolve("Music")) { include("*.mp3") }, ios.resolve("takedown_demos.json"))
+    files.from(fileTree(ios.resolve("Sounds")) { include("*.flac") }, fileTree(ios.resolve("Music")) { include("*.mp3") }, ios.resolve("takedown_demos.json"),
+        // The font and the icons may be passed on as long as their licences come along.
+        fileTree(rootDir.resolve("licenses")))
 }
 androidComponents.onVariants { it.sources.assets?.addGeneratedSourceDirectory(sharedAssets, SharedAssets::output) }
 
