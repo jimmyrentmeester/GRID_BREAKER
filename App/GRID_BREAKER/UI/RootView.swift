@@ -226,6 +226,9 @@ struct RootView: View {
             AudioEngine.shared.musicVolume = store.musicVolume
             AudioEngine.shared.sfxVolume = store.sfxVolume
             AudioEngine.shared.enabled = store.soundEnabled
+            // Each launch starts somewhere else in the list, or a short visit always hears the same track.
+            AudioEngine.shared.playlist = store.playlist(seed: .random(in: .min ... .max), turn: .random(in: 0..<4))
+            AudioEngine.shared.score.sector = AudioEngine.shared.playlist.track()
             // Debug-only escape hatch (Q10): the iOS 27.0 *simulator* has a CoreAudio
             // AURemoteIO regression that aborts the process with an RPC timeout during
             // AVAudioEngine init/cleanup (see docs/QUESTIONS.md Q10) — reproduced even

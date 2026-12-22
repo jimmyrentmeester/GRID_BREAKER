@@ -97,6 +97,7 @@ final class BreachModel {
 
     func restart() {
         engine = BreachEngine(seed: .random(in: .min ... .max), deck: deck)
+        AudioEngine.shared.nextRun()
         begin()
         AudioEngine.shared.play(.start)
     }
@@ -141,7 +142,8 @@ final class BreachModel {
     private func listen() {
         let audio = AudioEngine.shared
         let depth = paused ? 0 : tempo.depth
-        audio.score = paused ? MusicScore.breach(snapshot).paused() : .breach(snapshot)
+        let score = MusicScore.breach(snapshot, audio.playlist)
+        audio.score = paused ? score.paused() : score
         audio.slow = depth
         if depth > 0.6 { wasSlow = true }
         if wasSlow && depth < 0.45 {

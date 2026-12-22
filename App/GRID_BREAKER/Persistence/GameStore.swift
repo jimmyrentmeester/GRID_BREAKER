@@ -66,6 +66,26 @@ final class GameStore {
         persist()
     }
 
+    var shuffleTracks: Bool { save.shuffleTracks }
+    func setShuffleTracks(_ on: Bool) {
+        save.shuffleTracks = on
+        persist()
+    }
+
+    func playlist(seed: UInt64, turn: Int) -> MusicPlaylist {
+        MusicPlaylist(off: save.tracksOff, shuffled: save.shuffleTracks, seed: seed, turn: turn)
+    }
+    func isTrackOn(_ track: MusicSector) -> Bool { playlist(seed: 0, turn: 0).tracks.contains(track) }
+    /// Returns false when nothing changed: the last track stays on.
+    func setTrack(_ track: MusicSector, on: Bool) -> Bool {
+        var tracks = Set(playlist(seed: 0, turn: 0).tracks)
+        if on { tracks.insert(track) } else { tracks.remove(track) }
+        guard !tracks.isEmpty else { return false }
+        save.tracksOff = MusicSector.allCases.filter { !tracks.contains($0) }.map(\.rawValue)
+        persist()
+        return true
+    }
+
     var tutorialSeen: Bool { save.tutorialSeen }
     /// Whether the one-time starter Credits have been granted — also the reliable
     /// "this is a brand-new player" flag the launch flow keys off.
@@ -102,6 +122,8 @@ final class GameStore {
         fresh.hapticsEnabled = save.hapticsEnabled
         fresh.musicVolume = save.musicVolume
         fresh.sfxVolume = save.sfxVolume
+        fresh.tracksOff = save.tracksOff
+        fresh.shuffleTracks = save.shuffleTracks
         fresh.tutorialSeen = save.tutorialSeen
         // Onboarding state isn't "gameplay progress" — keep it so we don't re-grant CR.
         fresh.starterCreditsGranted = save.starterCreditsGranted

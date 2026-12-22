@@ -22,6 +22,10 @@ struct SaveData: Codable, Sendable {
     var hapticsEnabled: Bool = true
     var musicVolume: Double = 0.85
     var sfxVolume: Double = 0.7
+    /// Soundtrack: the tracks (`MusicSector` raw values) that are switched off, and whether
+    /// the rest plays in random order.
+    var tracksOff: [String] = []
+    var shuffleTracks: Bool = false
     /// Best score on the daily challenge, and the day key ("yyyy-MM-dd") it belongs
     /// to — a new day resets the comparison.
     var dailyBestScore: Int = 0
@@ -69,7 +73,7 @@ struct SaveData: Codable, Sendable {
 
     enum CodingKeys: String, CodingKey {
         case version, cyberdeck, highScores, soundEnabled, hapticsEnabled, campaignProgress, tutorialSeen
-        case musicVolume, sfxVolume, dailyBestScore, dailyBestDay, dailyStreak, dailyStreakDay
+        case musicVolume, sfxVolume, tracksOff, shuffleTracks, dailyBestScore, dailyBestDay, dailyStreak, dailyStreakDay
         case ownedPaletteIDs, equippedPaletteID, ownedTrailIDs, equippedTrailID
         case ownedGlyphIDs, equippedGlyphID, ownedIconIDs
         case starterCreditsGranted, campaignBests, campaignStars
@@ -150,6 +154,8 @@ extension SaveData {
         hapticsEnabled = c.lenient(.hapticsEnabled, or: hapticsEnabled)
         musicVolume = c.lenient(.musicVolume, or: musicVolume)
         sfxVolume = c.lenient(.sfxVolume, or: sfxVolume)
+        tracksOff = c.lenient(.tracksOff, or: tracksOff)
+        shuffleTracks = c.lenient(.shuffleTracks, or: shuffleTracks)
         dailyBestScore = c.lenient(.dailyBestScore, or: dailyBestScore)
         dailyBestDay = c.lenient(.dailyBestDay, or: dailyBestDay)
         dailyStreak = c.lenient(.dailyStreak, or: dailyStreak)

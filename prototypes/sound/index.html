@@ -54,8 +54,8 @@ footer{padding:44px 0 50px}
 import { Sound, LAYERS, SECTORS, SR, BAR, MARGIN, mix, breachScore } from './sound.js';
 const $ = id => document.getElementById(id), S = new Sound();
 const TRACKS = {
-  skyline: ['Skyline', 'Laag 1 tot 3 en het menu, de Nightdrive die je koos', [255, 51, 204]], undertow: ['Undertow', 'Laag 5 tot 7, zijstraten met een electrobeat', [140, 120, 255]],
-  kernel: ['Kernel', 'Laag 9 en dieper, de achtervolging', [51, 242, 255]], warden: ['Warden', 'De baas, half tempo en groots', [255, 90, 64]] };
+  skyline: ['Skyline', 'Nachtrit langs de kust, de Nightdrive die je koos', [255, 51, 204]], undertow: ['Undertow', 'Electrofunk in de zijstraten', [140, 120, 255]],
+  kernel: ['Kernel', 'De achtervolging', [51, 242, 255]], warden: ['Warden', 'De baas, half tempo en groots', [255, 90, 64]] };
 const NL = { atmos: 'Sfeer', bass: 'Bas', beat: 'Beat', tops: 'Hi-hats', arp: 'Arpeggio', hype: 'Fever', danger: 'Alarm' };
 const st = { sector: 'skyline', energy: .55, fever: false, danger: false, slow: false, quiet: false }; let demo = null;
 $('tracks').innerHTML = SECTORS.map(s => `<button data-s="${s}" style="--k:rgb(${TRACKS[s][2]})">${TRACKS[s][0]}</button>`).join('');
@@ -97,11 +97,11 @@ function script() {
   const next = (l, boss, text) => { at(t, p('core_breach')); at(t, set({ slow: 1 })); at(t + .7, set({ slow: 0 })); t += 1.4; at(t, set({ draft: true })); at(t, p('draft')); at(t, say('Core gekraakt. De beat valt weg terwijl je een exploit kiest.')); t += 3.2; at(t, p('install')); at(t + .15, p('dive')); if (boss) at(t + .15, p('warden')); at(t, set({ draft: false, layer: l, boss, heat: .2, fever: false, ramFraction: .8 })); at(t, say(text)); t += 1.6; };
   at(0, p('start')); at(0, say('Laag 1: sfeer, bas en beat.')); t = 2.6; line(3); line(4);
   at(t, say('Langere lijnen halen hi-hats en arpeggio erbij.')); at(t, set({ heat: .5 })); line(5); line(6);
-  next(3, false, 'Laag 3: de hele track staat aan.'); line(5); line(7);
+  next(2, false, 'Laag 2: Undertow neemt het over.'); line(5); line(7);
   at(t, set({ fever: true })); at(t, p('fever')); at(t, say('Fever: de lead komt erin.')); t += 1.2; line(7); line(8); t += 2.5; at(t, set({ fever: false, heat: 0 })); at(t, p('fever_end')); t += .8;
   next(4, true, 'Laag 4, de Warden: andere track, half tempo.'); line(4);
   at(t, set({ ramFraction: .1 })); at(t, p('ram_low')); at(t, say('RAM bijna leeg: hartslag en een klok die versnelt.')); t += 4.5; at(t, p('sweep_warn')); t += 1; at(t, set({ slow: 1 })); at(t, p('slow_down')); t += .35; at(t, p('clutch')); at(t, set({ slow: 0, ramFraction: .7 })); at(t, say('Clutch! De tijd en de muziek remmen even af.')); t += 1.5; line(7);
-  next(5, false, 'Laag 5: Undertow.'); line(4); line(6); at(t, set({ heat: .9 })); line(8);
+  next(5, false, 'Laag 5: terug bij Skyline, nu voller.'); line(4); line(6); at(t, set({ heat: .9 })); line(8);
   next(11, false, 'Laag 11: Kernel, de achtervolging.'); line(5); line(7); at(t, set({ fever: true })); at(t, p('fever')); t += 1.2; line(8); line(9); t += 2;
   at(t, p('cut')); at(t, set({ fever: false, ramFraction: .05 })); t += 2; at(t, p('game_over')); at(t, set({ over: true })); at(t, say('Game over: de drums vallen weg.')); t += 5; at(t, 'end');
   return { ev, run, t0: performance.now(), i: 0 };

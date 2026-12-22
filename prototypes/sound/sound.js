@@ -28,7 +28,7 @@ export function mix({ energy = 0, danger = 0, scene = 'menu' }) {
 /// A BREACH run turned into sector and energy.
 export function breachScore({ layer, boss, chain, heat, fever, ramFraction }) {
   const cycle = Math.floor((layer - 1) / 4), step = (layer - 1) % 4;
-  const sector = boss ? 'warden' : cycle < 3 ? SECTORS[cycle] : SECTORS[1 + cycle % 2];
+  const sector = boss ? 'warden' : SECTORS[(layer - 1 - cycle) % 3];      // every layer the next track
   const base = (boss ? .66 : .36 + .12 * step) + Math.min(.14, cycle * .06);
   return {
     sector,

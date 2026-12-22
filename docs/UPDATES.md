@@ -8,7 +8,8 @@ Short, human-readable changelog (newest first).
 - **Slow motion** when a trace is about to hit your line, when a core shatters, and when your RAM is nearly gone.
 - Every kind of daemon has its own shape, movement and way of breaking, and is introduced the first time you meet it.
 - **A new outrun synth soundtrack that plays along**, with a fat, swinging bass and heavy drums. Longer lines and deeper layers bring in more of the music, Fever opens
-  everything, bosses have their own track, and slow motion slows the music too.
+  everything, bosses have their own track, and slow motion slows the music too. The four tracks take turns; shuffle them or
+  switch them on and off in Settings.
 - **New sound effects**, lasers, synth toms and gated drums, played on the same synths as the music. They come from their
   place on the board, and the Warden gets an entrance.
 - Listening to your own music or a podcast? The soundtrack steps aside, the effects stay.

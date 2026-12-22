@@ -3,6 +3,16 @@
 Append-only record of completed runs (newest first). This file — not commit
 prefixes — is the sole record of what's done.
 
+## Run #124 — Sound: four tracks that take turns (2026-12-22)
+Maintainer approved the music of #123, and asked for all four tracks to alternate, with shuffle and on/off in Settings.
+- **`MusicPlaylist`** (Core, pure): BREACH plays the next track every layer and the draft already brings it in; Endless,
+  Daily and Protocol change every minute; a campaign core keeps one. Every run, and every launch, starts further on.
+- A boss still brings Warden, unless that track is off. Shuffle plays every track once per round, never one twice in a row.
+- **Settings, Soundtrack**: shuffle, and per track a listen button and on/off. One track always stays on. The menu
+  keeps playing the last track. Saved as `tracksOff` and `shuffleTracks`; a progress reset keeps them.
+- New cases in the `music` and `save` checks. The Settings section was drawn at 375 pt
+  and its texts shortened to fit. Not checked: the buttons and the changes of track on an iPhone.
+
 ## Run #123 — Sound: fatter, groovier, heavier (2026-12-22)
 Maintainer on build 18: effects but no music (YouTube was still open), and the music may be fatter, groovier and heavier.
 - **Bass** (`fat`, `bassline`): sub, driven ladder and a torn stereo copy. Lines with rests, accents, octave jumps and

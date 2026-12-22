@@ -87,6 +87,23 @@ final class AudioEngine {
 
     /// What the music should express. Set it as often as you like: once per frame is fine.
     var score = MusicScore.menu { didSet { soundtrack.score = score } }
+    /// Which tracks take turns. Changing it in Settings is heard at once.
+    var playlist = MusicPlaylist() {
+        didSet { if !playlist.tracks.contains(score.sector) { score.sector = playlist.track() } }
+    }
+
+    /// A run begins: the next track is up.
+    func nextRun() { playlist.turn += 1 }
+
+    /// Back in the menu, with the track that was playing.
+    func enterMenu() {
+        let keeps = playlist.tracks.contains(score.sector)
+        score = MusicScore(sector: keeps ? score.sector : playlist.track(), scene: .menu)
+    }
+
+    /// Settings lets you hear a track, also one that is off.
+    func audition(_ sector: MusicSector) { score = MusicScore(sector: sector, scene: .menu) }
+
     /// How deep in slow motion the game is (0…1): the music brakes and goes under water.
     var slow: Double = 0 { didSet { soundtrack.slow = slow } }
 

@@ -401,7 +401,8 @@ the first BREACH run shows the verb with a ghost finger, the lessons are in Sett
   length to the sample. `scripts/sound` (Python) renders 4 tracks of 6 loops and 35 effects.
 - **One tempo, one key.** 108 BPM makes a bar exactly 98 000 frames. Everything is in A minor and the
   effects are pentatonic, so a line you draw is always in tune with the music.
-- **`MusicScore` is a pure function of the snapshot**: track, energy, danger. The view cannot invent drama.
+- **`MusicScore` is a pure function of the snapshot** and the playlist: track, energy, danger. The view cannot invent drama.
+  Tracks used to follow depth, so a short run only ever heard Skyline; since #124 they take turns (`MusicPlaylist`).
 - **One mixer, one position** (`LoopMixer`, an `AVAudioSourceNode`) instead of a player node per layer:
   layers cannot drift, a track changes on the bar line, and slow motion bends the music itself.
 - **MP3 with a margin**: files repeat past both ends, so decoder delay never makes a gap.
