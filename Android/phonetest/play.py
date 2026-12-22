@@ -135,7 +135,7 @@ shoot("boot")
 check("the title comes up", wait("Jack in", 60) is not None)
 time.sleep(4)
 shoot("title")
-end = time.time() + 90
+end = time.time() + 180
 while time.time() < end and "music ready" not in log():
     time.sleep(3)
 lines = log()

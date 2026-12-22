@@ -38,7 +38,8 @@ class PhoneSound(context: Context) : SoundOutput {
     private val main = Handler(Looper.getMainLooper())
     /// Reads files, one after the other.
     private val reader = Executors.newSingleThreadExecutor { work ->
-        Thread({ Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND); work.run() }, "Sound files")
+        // Behind the game, but not on the slow road Android has for real background work.
+        Thread({ Process.setThreadPriority(5); work.run() }, "Sound files")
     }
     private val desk = SoundDesk()
     @Volatile private var effects: Map<Sfx, List<ShortArray?>> = emptyMap()
@@ -201,7 +202,7 @@ class PhoneSound(context: Context) : SoundOutput {
         var fed = false; var idle = 0
         while (!sink.full) {
             if (!fed) {
-                val i = codec.dequeueInputBuffer(5_000)
+                val i = codec.dequeueInputBuffer(0)
                 if (i >= 0) {
                     val n = extractor.readSampleData(codec.getInputBuffer(i)!!, 0)
                     fed = n < 0
