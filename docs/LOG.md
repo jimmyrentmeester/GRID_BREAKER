@@ -3,7 +3,7 @@
 Append-only record of completed runs (newest first). This file — not commit
 prefixes — is the sole record of what's done.
 
-## Run #120 — Bug round over the whole app (2026-12-22)
+## Run #121 — Bug round over the whole app (2026-12-22)
 Maintainer: one more round of bug fixes, technical and visual. Read all code, and ran build 17 on fresh simulators
 (iPhone 17, iPhone SE, iPad) with sanitizers, Metal validation, a self-playing BREACH run to layer 12 and old saves.
 No crash, no leak, no race found. Fixed:
