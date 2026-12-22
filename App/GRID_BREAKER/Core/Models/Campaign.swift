@@ -78,7 +78,7 @@ enum Campaign {
         DataCore(id: 3, chapter: 1, name: "Sentinel Gate", targetScore: 34, timeBudget: 58, difficultyBias: 25,
                  armored: true,
                  briefing: CoreFeature(title: "ARMORED DAEMONS",
-                                       detail: "Magenta shells take two taps: crack the shell, then decode.",
+                                       detail: "Shells take two taps: crack the shell, then decode.",
                                        symbol: "lock.shield.fill")),
         DataCore(id: 4, chapter: 1, name: "Lockchain", targetScore: 44, timeBudget: 60, difficultyBias: 45,
                  isBoss: true, bossObjective: .daemonSet, armored: true,

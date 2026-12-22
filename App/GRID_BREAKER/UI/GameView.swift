@@ -113,13 +113,8 @@ final class GameViewModel {
                 let fever = snapshot.feverActive
                 let threshold = snapshot.comboThreshold
                 let streak = min(1, Double(chain) / Double(threshold > 0 ? threshold : 8))
-                let points: Int
-                switch type {
-                case .armoredDaemon: points = config.scoreArmored
-                case .dataCache:     points = config.scoreCache
-                case .wormDaemon:    points = config.scoreWorm
-                default:             points = config.scoreStandard
-                }
+                // What the tap really paid, multipliers included: the snapshot is still the old one.
+                let points = engine.score - snapshot.score
                 scene.strike(cell: cell, type: type, streak: streak, points: points)
                 switch type {
                 case .armoredDaemon:
@@ -338,15 +333,35 @@ struct GameView: View {
                 countdownValue = n
                 AudioEngine.shared.play(.uiTap)
                 h.impact(.light)
-                do { try await Task.sleep(nanoseconds: 560_000_000) } catch { return }
+                do {
+                    try await Task.sleep(nanoseconds: 560_000_000)
+                    try Task.checkCancellation()
+                } catch { return }
             }
             countdownValue = 0                 // GO
             AudioEngine.shared.play(.fever)
             h.success()
             model.unpause()                    // the run begins on GO
-            do { try await Task.sleep(nanoseconds: 450_000_000) } catch { return }
+            do {
+                try await Task.sleep(nanoseconds: 450_000_000)
+                try Task.checkCancellation()
+            } catch { return }
             countdownValue = nil
         }
+    }
+
+    /// Pause at any moment. An interrupted countdown stops too, or it would start the run
+    /// behind the pause menu or while the app is in the background.
+    private func hold() {
+        guard !model.snapshot.isGameOver else { return }
+        countdownTask?.cancel()
+        countdownValue = nil
+        model.pause()
+    }
+
+    /// A run that never got going counts down again; the rest picks up where it was.
+    private func resume() {
+        if model.snapshot.elapsed == 0 { startCountdown() } else { model.unpause() }
     }
 
     private var modeName: String {
@@ -359,8 +374,8 @@ struct GameView: View {
         if s.freezeActive { return "FREEZE" }
         if s.scoreMultiplier > max(1, s.streakMultiplier) { return s.feverActive ? "FEVER ×\(s.scoreMultiplier)" : "OVERCLOCK ×\(s.scoreMultiplier)" }
         if s.streakMultiplier > 1 { return "STREAK ×\(s.streakMultiplier)" }
-        if let target = s.targetScore { return "TARGET \(target)" }
-        if let next = s.nextMilestone { return "NEXT \(next)" }
+        if let target = s.targetScore { return "TARGET \(target.formatted())" }
+        if let next = s.nextMilestone { return "NEXT \(next.formatted())" }
         return protocolMode ? "HOLD THE GRID" : "GO"
     }
 
@@ -426,7 +441,7 @@ struct GameView: View {
         }
         .onDisappear { countdownTask?.cancel() }
         .onChange(of: scenePhase) { _, phase in
-            if phase != .active, countdownValue == nil, !model.snapshot.isGameOver { model.pause() }
+            if phase != .active { hold() }
         }
         .onChange(of: reduceMotion) { _, new in model.reduceMotion = new }
         .onChange(of: model.snapshot.isGameOver) { _, over in
@@ -453,7 +468,7 @@ struct GameView: View {
     @ViewBuilder private func field(_ layout: BreachLayout) -> some View {
         let s = model.snapshot
         RunHeader(overline: modeName, title: status, tint: s.feverActive ? NeonTheme.gold : NeonTheme.cyan,
-                  score: s.score, onPause: { model.pause() }) {
+                  score: s.score, onPause: hold) {
             if s.shieldCharges > 0 {
                 Label("\(s.shieldCharges)", systemImage: "shield.fill")
                     .font(.neonBody(14, .bold))
@@ -505,7 +520,7 @@ struct GameView: View {
                             onExit: onExit)
                 .transition(.opacity)
         } else if model.isPaused {
-            RunPause(onResume: { model.unpause() }, onRestart: replay, onCodex: { showCodex = true },
+            RunPause(onResume: resume, onRestart: replay, onCodex: { showCodex = true },
                      onExit: onExit) { EmptyView() }
         }
     }
@@ -532,7 +547,7 @@ private struct TrailLayer: View {
 
     var body: some View {
         if !skin.isOff {
-            TimelineView(.animation) { tl in
+            TimelineView(.animation(paused: points.isEmpty)) { tl in
                 Canvas { ctx, _ in draw(ctx, now: tl.date) }
                     .allowsHitTesting(false)
             }
@@ -621,12 +636,16 @@ private struct GridBoard: View {
 private struct ActOnPress: ViewModifier {
     let action: () -> Void
     @State private var fired = false
+    /// The system resets this one even when it takes the touch away, which `onEnded` never
+    /// hears about: without it the next tap on the cell would be lost.
+    @GestureState private var down = false
 
     func body(content: Content) -> some View {
         content
             .contentShape(Rectangle())
             .gesture(
                 DragGesture(minimumDistance: 0)
+                    .updating($down) { _, state, _ in state = true }
                     .onChanged { _ in
                         guard !fired else { return }   // once per press, not per move
                         fired = true
@@ -634,6 +653,7 @@ private struct ActOnPress: ViewModifier {
                     }
                     .onEnded { _ in fired = false }
             )
+            .onChange(of: down) { _, now in if !now { fired = false } }
     }
 }
 
@@ -798,7 +818,7 @@ private struct CoreBriefingOverlay: View {
                 .foregroundStyle(NeonTheme.textPrimary.opacity(0.85))
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.bottom, 8)
-            NeonCTA(title: "Jack in", detail: "Target \(target)", tint: tint, action: onBegin)
+            NeonCTA(title: "Jack in", detail: "Target \(target.formatted())", tint: tint, action: onBegin)
         }
         .padding(.horizontal, 24)
         .frame(maxWidth: 520)
@@ -863,7 +883,7 @@ private struct GameOverOverlay: View {
     private var note: String? {
         if isFinale { return "All \(Campaign.count) cores cracked" }
         if didWin { return "\(Int(ceil(max(0, snapshot.ramRemaining))))s to spare" + (snapshot.mistakes == 0 ? ", flawless" : "") }
-        if let core { return "Target \(core.targetScore)" }
+        if let core { return "Target \(core.targetScore.formatted())" }
         if outcome?.isHighScore == true { return daily ? "New daily best" : "New high score" }
         return nil
     }

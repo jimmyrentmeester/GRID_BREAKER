@@ -262,13 +262,17 @@ struct BreachEngine: Sendable {
         return picks
     }
 
+    /// Install one of the offered exploits and dive. Once every exploit is maxed out the
+    /// draft is empty, and any index simply dives.
     mutating func pick(_ index: Int) -> [BreachEvent] {
-        guard phase == .draft, draft.indices.contains(index) else { return [] }
-        let exploit = draft[index]
-        exploits[exploit] = level(exploit) + 1
-        if exploit == .buffer {
-            ramMax += 5
-            ram = min(ramMax, ram + 5)
+        guard phase == .draft, draft.isEmpty || draft.indices.contains(index) else { return [] }
+        if !draft.isEmpty {
+            let exploit = draft[index]
+            exploits[exploit] = level(exploit) + 1
+            if exploit == .buffer {
+                ramMax += 5
+                ram = min(ramMax, ram + 5)
+            }
         }
         draft = []
         enterLayer()

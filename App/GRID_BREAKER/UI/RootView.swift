@@ -54,18 +54,17 @@ struct RootView: View {
     }
 
     /// Today's deterministic daily challenge: a day key ("yyyy-MM-dd") shared by all
-    /// players, and a seed derived from it (the engine's SplitMix64 mixes it well).
-    private static func today() -> (key: String, seed: UInt64) {
-        let c = Calendar.current.dateComponents([.year, .month, .day], from: Date())
-        let y = c.year ?? 2000, m = c.month ?? 1, d = c.day ?? 1
-        return (String(format: "%04d-%02d-%02d", y, m, d), UInt64(y * 10000 + m * 100 + d))
-    }
-
-    /// The "yyyy-MM-dd" key `daysAgo` days before today — for the daily-streak check.
-    private static func dayKey(daysAgo: Int) -> String {
-        let date = Calendar.current.date(byAdding: .day, value: -daysAgo, to: Date()) ?? Date()
-        let c = Calendar.current.dateComponents([.year, .month, .day], from: date)
-        return String(format: "%04d-%02d-%02d", c.year ?? 2000, c.month ?? 1, c.day ?? 1)
+    /// players, a seed derived from it (the engine's SplitMix64 mixes it well), and the day
+    /// before for the streak. All from one instant, so a run across midnight stays one day.
+    private static func today() -> (key: String, yesterday: String, seed: UInt64) {
+        let calendar = Calendar.current, now = Date()
+        func parts(_ date: Date) -> (key: String, number: Int) {
+            let c = calendar.dateComponents([.year, .month, .day], from: date)
+            let y = c.year ?? 2000, m = c.month ?? 1, d = c.day ?? 1
+            return (String(format: "%04d-%02d-%02d", y, m, d), y * 10000 + m * 100 + d)
+        }
+        let today = parts(now), before = parts(calendar.date(byAdding: .day, value: -1, to: now) ?? now)
+        return (today.key, before.key, UInt64(today.number))
     }
 
     var body: some View {
@@ -122,7 +121,7 @@ struct RootView: View {
                          onExit: { screen = .menu },
                          recordSession: { score, _, snap in
                              let out = store.recordDaily(score: score, day: today.key,
-                                                         yesterday: Self.dayKey(daysAgo: 1))
+                                                         yesterday: today.yesterday)
                              let share = GameStore.dailyShareText(
                                  day: today.key, score: score,
                                  bestStreak: snap.bestCleanStreak, fevers: snap.feversTriggered,
@@ -267,7 +266,8 @@ struct RootView: View {
     }
 
     private var titleScreen: some View {
-        let streak = store.dailyStreak(today: Self.today().key, yesterday: Self.dayKey(daysAgo: 1))
+        let today = Self.today()
+        let streak = store.dailyStreak(today: today.key, yesterday: today.yesterday)
         return VStack(spacing: 10) {
             HStack(alignment: .top) {
                 Wordmark(size: 32)
@@ -290,7 +290,7 @@ struct RootView: View {
                          systemImage: "infinity", color: NeonTheme.cyan) { tap(); screen = .endlessSetup }
             }
             HStack(spacing: 10) {
-                MenuTile(label: "Daily hack", detail: streak > 0 ? "\(streak) days" : "Today",
+                MenuTile(label: "Daily hack", detail: streak > 0 ? "\(streak) day\(streak == 1 ? "" : "s")" : "Today",
                          systemImage: "calendar", color: NeonTheme.magenta) { tap(); screen = .daily }
                 MenuTile(label: "Protocol", detail: "Orders",
                          systemImage: "scope", color: NeonTheme.magenta) { tap(); screen = .protocolMode }

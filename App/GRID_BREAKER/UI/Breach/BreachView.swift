@@ -376,7 +376,7 @@ private struct BreachDraft: View {
         VStack(alignment: .leading, spacing: 10) {
             Spacer()
             Text("Layer \(model.layer) breached").font(.neonTitle(30)).foregroundStyle(NeonTheme.textPrimary)
-            Text("Install one exploit").font(.neonBody(15)).foregroundStyle(NeonTheme.textDim).padding(.bottom, 6)
+            Text(model.draft.isEmpty ? "Every exploit is maxed out" : "Install one exploit").font(.neonBody(15)).foregroundStyle(NeonTheme.textDim).padding(.bottom, 6)
             ForEach(Array(model.draft.enumerated()), id: \.element) { index, exploit in
                 Button { model.pick(index) } label: { ExploitCard(exploit: exploit, owned: model.level(of: exploit)) }
                     .buttonStyle(TerminalButtonStyle())
@@ -384,6 +384,7 @@ private struct BreachDraft: View {
                     .opacity(shown ? 1 : 0)
                     .animation(.spring(response: 0.38, dampingFraction: 0.72).delay(Double(index) * 0.07), value: shown)
             }
+            if model.draft.isEmpty { NeonCTA(title: "Dive deeper") { model.pick(0) } }
         }
         .padding(.horizontal, 20)
         .frame(maxWidth: 560)
@@ -443,7 +444,12 @@ struct RunPause<Details: View>: View {
             Spacer()
             Text("Paused").font(.neonTitle(44)).foregroundStyle(NeonTheme.textPrimary)
                 .shadow(color: NeonTheme.cyan, radius: 16)
-            details
+            // A long run collects more exploits than a small screen has room for.
+            ViewThatFits(in: .vertical) {
+                VStack(alignment: .leading, spacing: 14) { details }
+                ScrollView { VStack(alignment: .leading, spacing: 14) { details } }.scrollIndicators(.hidden)
+            }
+            .layoutPriority(1)
             NeonCTA(title: "Resume", action: onResume).padding(.top, 8)
             HStack(spacing: 10) {
                 if let onRestart {

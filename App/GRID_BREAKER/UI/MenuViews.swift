@@ -1456,6 +1456,7 @@ struct SettingsView: View {
                                   // Re-apply cosmetics defaults globally (they were just wiped).
                                   NeonTheme.current = Palettes.byID(store.equippedPaletteID)
                                   TrailSkins.equipped = TrailSkins.byID(store.equippedTrailID)
+                                  GlyphSets.equipped = GlyphSets.byID(store.equippedGlyphID)
                                   confirmingReset = false
                               },
                               onCancel: { confirmingReset = false })
