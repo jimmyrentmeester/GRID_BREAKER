@@ -2,7 +2,7 @@ import Foundation
 
 /// A short "what's new" briefing shown the first time a core introduces a mechanic.
 struct CoreFeature: Sendable, Equatable {
-    let title: String       // e.g. "ARMORED DAEMONS"
+    let title: String       // e.g. "Armored daemons"
     let detail: String      // one-line how-to
     let symbol: String      // SF Symbol
 }
@@ -71,79 +71,79 @@ enum Campaign {
     static let cores: [DataCore] = [
         // ── Chapter 1 · The Outer Net — new: armored ───────────────────────────────
         DataCore(id: 1, chapter: 1, name: "Sector-7 Cache", targetScore: 18, timeBudget: 55, difficultyBias: 0,
-                 briefing: CoreFeature(title: "DECODE THE GRID",
+                 briefing: CoreFeature(title: "Decode the grid",
                                        detail: "Tap glowing daemons before they expire. Hit the target before RAM runs out.",
                                        symbol: "circle.grid.cross.fill")),
         DataCore(id: 2, chapter: 1, name: "Open Relay", targetScore: 26, timeBudget: 55, difficultyBias: 10),
         DataCore(id: 3, chapter: 1, name: "Sentinel Gate", targetScore: 34, timeBudget: 58, difficultyBias: 25,
                  armored: true,
-                 briefing: CoreFeature(title: "ARMORED DAEMONS",
+                 briefing: CoreFeature(title: "Armored daemons",
                                        detail: "Shells take two taps: crack the shell, then decode.",
                                        symbol: "lock.shield.fill")),
         DataCore(id: 4, chapter: 1, name: "Lockchain", targetScore: 44, timeBudget: 60, difficultyBias: 45,
                  isBoss: true, bossObjective: .daemonSet, armored: true,
-                 briefing: CoreFeature(title: "DAEMON SET",
+                 briefing: CoreFeature(title: "Daemon set",
                                        detail: "Numbered daemons appear — tap them in order (1→N) for a big bonus. Wrong order is a miss.",
                                        symbol: "list.number")),
         // ── Chapter 2 · Corporate ICE — new: firewall bombs, Fever ──────────────────
         DataCore(id: 5, chapter: 2, name: "Cold Storage Node", targetScore: 40, timeBudget: 60, difficultyBias: 55,
                  armored: true, bombs: true,
-                 briefing: CoreFeature(title: "FIREWALL BOMBS",
+                 briefing: CoreFeature(title: "Firewall bombs",
                                        detail: "Never tap a red firewall — it ends the run. Let it expire safely.",
                                        symbol: "exclamationmark.triangle.fill")),
         DataCore(id: 6, chapter: 2, name: "Minefield", targetScore: 52, timeBudget: 64, difficultyBias: 75,
                  armored: true, bombs: true),
         DataCore(id: 7, chapter: 2, name: "Overload", targetScore: 62, timeBudget: 66, difficultyBias: 95,
                  armored: true, bombs: true, fever: true,
-                 briefing: CoreFeature(title: "FEVER MODE",
+                 briefing: CoreFeature(title: "Fever mode",
                                        detail: "Chain 8 clean decodes to trigger Fever: ×2 score and golden nodes.",
                                        symbol: "bolt.fill")),
         DataCore(id: 8, chapter: 2, name: "Trap Room", targetScore: 74, timeBudget: 68, difficultyBias: 120,
                  isBoss: true, bossObjective: .dmz, armored: true, bombs: true, fever: true,
-                 briefing: CoreFeature(title: "DMZ PURGE",
+                 briefing: CoreFeature(title: "DMZ purge",
                                        detail: "A red intrusion zone spreads — clear every cell in it before the overrun fills the grid.",
                                        symbol: "hexagon.fill")),
         // ── Chapter 3 · Deep Systems — new: data caches, worms ──────────────────────
         DataCore(id: 9, chapter: 3, name: "Data Vault", targetScore: 70, timeBudget: 68, difficultyBias: 130,
                  armored: true, bombs: true, fever: true, cache: true,
-                 briefing: CoreFeature(title: "DATA CACHE",
+                 briefing: CoreFeature(title: "Data cache",
                                        detail: "Grab the gold cache fast — it's a big score spike. Missing it is harmless.",
                                        symbol: "square.stack.3d.up.fill")),
         DataCore(id: 10, chapter: 3, name: "Black Market Ledger", targetScore: 84, timeBudget: 70, difficultyBias: 160,
                  armored: true, bombs: true, fever: true, cache: true, worm: true,
-                 briefing: CoreFeature(title: "WORM DAEMON",
+                 briefing: CoreFeature(title: "Worm daemon",
                                        detail: "The green worm hops to a nearby cell — catch it where it lands.",
                                        symbol: "scribble.variable")),
         DataCore(id: 11, chapter: 3, name: "Infestation", targetScore: 100, timeBudget: 70, difficultyBias: 195,
                  armored: true, bombs: true, fever: true, cache: true, worm: true),
         DataCore(id: 12, chapter: 3, name: "The Hunt", targetScore: 116, timeBudget: 72, difficultyBias: 225,
                  isBoss: true, bossObjective: .daemonSet, armored: true, bombs: true, fever: true, cache: true, worm: true,
-                 briefing: CoreFeature(title: "DAEMON SET",
+                 briefing: CoreFeature(title: "Daemon set",
                                        detail: "Longer ordered chains now, on a busy board. Crack the sequence in order for the bonus.",
                                        symbol: "list.number")),
         // ── Chapter 4 · The Core — new: power-ups, grid 4×4 ─────────────────────────
         DataCore(id: 13, chapter: 4, name: "Daemon Foundry", targetScore: 110, timeBudget: 72, difficultyBias: 230,
                  armored: true, bombs: true, fever: true, cache: true, worm: true,
                  powerKinds: [.timeFreeze],
-                 briefing: CoreFeature(title: "POWER-UP: FREEZE",
+                 briefing: CoreFeature(title: "Power-up: Freeze",
                                        detail: "Tap the ❄ pickup to freeze the RAM clock and the grid for a few seconds.",
                                        symbol: "snowflake")),
         DataCore(id: 14, chapter: 4, name: "Quarantine Vault", targetScore: 130, timeBudget: 74, difficultyBias: 260,
                  armored: true, bombs: true, fever: true, cache: true, worm: true,
                  powerKinds: [.timeFreeze, .overclock, .purge],
-                 briefing: CoreFeature(title: "POWER-UPS: OVERCLOCK & PURGE",
+                 briefing: CoreFeature(title: "Power-ups: Overclock and Purge",
                                        detail: "⚡ doubles your score for a while; 🌀 instantly clears every firewall.",
                                        symbol: "sparkles")),
         DataCore(id: 15, chapter: 4, name: "Black ICE Core", targetScore: 150, timeBudget: 70, difficultyBias: 285,
                  armored: true, bombs: true, fever: true, cache: true, worm: true,
                  powerKinds: [.timeFreeze, .overclock, .purge], grid4x4: true,
-                 briefing: CoreFeature(title: "GRID EXPANSION",
+                 briefing: CoreFeature(title: "Grid expansion",
                                        detail: "Reach the halfway mark and the grid grows to 4×4 — more targets, faster.",
                                        symbol: "square.grid.4x3.fill")),
         DataCore(id: 16, chapter: 4, name: "The Monolith", targetScore: 180, timeBudget: 72, difficultyBias: 310,
                  isBoss: true, bossObjective: .both, armored: true, bombs: true, fever: true, cache: true, worm: true,
                  powerKinds: [.timeFreeze, .overclock, .purge], grid4x4: true,
-                 briefing: CoreFeature(title: "THE MONOLITH",
+                 briefing: CoreFeature(title: "The Monolith",
                                        detail: "Every system at once — daemon sets AND purge zones, full tilt. Crack it and the grid is yours.",
                                        symbol: "crown.fill")),
     ]
@@ -194,10 +194,10 @@ enum Prestige: Sendable, Equatable {
     /// Shop label: what to do to earn it — a transparent goal, never a mystery.
     var goal: String {
         switch self {
-        case .stars(let n):       return "EARN \(n)★ IN CAMPAIGN"
-        case .campaignComplete:   return "CRACK ALL \(Campaign.count) CORES"
-        case .allStars:           return "EARN ALL \(Campaign.count * 3)★"
-        case .dailyStreak(let n): return "\(n)-DAY DAILY STREAK"
+        case .stars(let n):       return "Earn \(n)★ in Campaign"
+        case .campaignComplete:   return "Crack all \(Campaign.count) cores"
+        case .allStars:           return "Earn all \(Campaign.count * 3)★"
+        case .dailyStreak(let n): return "\(n)-day Daily streak"
         }
     }
 
@@ -207,7 +207,7 @@ enum Prestige: Sendable, Equatable {
         case .stars(let n):       return "\(min(totalStars, n))/\(n)★"
         case .allStars:           return "\(min(totalStars, Campaign.count * 3))/\(Campaign.count * 3)★"
         case .campaignComplete:   return "\(min(campaignProgress, Campaign.count))/\(Campaign.count)"
-        case .dailyStreak(let n): return "\(min(dailyStreak, n))/\(n) DAYS"
+        case .dailyStreak(let n): return "\(min(dailyStreak, n))/\(n) days"
         }
     }
 }

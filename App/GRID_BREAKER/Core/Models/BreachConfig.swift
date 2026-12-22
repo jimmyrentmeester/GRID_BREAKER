@@ -47,18 +47,18 @@ enum BreachExploit: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .fork:     return "FORK"
-        case .amp:      return "AMPLIFIER"
-        case .ghost:    return "GHOST LINE"
-        case .cold:     return "COLD BOOT"
-        case .leech:    return "LEECH"
-        case .circuit:  return "SHORT CIRCUIT"
-        case .buffer:   return "DEEP BUFFER"
-        case .honeypot: return "HONEYPOT"
-        case .reboot:   return "REBOOT"
-        case .surge:    return "SURGE"
-        case .primer:   return "PRIMER"
-        case .burner:   return "BURNER"
+        case .fork:     return "Fork"
+        case .amp:      return "Amplifier"
+        case .ghost:    return "Ghost line"
+        case .cold:     return "Cold boot"
+        case .leech:    return "Leech"
+        case .circuit:  return "Short circuit"
+        case .buffer:   return "Deep buffer"
+        case .honeypot: return "Honeypot"
+        case .reboot:   return "Reboot"
+        case .surge:    return "Surge"
+        case .primer:   return "Primer"
+        case .burner:   return "Burner"
         }
     }
 

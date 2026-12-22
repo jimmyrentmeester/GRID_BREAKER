@@ -258,17 +258,17 @@ enum PrestigeUnlocks {
         }
         for p in Palettes.all {
             if let pr = p.prestige, met(pr), store.grantPalette(id: p.id) {
-                out.append("\(p.name.uppercased()) PALETTE")
+                out.append("\(p.name) palette")
             }
         }
         for t in TrailSkins.all {
             if let pr = t.prestige, met(pr), store.grantTrail(id: t.id) {
-                out.append("\(t.name.uppercased()) TRAIL")
+                out.append("\(t.name) trail")
             }
         }
         for i in AppIconStyles.all {
             if let pr = i.prestige, met(pr), store.grantIcon(id: i.id) {
-                out.append("\(i.name.uppercased()) APP ICON")
+                out.append("\(i.name) app icon")
             }
         }
         return out

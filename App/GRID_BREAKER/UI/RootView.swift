@@ -200,8 +200,14 @@ struct RootView: View {
                              onBack: { screen = .menu }).playColumn().transition(.opacity)
             }
 
-            if !prestigeToast.isEmpty {
-                PrestigeUnlockToast(names: prestigeToast)
+            // Over the menu's core, the one spot with nothing to read or press.
+            if !prestigeToast.isEmpty, screen == .menu, !showBoot {
+                GeometryReader { geo in
+                    PrestigeUnlockToast(names: prestigeToast)
+                        .position(x: geo.size.width / 2, y: geo.size.height * 0.31)
+                }
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
                     .transition(.opacity)
                     .zIndex(2)
             }
@@ -424,7 +430,7 @@ private struct BootSplash: View {
 }
 
 /// Celebration banner for newly-earned prestige cosmetics (Cosmetics 2.0) — quiet,
-/// gold, top-of-screen, auto-dismissing. A pure opacity fade (reduce-motion-safe);
+/// gold, over the core, auto-dismissing. A pure opacity fade (reduce-motion-safe);
 /// never blocks input.
 private struct PrestigeUnlockToast: View {
     let names: [String]
@@ -442,8 +448,7 @@ private struct PrestigeUnlockToast: View {
         }
         .padding(.horizontal, 18).padding(.vertical, 12)
         .neonPanel(NeonTheme.gold, lit: true)
-        .padding(.top, 10).padding(.horizontal, 24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .padding(.horizontal, 24)
         .allowsHitTesting(false)
         .accessibilityElement(children: .combine)
     }

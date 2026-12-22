@@ -44,7 +44,9 @@ struct BreachView: View {
                 if model.stage == .playing {
                     if let lesson = model.lesson {
                         LessonBanner(model: model, lesson: lesson, onSkip: onExit)
+                            .frame(maxWidth: 520)
                             .padding(.horizontal, 16)
+                            .frame(maxWidth: .infinity)
                             .padding(.top, max(12, safe.top + 2))
                     } else {
                         RunHeader(overline: "LAYER \(model.layer)",
@@ -90,7 +92,7 @@ struct BreachView: View {
     @ViewBuilder private var overlays: some View {
         if model.paused {
             if showCodex {
-                CodexView(onBack: { showCodex = false })
+                CodexView(onBack: { showCodex = false }).playColumn()
                     .background(NeonTheme.background.opacity(0.94).padding(-80))
                     .transition(.opacity)
             } else {

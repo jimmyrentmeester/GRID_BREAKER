@@ -16,7 +16,8 @@ struct ConfirmDialog: View {
 
     var body: some View {
         ZStack {
-            Color.black.opacity(0.8).ignoresSafeArea()
+            // Far past its own column: on iPad that is only the middle of the screen.
+            Color.black.opacity(0.8).padding(-2000)
                 .onTapGesture(perform: onCancel)
             VStack(spacing: 16) {
                 Text(title)

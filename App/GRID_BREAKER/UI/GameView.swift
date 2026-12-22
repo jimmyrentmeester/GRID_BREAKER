@@ -505,7 +505,7 @@ struct GameView: View {
             EmptyView()          // the countdown sits over the core, see body
         } else if showCodex {
             // Rules over a paused run; back returns to the pause menu.
-            CodexView(onBack: { showCodex = false })
+            CodexView(onBack: { showCodex = false }).playColumn()
                 .background(NeonTheme.background.opacity(0.94).padding(-80))
                 .transition(.opacity)
         } else if model.snapshot.isGameOver {
@@ -812,7 +812,7 @@ private struct CoreBriefingOverlay: View {
                 .foregroundStyle(NeonTheme.textPrimary)
                 .minimumScaleFactor(0.6)
                 .lineLimit(1)
-            Text(feature.title).font(.neonTitle(18)).foregroundStyle(tint)
+            if feature.title != coreName { Text(feature.title).font(.neonTitle(18)).foregroundStyle(tint) }
             Text(feature.detail)
                 .font(.neonBody(15))
                 .foregroundStyle(NeonTheme.textPrimary.opacity(0.85))
