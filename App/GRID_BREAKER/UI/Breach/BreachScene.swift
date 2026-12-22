@@ -550,13 +550,13 @@ final class BreachScene {
         }
     }
 
-    /// Endless, Daily, Protocol and Campaign: the same stage, fed by the tap engine.
-    func frame(_ dt: Float, classic state: SessionSnapshot, progress: Double, boss: Bool) -> (NeonUniforms, [NeonInstance]) {
+    /// Endless, Daily and Protocol: the same stage, fed by the tap engine.
+    func frame(_ dt: Float, classic state: SessionSnapshot, progress: Double) -> (NeonUniforms, [NeonInstance]) {
         columns = state.gridSize.columns
-        let mood = Mood(layer: 1, boss: boss, over: state.isGameOver && !state.didWin, fever: state.feverActive,
+        let mood = Mood(layer: 1, boss: false, over: state.isGameOver, fever: state.feverActive,
                         ram: state.isGameOver ? 1 : state.ramFraction)
         return frame(dt, mood) { tint in
-            drawClassic(state, progress, boss, tint, dt)
+            drawClassic(state, progress, tint, dt)
         }
     }
 
@@ -746,13 +746,13 @@ final class BreachScene {
 
     // MARK: Classic modes
 
-    func drawClassic(_ state: SessionSnapshot, _ progress: Double, _ boss: Bool, _ tint: Tint, _ dt: Float) {
+    func drawClassic(_ state: SessionSnapshot, _ progress: Double, _ tint: Tint, _ dt: Float) {
         if coreAppear > 0 {
             let radius = Float(layout.coreRadius), ease = 1 - pow(1 - coreAppear, 3)
             coreShown += (1 - Float(progress) - coreShown) * min(1, dt * 8)
             let jitter = Vec(.random(in: -3.5...3.5), .random(in: -3.5...3.5)) * coreHit
             put(.core, core + jitter, Vec(repeating: radius * ease * (1 + coreHit * 0.07) * 1.4), tint, alpha: ease,
-                seed: 1, boss ? 0 : 1, 1 - coreShown, coreHit, boss ? 1 : 0)
+                seed: 1, 1, 1 - coreShown, coreHit, 0)
             put(.dial, core, Vec(repeating: radius * 1.5 + 8), tint, 1 - coreShown, 0)
         }
         let half = cellSize / 2 - 2

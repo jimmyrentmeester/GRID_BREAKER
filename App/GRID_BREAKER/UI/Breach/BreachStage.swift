@@ -173,21 +173,20 @@ struct BreachStage: UIViewRepresentable {
     }
 }
 
-/// The same field for Endless, Daily, Protocol and Campaign. Cells stay SwiftUI on top,
+/// The same field for Endless, Daily and Protocol. Cells stay SwiftUI on top,
 /// so tapping and VoiceOver work as they always did; this draws what is in them.
 struct ClassicStage: UIViewRepresentable {
     let model: GameViewModel
     let layout: BreachLayout
     let calm: Bool
-    let boss: Bool
 
     func makeUIView(context: Context) -> NeonStageView {
         let view = NeonStageView(maximumFPS: UIScreen.main.maximumFramesPerSecond)
         view.isUserInteractionEnabled = false
         view.isAccessibilityElement = false
-        view.onFrame = { [weak model, boss] dt in
+        view.onFrame = { [weak model] dt in
             guard let model else { return nil }
-            return model.scene.frame(Float(dt), classic: model.snapshot, progress: model.coreProgress, boss: boss)
+            return model.scene.frame(Float(dt), classic: model.snapshot, progress: model.coreProgress)
         }
         return view
     }

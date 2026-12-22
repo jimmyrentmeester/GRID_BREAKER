@@ -25,10 +25,6 @@ final class GameViewModel {
     private let config: GameConfig
     private let deck: Cyberdeck
     private let gridSize: GridSize
-    private let targetScore: Int?
-    private let difficultyBias: Int
-    /// Only the soundtrack wants to know these: which core, and whether this is Protocol.
-    private let core: DataCore?
     private var lastDate: Date?
     private var freezeRemaining: TimeInterval = 0   // hit-stop budget
     /// Decode-chain length for audio: walks the decode arpeggio up; reset when the
@@ -40,18 +36,11 @@ final class GameViewModel {
     init(config: GameConfig = .default,
          deck: Cyberdeck = .starter,
          gridSize: GridSize = .threeByThree,
-         seed: UInt64,
-         targetScore: Int? = nil,
-         difficultyBias: Int = 0,
-         core: DataCore? = nil) {
-        self.core = core
+         seed: UInt64) {
         self.config = config
         self.deck = deck
         self.gridSize = gridSize
-        self.targetScore = targetScore
-        self.difficultyBias = difficultyBias
-        let engine = GridEngine(config: config, deck: deck, gridSize: gridSize, seed: seed,
-                                targetScore: targetScore, difficultyBias: difficultyBias)
+        let engine = GridEngine(config: config, deck: deck, gridSize: gridSize, seed: seed)
         self.engine = engine
         self.snapshot = engine.snapshot
         haptics.prepare()
@@ -59,10 +48,9 @@ final class GameViewModel {
         scene.beginRun()
     }
 
-    /// What the core shows: the target in Campaign, otherwise the charge toward Fever.
+    /// What the core shows: the charge toward Fever.
     var coreProgress: Double {
-        if targetScore != nil { return snapshot.targetProgress }
-        return snapshot.feverActive ? snapshot.feverFraction : snapshot.comboProgress * 0.85
+        snapshot.feverActive ? snapshot.feverFraction : snapshot.comboProgress * 0.85
     }
 
     private func show(_ text: FloatingText) {
@@ -78,7 +66,7 @@ final class GameViewModel {
 
     /// Called every frame by the TimelineView with the current date.
     func advance(to date: Date) {
-        let score = MusicScore.taps(snapshot, core: core, audio.playlist)
+        let score = MusicScore.taps(snapshot, core: nil, audio.playlist)
         audio.score = isPaused ? score.paused() : score
         guard !snapshot.isGameOver, !isPaused else { lastDate = date; return }
         defer { lastDate = date }
@@ -97,8 +85,7 @@ final class GameViewModel {
     }
 
     func restart(seed: UInt64) {
-        engine = GridEngine(config: config, deck: deck, gridSize: gridSize, seed: seed,
-                            targetScore: targetScore, difficultyBias: difficultyBias)
+        engine = GridEngine(config: config, deck: deck, gridSize: gridSize, seed: seed)
         lastDate = nil
         freezeRemaining = 0
         decodeRun = 0
@@ -234,10 +221,6 @@ extension PowerUpKind {
 struct SessionOutcome: Equatable {
     let creditsEarned: Int
     let isHighScore: Bool
-    /// Campaign star rating earned this attempt (0–3); nil outside campaign.
-    var stars: Int? = nil
-    /// True when this attempt set a new best star rating for the core (for a celebration).
-    var newBestStars: Bool = false
     /// Daily-challenge consecutive-day streak after this run (nil outside the daily).
     var dailyStreak: Int? = nil
     /// Pre-built shareable result text for the daily (nil outside the daily).
@@ -253,11 +236,7 @@ struct GameView: View {
     @State private var showCodex = false            // rules reference, opened from pause
     @State private var countdownValue: Int? = nil   // 3·2·1·0(GO); nil = not counting
     @State private var countdownTask: Task<Void, Never>?
-    @State private var showBriefing: Bool
-    let core: DataCore?                 // nil = endless mode
     let onExit: () -> Void
-    /// Advance to the next campaign core (nil in endless / on the last core).
-    let onNext: (() -> Void)?
     /// Persist the finished session exactly once; returns what it yielded.
     let recordSession: (_ score: Int, _ won: Bool, _ snapshot: SessionSnapshot) -> SessionOutcome
 
@@ -268,8 +247,6 @@ struct GameView: View {
     let daily: Bool
     /// Fixed RNG seed (daily challenge). nil → a fresh seed each run/replay.
     let fixedSeed: UInt64?
-    /// New-mechanic briefing to show before the run (nil = skip, e.g. already cleared).
-    let briefing: CoreFeature?
     /// The score to beat (endless: top run; daily: today's best). 0 = no record yet —
     /// crossing it mid-run fires a one-shot "PERSONAL BEST" moment.
     let bestScore: Int
@@ -282,35 +259,25 @@ struct GameView: View {
     /// Credit multiplier from those modifiers (for the game-over badge).
     let creditMultiplier: Double
 
-    init(core: DataCore? = nil,
-         deck: Cyberdeck,
+    init(deck: Cyberdeck,
          protocolMode: Bool = false,
          seed: UInt64? = nil,
          daily: Bool = false,
          modifiers: [RunModifier] = [],
-         briefing: CoreFeature? = nil,
          bestScore: Int = 0,
          onExit: @escaping () -> Void,
-         onNext: (() -> Void)? = nil,
          recordSession: @escaping (_ score: Int, _ won: Bool, _ snapshot: SessionSnapshot) -> SessionOutcome) {
-        self.core = core
         self.protocolMode = protocolMode
         self.daily = daily
         self.fixedSeed = seed
-        self.briefing = briefing
         self.bestScore = bestScore
-        self.onNext = onNext
-        // Modifiers only apply to plain Endless (not campaign/daily/protocol).
-        let mods = (core == nil && !daily && !protocolMode) ? modifiers : []
+        // Modifiers only apply to plain Endless (not daily/protocol).
+        let mods = (!daily && !protocolMode) ? modifiers : []
         self.modifiers = mods
         self.creditMultiplier = RunModifier.creditMultiplier(mods)
         let model: GameViewModel
         if protocolMode {
             model = GameViewModel(config: .protocolMode(), deck: deck, seed: seed ?? GameView.freshSeed())
-        } else if let core {
-            model = GameViewModel(config: .campaign(for: core),
-                                  deck: deck, seed: seed ?? GameView.freshSeed(),
-                                  targetScore: core.targetScore, difficultyBias: core.difficultyBias, core: core)
         } else {
             // Endless (JACK IN) and the Daily challenge share the tuned endless config;
             // run modifiers (Endless only) tweak it for a harder, more-Credits run.
@@ -319,7 +286,6 @@ struct GameView: View {
             model = GameViewModel(config: cfg, deck: deck, seed: seed ?? GameView.freshSeed())
         }
         _model = State(initialValue: model)
-        _showBriefing = State(initialValue: briefing != nil)
         self.onExit = onExit
         self.recordSession = recordSession
     }
@@ -374,7 +340,7 @@ struct GameView: View {
     }
 
     private var modeName: String {
-        core?.name ?? (daily ? "DAILY HACK" : protocolMode ? "PROTOCOL" : "ENDLESS")
+        daily ? "DAILY HACK" : protocolMode ? "PROTOCOL" : "ENDLESS"
     }
 
     /// What is going on right now, or else what to aim for.
@@ -383,7 +349,6 @@ struct GameView: View {
         if s.freezeActive { return "FREEZE" }
         if s.scoreMultiplier > max(1, s.streakMultiplier) { return s.feverActive ? "FEVER ×\(s.scoreMultiplier)" : "OVERCLOCK ×\(s.scoreMultiplier)" }
         if s.streakMultiplier > 1 { return "STREAK ×\(s.streakMultiplier)" }
-        if let target = s.targetScore { return "TARGET \(target.formatted())" }
         if let next = s.nextMilestone { return "NEXT \(next.formatted())" }
         return protocolMode ? "HOLD THE GRID" : "GO"
     }
@@ -403,12 +368,12 @@ struct GameView: View {
                               height: geo.size.height + safe.top + safe.bottom)
             let layout = BreachLayout(size: full, safeTop: safe.top, safeBottom: safe.bottom)
             ZStack(alignment: .topLeading) {
-                ClassicStage(model: model, layout: layout, calm: reduceMotion, boss: core?.isBoss ?? false)
+                ClassicStage(model: model, layout: layout, calm: reduceMotion)
                 field(layout)
                 TrailLayer(points: trailPoints, skin: TrailSkins.equipped, lifetime: 0.6)
                     .accessibilityHidden(true)
                 FloatingTexts(texts: model.texts, width: full.width, calm: reduceMotion)
-                if let countdownValue, !showBriefing, !model.snapshot.isGameOver {
+                if let countdownValue, !model.snapshot.isGameOver {
                     CountdownOverlay(value: countdownValue, reduceMotion: reduceMotion).position(layout.core)
                 }
                 overlays
@@ -447,8 +412,8 @@ struct GameView: View {
         .onAppear {
             AudioEngine.shared.nextRun()
             model.reduceMotion = reduceMotion
-            model.pause()                       // hold the clock for the briefing / countdown
-            if !showBriefing { startCountdown() }
+            model.pause()                       // hold the clock for the countdown
+            startCountdown()
         }
         .onDisappear {
             countdownTask?.cancel()
@@ -466,14 +431,14 @@ struct GameView: View {
                 // snapshot the recap renders. Flow is skipped inside.
                 GameCenterService.shared.reportRunEnd(
                     model.snapshot,
-                    mode: core != nil ? .campaign : daily ? .daily : protocolMode ? .protocolMode : .endless)
+                    mode: daily ? .daily : protocolMode ? .protocolMode : .endless)
             }
         }
         .onChange(of: model.snapshot.score) { _, score in
             // Crossing your own record is a *moment* (ground truth 1.4): celebrate it
             // once per run, live, not just on the game-over screen.
             let toBeat = max(bestScore, sessionBest)
-            guard !pbFired, toBeat > 0, score > toBeat, core == nil else { return }
+            guard !pbFired, toBeat > 0, score > toBeat else { return }
             pbFired = true
             model.celebrateBest(daily: daily)
         }
@@ -509,13 +474,7 @@ struct GameView: View {
     }
 
     @ViewBuilder private var overlays: some View {
-        if showBriefing, let briefing {
-            CoreBriefingOverlay(feature: briefing, coreName: core?.name ?? "Data core",
-                                target: core?.targetScore ?? 0, isBoss: core?.isBoss ?? false) {
-                showBriefing = false
-                startCountdown()
-            }
-        } else if countdownValue != nil, !model.snapshot.isGameOver {
+        if countdownValue != nil, !model.snapshot.isGameOver {
             EmptyView()          // the countdown sits over the core, see body
         } else if showCodex {
             // Rules over a paused run; back returns to the pause menu.
@@ -524,13 +483,10 @@ struct GameView: View {
                 .transition(.opacity)
         } else if model.snapshot.isGameOver {
             GameOverOverlay(snapshot: model.snapshot,
-                            core: core,
                             daily: daily,
                             outcome: outcome,
                             creditMultiplier: creditMultiplier,
-                            isFinalCore: core.map { $0.id >= Campaign.count } ?? false,
                             onReplay: replay,
-                            onNext: model.snapshot.didWin ? onNext : nil,
                             onExit: onExit)
                 .transition(.opacity)
         } else if model.isPaused {
@@ -801,45 +757,7 @@ struct GlyphMark: View {
     }
 }
 
-// MARK: - Core briefing (new-mechanic explainer)
-
-/// Shown when a campaign core introduces a new mechanic: names it, explains it in a
-/// line, and holds the RAM clock until the player taps JACK IN.
-private struct CoreBriefingOverlay: View {
-    let feature: CoreFeature
-    let coreName: String
-    let target: Int
-    var isBoss: Bool = false
-    let onBegin: () -> Void
-
-    private var tint: Color { isBoss ? NeonTheme.danger : NeonTheme.cyan }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Spacer()
-            Image(systemName: feature.symbol)
-                .font(.system(size: 50, weight: .bold))
-                .foregroundStyle(tint)
-                .neonGlow(tint, radius: 14)
-            Text(isBoss ? "Boss: \(coreName)" : coreName)
-                .font(.neonTitle(34))
-                .foregroundStyle(NeonTheme.textPrimary)
-                .minimumScaleFactor(0.6)
-                .lineLimit(1)
-            if feature.title != coreName { Text(feature.title).font(.neonTitle(18)).foregroundStyle(tint) }
-            Text(feature.detail)
-                .font(.neonBody(15))
-                .foregroundStyle(NeonTheme.textPrimary.opacity(0.85))
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.bottom, 8)
-            NeonCTA(title: "Jack in", detail: "Target \(target.formatted())", tint: tint, action: onBegin)
-        }
-        .padding(.horizontal, 24)
-        .frame(maxWidth: 520)
-        .frame(maxWidth: .infinity)
-        .background(Scrim())
-    }
-}
+// MARK: - Countdown
 
 /// 3, 2, 1, go, over the core while the first daemons stay hidden from the clock.
 private struct CountdownOverlay: View {
@@ -871,21 +789,13 @@ private struct CountdownOverlay: View {
 
 private struct GameOverOverlay: View {
     let snapshot: SessionSnapshot
-    let core: DataCore?
     var daily: Bool = false
     let outcome: SessionOutcome?
     var creditMultiplier: Double = 1
-    let isFinalCore: Bool
     let onReplay: () -> Void
-    let onNext: (() -> Void)?
     let onExit: () -> Void
 
-    private var didWin: Bool { snapshot.didWin }
-    private var isFinale: Bool { didWin && isFinalCore }
-
     private var headline: String {
-        if isFinale { return "The grid is yours" }
-        if didWin { return "Core cracked" }
         switch snapshot.gameOverReason {
         case .firewallHit: return "Firewall triggered"
         case .ramDepleted: return "Out of RAM"
@@ -895,9 +805,6 @@ private struct GameOverOverlay: View {
     }
 
     private var note: String? {
-        if isFinale { return "All \(Campaign.count) cores cracked" }
-        if didWin { return "\(Int(ceil(max(0, snapshot.ramRemaining))))s to spare" + (snapshot.mistakes == 0 ? ", flawless" : "") }
-        if let core { return "Target \(core.targetScore.formatted())" }
         if outcome?.isHighScore == true { return daily ? "New daily best" : "New high score" }
         return nil
     }
@@ -907,7 +814,7 @@ private struct GameOverOverlay: View {
             Spacer()
             Text(headline)
                 .font(.neonTitle(28))
-                .foregroundStyle(didWin ? NeonTheme.gold : NeonTheme.danger)
+                .foregroundStyle(NeonTheme.danger)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
             Text(snapshot.score, format: .number)
@@ -919,7 +826,7 @@ private struct GameOverOverlay: View {
                 .shadow(color: NeonTheme.cyan, radius: 20)
             HStack {
                 if let note {
-                    Text(note).foregroundStyle(didWin || outcome?.isHighScore == true ? NeonTheme.gold : NeonTheme.textDim)
+                    Text(note).foregroundStyle(outcome?.isHighScore == true ? NeonTheme.gold : NeonTheme.textDim)
                 }
                 Spacer()
                 if let earned = outcome?.creditsEarned, earned > 0 {
@@ -927,36 +834,25 @@ private struct GameOverOverlay: View {
                 }
             }
             .font(.neonBody(16, .bold))
-            .padding(.bottom, core != nil && !didWin ? 14 : 0)
             if creditMultiplier > 1.001 {
                 Text(String(format: "Modifiers pay ×%.2f", creditMultiplier))
                     .font(.neonBody(13, .bold)).foregroundStyle(NeonTheme.magenta)
             }
-            if didWin, core != nil, let stars = outcome?.stars { starRow(stars).padding(.vertical, 14) }
-            if core == nil {
-                HStack(alignment: .top) {
-                    RunStat("Seconds", Int(snapshot.elapsed))
-                    RunStat("Streak", snapshot.bestCleanStreak)
-                    RunStat("Fevers", snapshot.feversTriggered)
-                    if daily, let days = outcome?.dailyStreak, days > 0 { RunStat("Days", days) }
-                }
-                .padding(.vertical, 16)
+            HStack(alignment: .top) {
+                RunStat("Seconds", Int(snapshot.elapsed))
+                RunStat("Streak", snapshot.bestCleanStreak)
+                RunStat("Fevers", snapshot.feversTriggered)
+                if daily, let days = outcome?.dailyStreak, days > 0 { RunStat("Days", days) }
             }
-            if let onNext {
-                NeonCTA(title: "Next core", tint: NeonTheme.gold, action: onNext)
-            } else {
-                NeonCTA(title: core != nil ? "Try again" : "Jack back in", action: onReplay)
-            }
+            .padding(.vertical, 16)
+            NeonCTA(title: "Jack back in", action: onReplay)
             HStack(spacing: 10) {
-                if onNext != nil {
-                    TerminalButton(title: "Replay", color: NeonTheme.cyan, wide: true, action: onReplay)
-                }
                 // Daily: a Wordle-style share of today's result.
                 if daily, let share = outcome?.shareText {
                     ShareLink(item: share) { TerminalButtonLabel(title: "Share", color: NeonTheme.gold, wide: true) }
                         .accessibilityLabel("Share today's daily result")
                 }
-                TerminalButton(title: core != nil ? "Cores" : "Menu", color: NeonTheme.textDim, wide: true, action: onExit)
+                TerminalButton(title: "Menu", color: NeonTheme.textDim, wide: true, action: onExit)
             }
             .padding(.top, 8)
         }
@@ -964,22 +860,6 @@ private struct GameOverOverlay: View {
         .frame(maxWidth: 520)
         .frame(maxWidth: .infinity)
         .background(Scrim())
-    }
-
-    private func starRow(_ stars: Int) -> some View {
-        HStack(spacing: 12) {
-            ForEach(0..<3, id: \.self) { i in
-                Image(systemName: i < stars ? "star.fill" : "star")
-                    .font(.system(size: 30))
-                    .foregroundStyle(i < stars ? NeonTheme.gold : NeonTheme.textDim.opacity(0.5))
-                    .neonGlow(i < stars ? NeonTheme.gold : .clear, radius: 6)
-            }
-            if outcome?.newBestStars == true {
-                Text("New best").font(.neonBody(15, .bold)).foregroundStyle(NeonTheme.gold)
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(stars) of 3 stars" + (outcome?.newBestStars == true ? ", new best" : ""))
     }
 }
 
