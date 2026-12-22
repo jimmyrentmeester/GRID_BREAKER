@@ -42,11 +42,6 @@ class MainActivity : ComponentActivity() {
         window.attributes = window.attributes.apply {
             if (android.os.Build.VERSION.SDK_INT >= 28) { layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES }
         }
-        // The board needs the whole screen, and a swipe over it must not open anything.
-        WindowCompat.getInsetsController(window, window.decorView).run {
-            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            hide(WindowInsetsCompat.Type.systemBars())
-        }
 
         neonFonts = fonts()
         if (TakedownDemo.all.isEmpty()) {
@@ -64,6 +59,17 @@ class MainActivity : ComponentActivity() {
             val insets = WindowInsets.systemBarsIgnoringVisibility.union(WindowInsets.displayCutout)
             val density = LocalDensity.current
             Root(store, phone, calm, active, Safe(insets.getTop(density).toFloat(), insets.getBottom(density).toFloat()))
+        }
+    }
+
+    /// The board needs the whole screen, and a swipe over it must not open anything. The bars come
+    /// back with every dialog of the phone, so they are sent away again each time.
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus) return
+        WindowCompat.getInsetsController(window, window.decorView).run {
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.systemBars())
         }
     }
 
