@@ -210,8 +210,6 @@ final class BreachModel {
             overIn = left - dt
             if left - dt <= 0 {
                 overIn = nil
-                stats = s.stats
-                outcome = record(s)
                 stage = .over
             }
         }
@@ -374,6 +372,9 @@ final class BreachModel {
         case .gameOver:
             audio.play(.gameOver)
             haptics.error()
+            // Banked right away: quitting during the last slow second must not cost the run.
+            stats = snapshot.stats
+            outcome = record(snapshot)
             overIn = 0.55
             tempo.start(.gameOver)
         case .spawned, .faded, .hopped, .breached, .layerStarted:

@@ -56,13 +56,13 @@ enum CyberdeckUpgrade: String, CaseIterable, Identifiable, Sendable {
         let c = GameConfig.default
         switch self {
         case .ram:
-            return "Bigger time buffer — start each run with +\(Int(c.ramSecondsPerLevel))s of RAM per level."
+            return "Bigger time buffer: start each run with +\(Int(c.ramSecondsPerLevel))s of RAM per level."
         case .decodeSpeed:
             return "Each decode restores +\(String(format: "%g", c.decodeBonusPerLevel))s of RAM per level (your only refill in Campaign)."
         case .shield:
-            return "Absorbs one mistake per level — a mis-tap OR a firewall bomb — no penalty."
+            return "Absorbs one mistake per level, a mistap or a firewall, without a penalty."
         case .feverCapacitor:
-            return "Fever Mode lasts +\(String(format: "%g", c.feverBonusPerLevel))s longer per level — more ×2 golden time."
+            return "Fever Mode lasts +\(String(format: "%g", c.feverBonusPerLevel))s longer per level, so more golden time at ×2."
         case .salvage:
             return "Earn +\(Int(c.salvageBonusPerLevel * 100))% Credits from every run, per level."
         }

@@ -83,5 +83,25 @@ if let node = idle.nodes.first(where: { $0.kind == .daemon }) {
     check(false, "a daemon spawns within the first second")
 }
 
+// A run so deep that every exploit is maxed out must still dive on, with an empty draft.
+var endless = BreachConfig()
+endless.drain = 0
+endless.holdDrain = 0
+endless.coreBase = 1
+endless.coreGrowth = 1
+endless.bossFactor = 1
+var deep = BreachEngine(seed: 11, config: endless)
+let allLevels = BreachExploit.allCases.reduce(0) { $0 + $1.maxLevel }
+var guardrail = 0
+while deep.layer < allLevels + 4 && deep.phase != .over && guardrail < 400_000 {
+    guardrail += 1
+    _ = deep.tick(1.0 / 60)
+    if deep.phase == .draft { _ = deep.pick(0) }
+    guard deep.phase == .play, let node = deep.nodes.first(where: { $0.kind == .daemon }) else { continue }
+    _ = deep.press(x: Double(node.cell % deep.columns) + 0.5, y: Double(node.cell / deep.columns) + 0.5)
+    _ = deep.release()
+}
+check(deep.layer == allLevels + 4, "stuck at layer \(deep.layer) once the exploits run out")
+
 print(failures == 0 ? "PASS breach" : "FAILED breach (\(failures))")
 exit(failures == 0 ? 0 : 1)

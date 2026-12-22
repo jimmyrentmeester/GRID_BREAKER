@@ -12,17 +12,17 @@ enum RunModifier: String, CaseIterable, Identifiable, Sendable {
 
     var label: String {
         switch self {
-        case .noFever:         return "NO FEVER"
-        case .doubleFirewalls: return "DOUBLE FIREWALLS"
-        case .suddenDrain:     return "SUDDEN DRAIN"
-        case .blitz:           return "BLITZ"
+        case .noFever:         return "No Fever"
+        case .doubleFirewalls: return "Double firewalls"
+        case .suddenDrain:     return "Sudden drain"
+        case .blitz:           return "Blitz"
         }
     }
 
     var detail: String {
         switch self {
-        case .noFever:         return "Fever never triggers — no relief, no ×2."
-        case .doubleFirewalls: return "Twice as many firewall bombs on the board."
+        case .noFever:         return "Fever never triggers: no relief, no ×2."
+        case .doubleFirewalls: return "Twice as many firewalls on the board."
         case .suddenDrain:     return "Your RAM clock drains 40% faster."
         case .blitz:           return "Daemons spawn faster from the very first second."
         }

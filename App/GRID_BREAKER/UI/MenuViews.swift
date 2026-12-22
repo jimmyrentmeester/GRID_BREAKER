@@ -16,7 +16,8 @@ struct ConfirmDialog: View {
 
     var body: some View {
         ZStack {
-            Color.black.opacity(0.8).ignoresSafeArea()
+            // Far past its own column: on iPad that is only the middle of the screen.
+            Color.black.opacity(0.8).padding(-2000)
                 .onTapGesture(perform: onCancel)
             VStack(spacing: 16) {
                 Text(title)
@@ -352,7 +353,7 @@ struct CodexView: View {
                   text: "Tap for as long as your reflexes hold."),
             Entry(icon: "scope", color: NeonTheme.magenta, name: "Protocol",
                   text: "Endless with orders: daemon sets and DMZ purges take turns."),
-            Entry(icon: "calendar", color: NeonTheme.cyan, name: "Daily hack",
+            Entry(icon: "calendar", color: NeonTheme.magenta, name: "Daily hack",
                   text: "One board a day, the same for everyone. Play every day to build a streak."),
         ]
     }
@@ -1456,6 +1457,7 @@ struct SettingsView: View {
                                   // Re-apply cosmetics defaults globally (they were just wiped).
                                   NeonTheme.current = Palettes.byID(store.equippedPaletteID)
                                   TrailSkins.equipped = TrailSkins.byID(store.equippedTrailID)
+                                  GlyphSets.equipped = GlyphSets.byID(store.equippedGlyphID)
                                   confirmingReset = false
                               },
                               onCancel: { confirmingReset = false })

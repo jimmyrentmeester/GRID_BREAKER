@@ -3,6 +3,24 @@
 Append-only record of completed runs (newest first). This file — not commit
 prefixes — is the sole record of what's done.
 
+## Run #121 — Bug round over the whole app (2026-12-22)
+Maintainer: one more round of bug fixes, technical and visual. Read all code, and ran build 17 on fresh simulators
+(iPhone 17, iPhone SE, iPad) with sanitizers, Metal validation, a self-playing BREACH run to layer 12 and old saves.
+No crash, no leak, no race found. Fixed:
+- **Save**: one unreadable value wiped all progress. Now only that value falls back (`lenient`), a save that is no
+  save at all is kept under `….damaged`. New check: `run.sh save`.
+- **Countdown**: leaving the app or pausing during 3-2-1 started the run anyway. It stops, and Resume counts again.
+- **Daily**: a run finished after midnight broke the day streak.
+- **Points**: a decode in the tap modes showed the base value, not what it paid with streak and Fever.
+- **Taps**: a touch the system took away made the next tap on that cell do nothing.
+- **BREACH**: a run counts the moment it ends, so quitting in the last slow second keeps it. With every exploit maxed
+  out (layer 30) the draft was empty and the run stuck.
+- **Pause on iPhone SE** fits with all exploits (scrolls), and names them.
+- **iPad**: the purchase question darkens the whole screen; lesson bar and in-run codex keep to their column.
+- **Smaller**: reset progress also resets the glyphs; the prestige banner no longer covers headers; "1 day"; one letter
+  case for names; texts without colours that depend on the palette.
+- Left as is: text does not follow the iOS text size; Restart and Quit throw a running run away, as before.
+
 ## Run #120 — Sound: the app opens without waiting for audio (2026-12-22)
 - `AudioEngine` opened the audio session on the main thread, 0.33 s at launch and again on every return to the app. It
   now does that in the background and starts the engine when the session is ready (`AudioEngine.wake`).

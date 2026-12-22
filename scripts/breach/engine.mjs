@@ -131,6 +131,6 @@ export class Breach{
     for(const m of this.nodes)if(m.kind==='firewall'){m.kind='daemon';m.life=m.max=this.life()}ev.push({t:'fever'})}}
   return ev}
  rollDraft(){const pool=EXPLOIT_IDS.filter(k=>this.lv(k)<EXPLOITS[k].max&&!(k==='reboot'&&this.rebootUsed)),o=[];while(o.length<3&&pool.length)o.push(pool.splice(this.rng.int(pool.length),1)[0]);return o}
- pick(i){if(this.phase!=='draft')return[];const k=this.draft[i];if(!k)return[];this.ex[k]=this.lv(k)+1;if(k==='buffer'){this.ramMax+=5;this.ram=Math.min(this.ramMax,this.ram+5)}
+ pick(i){if(this.phase!=='draft')return[];const k=this.draft[i];if(!k&&this.draft.length)return[];if(k)this.ex[k]=this.lv(k)+1;if(k==='buffer'){this.ramMax+=5;this.ram=Math.min(this.ramMax,this.ram+5)}
   this.draft=[];this.enterLayer();return[{t:'layer',layer:this.layer,picked:k}]}
 }
