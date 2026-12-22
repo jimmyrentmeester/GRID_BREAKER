@@ -5,7 +5,8 @@ scoped slice per session.
 
 ## ⏳ v2.0 — BREACH (2026-12-22)
 New flagship mode, Metal world, all screens and the tutorial in one style (Run #111, on a branch).
-Next: feel pass on a real iPhone, balance, then version bump, store screenshots and release.
+Version is 2.0 (the 1.3.3 train is closed, so its builds are refused by App Store Connect).
+Next: TestFlight build from the branch, feel pass on a real iPhone, balance, store screenshots, release.
 Later ideas: a Game Center leaderboard for BREACH, a daily BREACH seed.
 
 ## ⏳ v1.3.3 — ASO-ronde (2026-10-04)
