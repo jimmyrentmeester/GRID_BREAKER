@@ -45,6 +45,7 @@ struct CampaignView: View {
             if case let .fight(job) = page {
                 BreachView(job: job, loadout: store.campaign.loadout(for: job, fullAlert: fullAlert),
                            known: store.breachSeenKinds, onMeet: { store.meetBreachKind($0) },
+                           taught: store.campaign.taught, onTeach: { store.teach($0) },
                            onExit: { go(.briefing(job)) },
                            onFinish: { finish(job, $0, seconds: $1) })
                     .transition(.opacity)
@@ -379,9 +380,9 @@ private struct BriefingPage: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             ViewThatFits(in: .vertical) {
-                content(spot: 190)
-                content(spot: 120)
-                ScrollView { content(spot: 100) }.scrollIndicators(.hidden)
+                content(example: 330)
+                content(example: 270)
+                ScrollView { content(example: 250) }
             }
             .frame(maxHeight: .infinity, alignment: .bottom)
             NeonCTA(title: "Jack in", tint: job.corp.color, action: onStart)
@@ -391,22 +392,19 @@ private struct BriefingPage: View {
         .background(Scrim())
     }
 
-    private func content(spot: CGFloat) -> some View {
+    private func content(example: CGFloat) -> some View {
         let got = save.stars(job)
         return VStack(alignment: .leading, spacing: 8) {
-            Spot(id: "brief", kind: job.icon).frame(width: spot, height: spot)
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, spot * 0.15)
+            JobExample(job: job).frame(height: example).padding(.bottom, 4)
             Text("\(job.corp.name) \(job.isBoss ? "boss" : "job")")
                 .font(.neonBody(14, .semibold)).foregroundStyle(job.corp.color)
-            Text(job.name).font(.neonTitle(40)).foregroundStyle(NeonTheme.textPrimary)
+            Text(job.name).font(.neonTitle(32)).foregroundStyle(NeonTheme.textPrimary)
                 .lineLimit(1).minimumScaleFactor(0.6)
                 .shadow(color: job.corp.color, radius: 16)
                 .accessibilityAddTraits(.isHeader)
             Text(job.verb).font(.neonTitle(18)).foregroundStyle(NeonTheme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
-            Text(job.detail).font(.neonBody(14)).foregroundStyle(NeonTheme.textPrimary.opacity(0.8))
-                .fixedSize(horizontal: false, vertical: true)
+            JobSteps(job: job)
             HStack(spacing: 14) {
                 goal("Finish", got > 0)
                 goal("No cuts", got > 1)
@@ -435,10 +433,19 @@ private struct BriefingPage: View {
                 .font(.neonBody(13, .semibold)).foregroundStyle(NeonTheme.textDim)
             ForEach(job.corp.jobs.compactMap(\.defence)) { defence in
                 let on = up.contains(defence)
-                Label(on ? defence.title : defence.offline(job.name), systemImage: on ? "shield.fill" : "shield.slash")
-                    .font(.neonBody(13, .semibold))
-                    .foregroundStyle(on ? NeonTheme.danger : NeonTheme.textPrimary.opacity(0.7))
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: on ? "shield.fill" : "shield.slash").font(.system(size: 12, weight: .bold))
+                        .foregroundStyle(on ? NeonTheme.danger : NeonTheme.textDim)
+                        .frame(width: 20)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(defence.title).font(.neonBody(13, .bold)).strikethrough(!on)
+                            .foregroundStyle(on ? NeonTheme.danger : NeonTheme.textDim)
+                        Text(on ? defence.effect : defence.offline(job.name)).font(.neonBody(13))
+                            .foregroundStyle(NeonTheme.textPrimary.opacity(on ? 0.85 : 0.6))
+                    }
                     .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityElement(children: .combine)
             }
             if save.isDone(job) {
                 Button { AudioEngine.shared.play(.uiTap); fullAlert.toggle() } label: {
@@ -455,7 +462,7 @@ private struct BriefingPage: View {
     private var weapons: some View {
         let carried = save.weapon.flatMap { save.weapons.contains($0) ? $0 : nil }
         return VStack(alignment: .leading, spacing: 6) {
-            Text(carried?.detail ?? "Pick a stolen weapon to bring along.")
+            Text(carried.map { "\($0.title): \($0.detail)" } ?? "Pick a stolen weapon to bring along.")
                 .font(.neonBody(13)).foregroundStyle(NeonTheme.textPrimary.opacity(0.8))
                 .fixedSize(horizontal: false, vertical: true)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 8, alignment: .leading)], alignment: .leading, spacing: 4) {
@@ -468,6 +475,56 @@ private struct BriefingPage: View {
                     .accessibilityLabel("\(weapon.title). \(weapon.detail)")
                     .accessibilityAddTraits(weapon == carried ? [.isButton, .isSelected] : .isButton)
                 }
+            }
+        }
+    }
+}
+
+/// The job as it is played: a recorded finger on the real board, over and over.
+private struct JobExample: View {
+    let job: TakedownJob
+    @State private var model: BreachModel?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some View {
+        GeometryReader { geo in
+            if let model {
+                ZStack(alignment: .topLeading) {
+                    BreachStage(model: model, layout: BreachLayout(example: geo.size), calm: reduceMotion,
+                                paused: scenePhase != .active, maximumFPS: 60)
+                    FloatingTexts(texts: model.texts, width: geo.size.width, calm: reduceMotion)
+                }
+            }
+        }
+        .background(NeonTheme.background)
+        .clipShape(CutCorner(16))
+        .overlay { CutCorner(16).stroke(job.corp.color.opacity(0.6), lineWidth: 1) }
+        .overlay(alignment: .topLeading) {
+            Text("Example").font(.neonBody(12, .bold)).foregroundStyle(job.corp.color)
+                .shadow(color: NeonTheme.background, radius: 3)
+                .padding(.leading, 18).padding(.top, 8)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)      // the steps below say the same in words
+        .onAppear { if model == nil { model = BreachModel(exampleOf: job) } }
+    }
+}
+
+/// What to do, one two three. Also in the pause menu, for when it went too fast.
+struct JobSteps: View {
+    let job: TakedownJob
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(Array(job.steps.enumerated()), id: \.offset) { index, step in
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text("\(index + 1)").font(.neonTitle(15)).foregroundStyle(job.corp.color)
+                        .frame(width: 20)
+                    Text(step).font(.neonBody(14)).foregroundStyle(NeonTheme.textPrimary.opacity(0.9))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityElement(children: .combine)
             }
         }
     }

@@ -297,6 +297,8 @@ struct TakedownSave: Codable, Sendable, Equatable {
     /// Exploits kept per corp: corp id, then exploit id, then level.
     var loot: [String: [String: Int]] = [:]
     var weapon: StolenWeapon?
+    /// Lessons that have been given (`JobLesson.id`), so time slows down for each only once.
+    var taught: Set<String> = []
     /// Fights started, so every offer of exploits is a different one.
     var attempts = 0
 
@@ -361,6 +363,7 @@ extension TakedownSave {
         loot = c.lenient(.loot, or: loot)
         weapon = c.lenient(.weapon, or: weapon)
         attempts = c.lenient(.attempts, or: attempts)
+        taught = c.lenient(.taught, or: taught)
     }
 }
 

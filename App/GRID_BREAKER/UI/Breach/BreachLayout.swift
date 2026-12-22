@@ -23,6 +23,15 @@ struct BreachLayout: Equatable {
         coreRadius = max(40, min((lower - upper - 24) / 3, size.width * 0.32, 190))
     }
 
+    /// The small screen of an example: no words, so a bigger board and the target close above it.
+    init(example size: CGSize) {
+        self.size = size
+        let side = min(size.width - 16, size.height * 0.66)
+        board = CGRect(x: (size.width - side) / 2, y: size.height - side - 8, width: side, height: side)
+        core = CGPoint(x: size.width / 2, y: board.minY / 2)
+        coreRadius = max(16, (board.minY / 2 - 6) / 1.5)
+    }
+
     /// Top edge of the RAM bar.
     var barY: CGFloat { board.minY - 34 }
 

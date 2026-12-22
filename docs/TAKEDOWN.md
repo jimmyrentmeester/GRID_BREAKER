@@ -54,6 +54,12 @@ play decides. Goals and par times are in `JOBS` in `scripts/breach/takedown.mjs`
 - `takedown.mjs` is the reference. `takedown-golden.mjs` records bot games of every rule and
   `scripts/enginecheck/run.sh takedown` replays them in Swift, checking the state along the way. Change a
   rule in both and record again.
+- **Explaining** (`Core/Models/TakedownGuide.swift`), because every level has a new rule:
+  - Each briefing plays an example on the real engine: a recorded finger from `takedown-demos.mjs`. Below it are
+    three steps, and for a boss what every defence does. The steps are in the pause menu too.
+  - The first time something new happens in a fight (a blink, a shield, an open vault), time slows down and one
+    line says what to do. A slip, such as the wrong length, gets its line every time.
+  - Change a rule or a number and record the examples again. The check demands that every example is played right.
 - Menus draw their bosses on one Metal stage: a page leaves room with a `Spot` and reports where it is
   (`StagePropKey`). A defence that goes from up to down breaks in place.
 - The tap campaign's cores are still in `Core/Models/Campaign.swift`, only because the checks of the tap

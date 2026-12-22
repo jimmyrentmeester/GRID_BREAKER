@@ -72,6 +72,25 @@ for run in golden.runs {
 check(seen.count == 16, "every job is covered")
 print("  \(golden.runs.count) games, \(golden.runs.reduce(0) { $0 + $1.ops.count }) inputs")
 
+// The examples in the briefings: every job has one, and it shows the job done right.
+let demos = TakedownDemo.read(try Data(contentsOf: URL(fileURLWithPath: "App/GRID_BREAKER/takedown_demos.json")))
+for job in TakedownJob.all {
+    check(job.steps.count == 3, "\(job.name) explains itself in three steps")
+    guard let demo = demos[job.id] else { check(false, "\(job.name) has no example"); continue }
+    var engine = BreachEngine(job: job, loadout: TakedownLoadout(), seed: demo.seed), pilot = DemoPilot(demo)
+    var good = 0, slips = 0
+    while !pilot.isDone {
+        for event in pilot.advance(&engine) {
+            switch event {
+            case let .detonated(blast): if blast.good { good += 1 } else { slips += 1 }
+            case .cut, .job(.jammed), .job(.wrongKey), .job(.packetDropped), .job(.clanked), .job(.overrun): slips += 1
+            default: break
+            }
+        }
+    }
+    check(good >= 3 && slips == 0 && engine.phase == .play, "\(job.name): the example has \(good) good lines and \(slips) slips")
+}
+
 // The structure of the campaign.
 check(TakedownJob.all.map(\.id) == Array(1...16), "ids run from 1 to 16")
 for corp in Corp.allCases {

@@ -22,8 +22,10 @@ struct BreachView: View {
 
     /// A campaign job. The campaign shows the result, so there is no recap here.
     init(job: TakedownJob, loadout: TakedownLoadout, known: Set<BreachKind>, onMeet: @escaping (BreachKind) -> Void,
+         taught: Set<String>, onTeach: @escaping (String) -> Void,
          onExit: @escaping () -> Void, onFinish: @escaping (BreachSnapshot, Double) -> Void) {
-        _model = State(initialValue: BreachModel(job: job, loadout: loadout, known: known, onMeet: onMeet, onFinish: onFinish))
+        _model = State(initialValue: BreachModel(job: job, loadout: loadout, known: known, onMeet: onMeet,
+                                                 taught: taught, onTeach: onTeach, onFinish: onFinish))
         self.onExit = onExit
     }
 
@@ -113,6 +115,7 @@ struct BreachView: View {
             } else {
                 RunPause(onResume: { model.paused = false }, onRestart: model.lesson == nil ? restart : nil,
                          onCodex: { showCodex = true }, onExit: onExit) {
+                    if let job = model.job { JobSteps(job: job) }
                     ForEach(model.exploits, id: \.exploit) { item in
                         HStack(spacing: 12) {
                             ExploitChip(exploit: item.exploit, level: item.level)

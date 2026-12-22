@@ -74,6 +74,8 @@ final class BreachScene {
     /// Where the finger is, in points; nil when nothing touches the board.
     var finger: Vec?
     var showsHint = false
+    /// Examples only: draw the fingertip, as nobody's finger is on the glass.
+    var showsFinger = false
     /// Frozen time in seconds: the hit-pause that gives a cut or a breach its weight.
     var hitPause: Float = 0
     /// Campaign only: whose building this is, and what its rule shows of itself.
@@ -427,6 +429,16 @@ final class BreachScene {
         say(node.kind.title, at: p - Vec(0, cellSize * 0.72), c, 24, 2.0, rise: 6)
     }
 
+    /// Rings around the boss: this is about you-know-who.
+    func pointAtCore() {
+        for i in 0..<3 {
+            schedule(Float(i) * 0.12) { [weak self] in
+                guard let self else { return }
+                ring(core, corp?.tint ?? Colors.white, radius: Float(layout.coreRadius) * (1.5 + 0.35 * Float(i)), life: 0.5)
+            }
+        }
+    }
+
     /// A cut line falls apart where it hung.
     func shatter(_ cells: [Int]) {
         var points = cells.map(center)
@@ -705,6 +717,10 @@ final class BreachScene {
         }
         if let finger {
             put(.glow, finger, Vec(repeating: 70 + heat * 50), wire, alpha: 0.45 + heat * 0.35)
+            if showsFinger {
+                put(.glow, finger, Vec(repeating: 26), Colors.white, alpha: 0.9)
+                put(.ring, finger, Vec(repeating: 17), Colors.white, alpha: 1, 0.80, 0.12)
+            }
         }
         if state.chain.count >= state.circuitMin, state.rule?.job.rule != .courier {
             put(.ring, points[0], Vec(repeating: side * 0.62), colors.accent,

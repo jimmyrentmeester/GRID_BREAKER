@@ -307,6 +307,11 @@ final class GameStore {
     var breachBestLayer: Int { save.breachBestLayer }
     var breachSeenKinds: Set<BreachKind> { Set(save.breachSeenKinds.compactMap(BreachKind.init)) }
 
+    func teach(_ lesson: String) {
+        guard save.takedown.taught.insert(lesson).inserted else { return }
+        persist()
+    }
+
     func meetBreachKind(_ kind: BreachKind) {
         guard !save.breachSeenKinds.contains(kind.rawValue) else { return }
         save.breachSeenKinds.append(kind.rawValue)

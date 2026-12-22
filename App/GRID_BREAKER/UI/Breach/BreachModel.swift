@@ -64,6 +64,13 @@ final class BreachModel {
     @ObservationIgnored private let record: (BreachSnapshot) -> BreachOutcome
     @ObservationIgnored private let loadout: TakedownLoadout
     @ObservationIgnored private var onFinish: (BreachSnapshot, Double) -> Void = { _, _ in }
+    /// Campaign: lessons given before, and who to tell about a new one.
+    @ObservationIgnored private var taught: Set<String> = []
+    @ObservationIgnored private var onTeach: (String) -> Void = { _ in }
+    /// An example in a briefing: a recorded finger plays, without a sound or a word of help.
+    @ObservationIgnored private var pilot: DemoPilot?
+    @ObservationIgnored private var demoTime = 0.0
+    private var isDemo: Bool { pilot != nil }
     @ObservationIgnored private var tauntIn = 3.0
     /// Kinds that have been explained, in this run or an earlier one.
     @ObservationIgnored private var known: Set<BreachKind>
@@ -121,6 +128,7 @@ final class BreachModel {
 
     /// A campaign job. `onFinish` gets the last state, and how many seconds it took.
     init(job: TakedownJob, loadout: TakedownLoadout, known: Set<BreachKind>, onMeet: @escaping (BreachKind) -> Void,
+         taught: Set<String> = [], onTeach: @escaping (String) -> Void = { _ in }, demo: TakedownDemo? = nil,
          onFinish: @escaping (BreachSnapshot, Double) -> Void) {
         deck = .starter
         self.known = known
@@ -131,15 +139,26 @@ final class BreachModel {
         weapon = loadout.weapon
         self.loadout = loadout
         self.onFinish = onFinish
-        let engine = BreachEngine(job: job, loadout: loadout, seed: .random(in: .min ... .max))
+        self.taught = taught
+        self.onTeach = onTeach
+        pilot = demo.map(DemoPilot.init)
+        let engine = BreachEngine(job: job, loadout: loadout, seed: demo?.seed ?? .random(in: .min ... .max))
         self.engine = engine
         snapshot = engine.snapshot
         scene = BreachScene(colors: .equipped())
         scene.corp = job.corp
+        scene.showsFinger = demo != nil
         scene.onCue = { [weak self] in self?.feel($0) }
         scene.onText = { [weak self] in self?.show($0) }
         haptics.prepare()
         begin()
+    }
+
+    /// The example of a job; nil when there is none.
+    convenience init?(exampleOf job: TakedownJob) {
+        guard let demo = TakedownDemo.all[job.id] else { return nil }
+        self.init(job: job, loadout: TakedownLoadout(), known: [], onMeet: { _ in },
+                  demo: demo, onFinish: { _, _ in })
     }
 
     func restart() {
@@ -176,6 +195,7 @@ final class BreachModel {
 
     /// One display frame. Returns what the renderer should draw.
     func frame(_ elapsed: Double) -> (NeonUniforms, [NeonInstance]) {
+        if isDemo { return demoFrame(elapsed) }
         var dt = 0.0
         if !paused {
             if let moment = tempo.follow(snapshot) { feel(moment) }
@@ -187,6 +207,28 @@ final class BreachModel {
             apply(engine.tick(dt))
             refresh(dt)
             meet()
+        }
+        return scene.frame(Float(dt), snapshot)
+    }
+
+    /// The example runs a little slower than the game, waits a moment at the end and starts again.
+    private func demoFrame(_ elapsed: Double) -> (NeonUniforms, [NeonInstance]) {
+        let dt = Double(scene.warpTime(Float(elapsed * 0.85)))
+        demoTime += dt
+        while demoTime >= TakedownDemo.step, var hand = pilot {
+            demoTime -= TakedownDemo.step
+            if hand.isDone {
+                demoTime = -1.2
+                pilot = DemoPilot(hand.demo)
+                engine = BreachEngine(job: job!, loadout: loadout, seed: hand.demo.seed)
+                begin()
+                break
+            }
+            let events = hand.advance(&engine)
+            pilot = hand
+            let side = scene.layout.cellSize(snapshot.columns), board = scene.layout.board
+            scene.finger = hand.finger.map { Vec(CGPoint(x: board.minX + $0.x * side, y: board.minY + $0.y * side)) }
+            apply(events)
         }
         return scene.frame(Float(dt), snapshot)
     }
@@ -228,6 +270,7 @@ final class BreachModel {
         snapshot = engine.snapshot
         guard !events.isEmpty else { return }
         scene.handle(events, snapshot)
+        guard !isDemo else { return }
         events.forEach(feel)
         judge(events)
     }
@@ -381,6 +424,18 @@ final class BreachModel {
         }
     }
 
+    /// The rules of the campaign explain themselves when they show up. The first time you get
+    /// a slow moment to look, after that only the words.
+    private func teach(_ lesson: JobLesson) {
+        let isNew = taught.insert(lesson.id).inserted
+        guard isNew || lesson.repeats else { return }
+        hint(lesson.text)
+        guard isNew else { return }
+        onTeach(lesson.id)
+        if lesson.slows { slowDown(.meeting) }
+        if lesson.atBoss { scene.pointAtCore() }
+    }
+
     private func hint(_ text: String) {
         tip = text
         tipTime = 5
@@ -413,9 +468,10 @@ final class BreachModel {
             haptics.impact(.soft, intensity: 0.6)
         case .sweepFired:
             audio.play(.sweepFire)
-        case .cut:
+        case let .cut(reason, _, _):
             audio.play(.cut)
             haptics.error()
+            if let line = reason.lesson { hint(line) }
         case let .detonated(blast):
             if blast.clutch {
                 audio.play(.clutch)
@@ -452,6 +508,7 @@ final class BreachModel {
     /// What a campaign rule reports, on the sounds and taps the game already has.
     private func feel(_ event: JobEvent) {
         let audio = AudioEngine.shared
+        if let job, let lesson = event.lesson(in: job.rule) { teach(lesson) }
         switch event {
         case .stasis:
             audio.play(.powerUp)
@@ -526,6 +583,7 @@ final class BreachModel {
     }
 
     private func feel(_ cue: BreachScene.Cue) {
+        guard !isDemo else { return }
         switch cue {
         case let .pop(index, count, cell):
             AudioEngine.shared.play(tempo.depth > 0.4 ? .popSlow : .pop, step: index, pan: side(cell))

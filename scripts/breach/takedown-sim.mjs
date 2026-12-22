@@ -18,6 +18,7 @@ export function pilot(g,p,seed,io=g){const j=g.job,R=g.rule,dt=1/60;let rx=.8,po
    if(R.cold&&(R.cold.state==='frozen'||R.cold.state==='warn'&&R.cold.t>.65))return; // stand still
    const late=g.sweeps.some(s=>!s.fired&&s.t>=g.c.sweepWarn-g.c.clutchWindow+.12&&g.chain.some(id=>g.onLine(g.node(id).cell,s)));
    const keys=R.lock?.ids.length?R.lock:null,wires=j.rule==='tripwire';
+   if(p.patient&&keys&&!down&&keys.t<keys.pace*keys.ids.length+.2)return; // an example watches the keys first
    const want=R.want||0,loop=j.rule==='infection';let pool=free;
    if(keys&&(!keys.shown||keys.lit===keys.ids.length)&&keys.t>=keys.pace*keys.ids.length+(keys.hide?.2:-9)&&(!down||keys.next>0)){pool=[g.node(keys.ids[keys.next])];
     if(!down){pos=cen(pool[0].cell);io.press(pos.x,pos.y);down=true;rx=p.react*.5;return}}

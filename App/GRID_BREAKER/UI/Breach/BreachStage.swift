@@ -98,7 +98,8 @@ final class NeonStageView: MTKView, MTKViewDelegate {
         multLabel.isHidden = !visible || want > 0 || state.rule?.job.countsDamage == false
         guard visible, let finger = model.scene.finger else { return }
         let x = min(max(46, CGFloat(finger.x)), bounds.width - 46)
-        let y = max(model.scene.layout.board.minY - 6, CGFloat(finger.y) - 104)
+        let small = min(1, model.scene.layout.board.width / 330)     // the example in a briefing
+        let y = max(model.scene.layout.board.minY - 6 * small, CGFloat(finger.y) - 104 * small)
         let text = want > 0 ? "\(count)/\(want)" : "\(count)"
         if countLabel.text != text {
             countLabel.text = text
@@ -108,7 +109,7 @@ final class NeonStageView: MTKView, MTKViewDelegate {
             countLabel.textColor = want == 0 ? .white : count == want ? UIColor(NeonTheme.gold) : count > want ? UIColor(NeonTheme.danger) : .white
             countLabel.bounds = CGRect(x: 0, y: 0, width: 150, height: 54)
             multLabel.bounds = CGRect(x: 0, y: 0, width: 90, height: 20)
-            let size = 0.62 + min(0.6, CGFloat(count) * 0.07)
+            let size = (0.62 + min(0.6, CGFloat(count) * 0.07)) * max(0.6, small)
             countLabel.transform = CGAffineTransform(scaleX: size * 1.35, y: size * 1.35)
             UIView.animate(withDuration: 0.22, delay: 0, usingSpringWithDamping: 0.5, initialSpringVelocity: 0,
                            options: [.allowUserInteraction, .beginFromCurrentState]) {
@@ -116,7 +117,7 @@ final class NeonStageView: MTKView, MTKViewDelegate {
             }
         }
         countLabel.center = CGPoint(x: x, y: y)
-        multLabel.center = CGPoint(x: x, y: y + 34)
+        multLabel.center = CGPoint(x: x, y: y + 34 * max(0.7, small))
     }
 
     // MARK: Touches
@@ -155,9 +156,10 @@ struct BreachStage: UIViewRepresentable {
     let layout: BreachLayout
     let calm: Bool
     let paused: Bool
+    var maximumFPS = UIScreen.main.maximumFramesPerSecond
 
     func makeUIView(context: Context) -> NeonStageView {
-        let view = NeonStageView(maximumFPS: UIScreen.main.maximumFramesPerSecond)
+        let view = NeonStageView(maximumFPS: maximumFPS)
         view.model = model
         view.onFrame = { [weak model] dt in model?.frame(dt) }
         view.isAccessibilityElement = true
