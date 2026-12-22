@@ -255,8 +255,10 @@ struct FloatingTexts: View {
         ZStack(alignment: .topLeading) {
             Color.clear
             ForEach(texts) { text in
+                // Half its width (the font is monospaced) and a margin, so a long word stays on screen.
+                let half = min(width / 2, max(70, CGFloat(text.text.count) * text.size * 0.32 + 8))
                 FloatingWord(text: text, calm: calm)
-                    .position(x: min(max(70, text.x), width - 70), y: text.y)
+                    .position(x: min(max(half, text.x), width - half), y: text.y)
             }
         }
         .allowsHitTesting(false)

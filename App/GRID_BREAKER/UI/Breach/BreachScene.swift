@@ -111,6 +111,8 @@ final class BreachScene {
     private var warpDrive: Float = 0
     private var flash: Float = 0
     private var flashTint = Colors.white
+    /// The white light where the core just was.
+    private var glare: Float = 0
     private var aberration: Float = 0
     private var shake: Float = 0
     private var recoil: Float = 0
@@ -140,7 +142,7 @@ final class BreachScene {
         fuse = nil
         shatterAge = 9
         zoom = 0; zoomGoal = 0
-        flash = 0; shake = 0; recoil = 0; recoilSpeed = 0; hitPause = 0
+        flash = 0; glare = 0; shake = 0; recoil = 0; recoilSpeed = 0; hitPause = 0
         beginLayer(coreDelay: 0.12, warp: 0.8)
     }
 
@@ -308,6 +310,7 @@ final class BreachScene {
         coreShown = 0
         coreAppear = -99
         shatterAge = 0
+        glare = 1
         flash = 0.5
         flashTint = Colors.white
         aberration = 3
@@ -317,7 +320,8 @@ final class BreachScene {
         schedule(0.22) { [weak self] in self?.zoomGoal = 0 }
         shatterCore()
         wave(core, 2.6, speed: 1000, life: 1.1)
-        for c in [colors.primary, colors.secondary, colors.accent] { burst(core, c, 54, 820, 1.9) }
+        // Few enough that they do not melt into one white ball while time stands nearly still.
+        for c in [colors.primary, colors.secondary, colors.accent] { burst(core, c, 20, 820, 1.2) }
         say("CORE BREACHED", at: core, Colors.white, 30, 1.4, rise: 10)
         onCue(.coreBreached)
     }
@@ -534,7 +538,10 @@ final class BreachScene {
         warpDrive = max(0, warpDrive - dt * 0.62)
         warp += (warpDrive * (calm ? 0.3 : 1) - warp) * min(1, dt * 7)
         cameraZ += dt * (0.35 + fever * 1.6 + warp * 26 + mood.pull)
-        decay(&flash, 7)
+        // Light fades in real seconds: in slow motion it would sit in front of the very thing to look at.
+        let real = dt / (1 - 0.75 * slow)
+        flash *= exp(-real * 7)
+        glare *= exp(-real * 5)
         decay(&aberration, 5)
         decay(&shake, 9)
         decay(&coreHit, 9)
@@ -827,7 +834,7 @@ final class BreachScene {
         if shatterAge < 1.2 {
             let k = shatterAge / 1.2, r = Float(layout.coreRadius)
             put(.ring, core, Vec(repeating: r * 5), colors.primary, alpha: (1 - k) * 1.6, k, 0.05)
-            put(.glow, core, Vec(repeating: r * 6 * (0.4 + k)), Colors.white, alpha: (1 - k) * (1 - k) * 1.3)
+            put(.glow, core, Vec(repeating: r * 6 * (0.4 + k)), Colors.white, alpha: glare * 1.3)
         }
         drawFuse(dt)
 
