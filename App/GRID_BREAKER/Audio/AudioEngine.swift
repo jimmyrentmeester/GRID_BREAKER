@@ -103,21 +103,24 @@ final class AudioEngine {
 
     /// Opening the session can take a few tenths of a second, so that happens off the main
     /// thread. One at a time; a request that comes in meanwhile only counts if the engine
-    /// is still down afterwards, so a restart cannot loop on the notification it causes.
-    private func wake(_ then: @escaping @MainActor (AudioEngine) -> Void) {
-        guard !isWaking else { askedAgain = true; return }
+    /// is still down afterwards, so a restart cannot loop on the notification it causes. With
+    /// `reopen` iOS may have closed the session in between, so then it always runs again.
+    private func wake(reopen: Bool = false, _ then: @escaping @MainActor (AudioEngine) -> Void) {
+        guard !isWaking else { askedAgain = true; mustReopen = mustReopen || reopen; return }
         isWaking = true
         Task {
             await Task.detached(priority: .userInitiated) { Self.openSession() }.value
             then(self)
             isWaking = false
-            let retry = askedAgain && !engine.isRunning
+            let retry = mustReopen || (askedAgain && !engine.isRunning)
             askedAgain = false
+            mustReopen = false
             if retry { resume() }
         }
     }
     private var isWaking = false
     private var askedAgain = false
+    private var mustReopen = false
 
     private nonisolated static func openSession() {
         #if canImport(UIKit)
@@ -154,7 +157,7 @@ final class AudioEngine {
         do {
             try engine.start()
             isRunning = true
-            sfxPool.forEach { $0.play() }
+            startPool()
         } catch {
             isRunning = false      // game continues silently
         }
@@ -173,9 +176,8 @@ final class AudioEngine {
     /// Self-heal: recover audio after an interruption, a route or config change, or coming
     /// back to the foreground, but NOT on every screen change (that churn caused
     /// intermittent main-thread hangs).
-    func resume() {
-        guard isRunning else { start(); return }
-        wake { $0.restart() }
+    func resume(reopen: Bool = false) {
+        wake(reopen: reopen) { $0.isRunning ? $0.restart() : $0.launch() }
     }
 
     private func restart() {
@@ -183,10 +185,13 @@ final class AudioEngine {
             engine.prepare()
             try? engine.start()
         }
-        if engine.isRunning {
-            sfxPool.forEach { if !$0.isPlaying { $0.play() } }
-        }
+        startPool()
         makeRoom()
+    }
+
+    /// A player may only start while the engine runs, and the engine can stop at any moment.
+    private func startPool() {
+        for node in sfxPool where engine.isRunning && !node.isPlaying { node.play() }
     }
 
     private func registerObservers() {
@@ -200,7 +205,7 @@ final class AudioEngine {
         nc.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
             guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
                   AVAudioSession.InterruptionType(rawValue: raw) == .ended else { return }
-            MainActor.assumeIsolated { self?.resume() }
+            MainActor.assumeIsolated { self?.resume(reopen: true) }
         }
         // Another app starts or stops its music while the game is open.
         nc.addObserver(forName: AVAudioSession.silenceSecondaryAudioHintNotification, object: nil, queue: .main) { [weak self] note in
@@ -210,7 +215,7 @@ final class AudioEngine {
         }
         // Returning to the foreground is a reliable moment to re-check audio.
         nc.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.resume() }
+            MainActor.assumeIsolated { self?.resume(reopen: true) }
         }
         #endif
     }
