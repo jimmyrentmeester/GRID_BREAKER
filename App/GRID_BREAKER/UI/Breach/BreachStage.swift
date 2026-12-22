@@ -67,7 +67,7 @@ final class NeonStageView: MTKView, MTKViewDelegate {
         multLabel.isHidden = !visible
         guard visible, let finger = model.scene.finger else { return }
         let x = min(max(46, CGFloat(finger.x)), bounds.width - 46)
-        let y = max(model.scene.layout.board.minY - 6, CGFloat(finger.y) - 88)
+        let y = max(model.scene.layout.board.minY - 6, CGFloat(finger.y) - 104)
         let text = "\(count)"
         if countLabel.text != text {
             countLabel.text = text

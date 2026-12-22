@@ -81,6 +81,10 @@ struct RootView: View {
                              palette: NeonTheme.current.id, calm: reduceMotion)
                     .ignoresSafeArea()
                     .accessibilityHidden(true)
+                // Lists and small print need a calmer tunnel than the title does.
+                if screen != .menu {
+                    NeonTheme.background.opacity(0.6).ignoresSafeArea().transition(.opacity)
+                }
             }
 
             switch screen {
@@ -237,8 +241,7 @@ struct RootView: View {
             // Game Center (optional, report-only): auth once, then mirror any
             // already-earned meta progress (campaign clears, maxed deck tracks).
             GameCenterService.shared.menuVisible = (screen == .menu)
-            GameCenterService.shared.authenticate { [weak store] in
-                guard let store else { return }
+            GameCenterService.shared.authenticate {
                 GameCenterService.shared.syncMeta(campaignProgress: store.campaignProgress,
                                                   deck: store.cyberdeck)
                 // Retroactively push already-earned scores onto the boards (covers runs

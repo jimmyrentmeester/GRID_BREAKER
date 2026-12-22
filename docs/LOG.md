@@ -3,6 +3,16 @@
 Append-only record of completed runs (newest first). This file — not commit
 prefixes — is the sole record of what's done.
 
+## Run #112 — BREACH: first look on simulators, layout fixes (2026-12-22)
+- Swift compiles without errors. The app target does not build yet on this Mac: Xcode's Metal
+  Toolchain component is missing. Screens were checked with a throwaway copy that compiles
+  `BreachShaders.metal` at run time; all shaders compile there.
+- Fixed: countdown sat on the RAM bar instead of the core; small print unreadable over bright tunnel
+  rails; lesson 2 panel covered the core on iPhone SE; multiplier label sat on the held crystal;
+  capture warning in `RootView`.
+- Checked on iPhone 18 Pro and iPhone SE (3rd gen) simulators, iOS 27.3. Engine checks: all 11 pass.
+- Pending (maintainer): install the Metal Toolchain; sound, feel and frame rate on a real iPhone.
+
 ## Run #111 — BREACH: new flagship mode, Metal world, one style for the whole app (2026-12-22)
 Maintainer asked for the next level in looks and gameplay loop, full creative freedom, and then for
 every menu and the tutorial to follow. Playable web version first (approved), then native.

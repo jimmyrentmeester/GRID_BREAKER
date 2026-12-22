@@ -383,6 +383,9 @@ struct GameView: View {
                 TrailLayer(points: trailPoints, skin: TrailSkins.equipped, lifetime: 0.6)
                     .accessibilityHidden(true)
                 FloatingTexts(texts: model.texts, width: full.width, calm: reduceMotion)
+                if let countdownValue, !showBriefing, !model.snapshot.isGameOver {
+                    CountdownOverlay(value: countdownValue, reduceMotion: reduceMotion).position(layout.core)
+                }
                 overlays
                     .padding(.top, max(20, safe.top))
                     .padding(.bottom, max(20, safe.bottom))
@@ -481,8 +484,8 @@ struct GameView: View {
                 showBriefing = false
                 startCountdown()
             }
-        } else if let countdownValue, !model.snapshot.isGameOver {
-            CountdownOverlay(value: countdownValue, reduceMotion: reduceMotion)
+        } else if countdownValue != nil, !model.snapshot.isGameOver {
+            EmptyView()          // the countdown sits over the core, see body
         } else if showCodex {
             // Rules over a paused run; back returns to the pause menu.
             CodexView(onBack: { showCodex = false })
@@ -815,7 +818,7 @@ private struct CountdownOverlay: View {
             .neonGlow(value <= 0 ? NeonTheme.gold : NeonTheme.cyan, radius: 18)
             .scaleEffect(landed ? 1 : 1.6)
             .opacity(landed ? 1 : 0)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .fixedSize()
             .onAppear(perform: beat)
             .onChange(of: value) { _, _ in beat() }
             .allowsHitTesting(false)

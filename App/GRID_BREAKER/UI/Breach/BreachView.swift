@@ -162,6 +162,9 @@ struct RunHeader<Extra: View>: View {
             }
             extra
         }
+        // Keeps the words readable when a bright rail of the tunnel passes behind them.
+        .shadow(color: NeonTheme.background, radius: 2)
+        .shadow(color: NeonTheme.background, radius: 5)
     }
 }
 
@@ -234,6 +237,7 @@ struct RunMeters: View {
             }
             .frame(height: 4)
         }
+        .shadow(color: NeonTheme.background, radius: 3)
         .allowsHitTesting(false)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("RAM \(seconds) seconds")
@@ -299,6 +303,8 @@ private struct LessonBanner: View {
                 Text(model.lessonDone ? "Got it" : info.title)
                     .font(.neonTitle(22))
                     .foregroundStyle(model.lessonDone ? NeonTheme.gold : NeonTheme.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
                 Spacer()
                 Button("Skip", action: onSkip)
                     .font(.neonBody(14, .semibold))
