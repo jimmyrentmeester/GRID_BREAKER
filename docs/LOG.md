@@ -3,6 +3,16 @@
 Append-only record of completed runs (newest first). This file — not commit
 prefixes — is the sole record of what's done.
 
+## Run #122 — BREACH: Fever no longer skips layers (2026-12-22)
+Maintainer on build 18: a few good swipes in Fever race through the layers; intended? A rush is, skipping is not.
+- **Measured** with a new bot in `scripts/breach/sim.mjs` (`swiper`: waits for long lines, like a good player), 160 runs
+  per setting: 41% of its cores fell to one or two lines, 26% of layers 4 to 6 were over within five seconds.
+- **Changed** (both engines): core 480 × 1.34 per layer (was 260 × 1.44), Fever ×1.5 (was ×2), overkill up to 20% of the
+  next core (was 40%), 12 s of RAM per broken core (was 8). Now 10% and 1%. Median depth of the swiper stays 11, a
+  casual bot goes from 6 to 5, runs last 10 to 30 seconds longer.
+- The Fever Capacitor text no longer promises ×2. Traces re-recorded. `sim.mjs` prints lines per layer.
+- Not covered: the bots do not aim for closed circuits and play without slow motion. Feel is for the maintainer to judge.
+
 ## Run #121 — Bug round over the whole app (2026-12-22)
 Maintainer: one more round of bug fixes, technical and visual. Read all code, and ran build 17 on fresh simulators
 (iPhone 17, iPhone SE, iPad) with sanitizers, Metal validation, a self-playing BREACH run to layer 12 and old saves.

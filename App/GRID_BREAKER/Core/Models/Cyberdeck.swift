@@ -62,7 +62,7 @@ enum CyberdeckUpgrade: String, CaseIterable, Identifiable, Sendable {
         case .shield:
             return "Absorbs one mistake per level, a mistap or a firewall, without a penalty."
         case .feverCapacitor:
-            return "Fever Mode lasts +\(String(format: "%g", c.feverBonusPerLevel))s longer per level, so more golden time at ×2."
+            return "Fever Mode lasts +\(String(format: "%g", c.feverBonusPerLevel))s longer per level, so more golden time."
         case .salvage:
             return "Earn +\(Int(c.salvageBonusPerLevel * 100))% Credits from every run, per level."
         }
