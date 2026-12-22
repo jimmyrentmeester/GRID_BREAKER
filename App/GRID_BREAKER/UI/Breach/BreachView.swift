@@ -13,9 +13,10 @@ struct BreachView: View {
     var onCosmetics: () -> Void = {}
     var onPlay: () -> Void = {}
 
-    init(deck: Cyberdeck, teaching: Bool, onExit: @escaping () -> Void,
-         record: @escaping (BreachSnapshot) -> BreachOutcome) {
-        _model = State(initialValue: BreachModel(deck: deck, teaching: teaching, record: record))
+    init(deck: Cyberdeck, teaching: Bool, known: Set<BreachKind>, onMeet: @escaping (BreachKind) -> Void,
+         onExit: @escaping () -> Void, record: @escaping (BreachSnapshot) -> BreachOutcome) {
+        _model = State(initialValue: BreachModel(deck: deck, teaching: teaching, known: known, onMeet: onMeet,
+                                                 record: record))
         self.onExit = onExit
     }
 
@@ -43,7 +44,9 @@ struct BreachView: View {
                 if model.stage == .playing {
                     if let lesson = model.lesson {
                         LessonBanner(model: model, lesson: lesson, onSkip: onExit)
+                            .frame(maxWidth: 520)
                             .padding(.horizontal, 16)
+                            .frame(maxWidth: .infinity)
                             .padding(.top, max(12, safe.top + 2))
                     } else {
                         RunHeader(overline: "LAYER \(model.layer)",
@@ -89,7 +92,7 @@ struct BreachView: View {
     @ViewBuilder private var overlays: some View {
         if model.paused {
             if showCodex {
-                CodexView(onBack: { showCodex = false })
+                CodexView(onBack: { showCodex = false }).playColumn()
                     .background(NeonTheme.background.opacity(0.94).padding(-80))
                     .transition(.opacity)
             } else {
@@ -98,7 +101,11 @@ struct BreachView: View {
                     ForEach(model.exploits, id: \.exploit) { item in
                         HStack(spacing: 12) {
                             ExploitChip(exploit: item.exploit, level: item.level)
-                            Text(item.exploit.detail).font(.neonBody(13)).foregroundStyle(NeonTheme.textPrimary.opacity(0.8))
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(item.exploit.title).font(.neonBody(14, .bold)).foregroundStyle(NeonTheme.textPrimary)
+                                Text(item.exploit.detail).font(.neonBody(13))
+                                    .foregroundStyle(NeonTheme.textPrimary.opacity(0.75))
+                            }
                         }
                     }
                 }
@@ -254,8 +261,10 @@ struct FloatingTexts: View {
         ZStack(alignment: .topLeading) {
             Color.clear
             ForEach(texts) { text in
+                // Half its width (the font is monospaced) and a margin, so a long word stays on screen.
+                let half = min(width / 2, max(70, CGFloat(text.text.count) * text.size * 0.32 + 8))
                 FloatingWord(text: text, calm: calm)
-                    .position(x: min(max(70, text.x), width - 70), y: text.y)
+                    .position(x: min(max(half, text.x), width - half), y: text.y)
             }
         }
         .allowsHitTesting(false)
@@ -373,7 +382,7 @@ private struct BreachDraft: View {
         VStack(alignment: .leading, spacing: 10) {
             Spacer()
             Text("Layer \(model.layer) breached").font(.neonTitle(30)).foregroundStyle(NeonTheme.textPrimary)
-            Text("Install one exploit").font(.neonBody(15)).foregroundStyle(NeonTheme.textDim).padding(.bottom, 6)
+            Text(model.draft.isEmpty ? "Every exploit is maxed out" : "Install one exploit").font(.neonBody(15)).foregroundStyle(NeonTheme.textDim).padding(.bottom, 6)
             ForEach(Array(model.draft.enumerated()), id: \.element) { index, exploit in
                 Button { model.pick(index) } label: { ExploitCard(exploit: exploit, owned: model.level(of: exploit)) }
                     .buttonStyle(TerminalButtonStyle())
@@ -381,6 +390,7 @@ private struct BreachDraft: View {
                     .opacity(shown ? 1 : 0)
                     .animation(.spring(response: 0.38, dampingFraction: 0.72).delay(Double(index) * 0.07), value: shown)
             }
+            if model.draft.isEmpty { NeonCTA(title: "Dive deeper") { model.pick(0) } }
         }
         .padding(.horizontal, 20)
         .frame(maxWidth: 560)
@@ -440,7 +450,19 @@ struct RunPause<Details: View>: View {
             Spacer()
             Text("Paused").font(.neonTitle(44)).foregroundStyle(NeonTheme.textPrimary)
                 .shadow(color: NeonTheme.cyan, radius: 16)
-            details
+            // A long run collects more exploits than a small screen has room for.
+            ViewThatFits(in: .vertical) {
+                VStack(alignment: .leading, spacing: 14) { details }
+                ScrollView { VStack(alignment: .leading, spacing: 14) { details }.padding(.bottom, 30) }
+                    .scrollIndicatorsFlash(onAppear: true)
+                    .mask {          // the last row fades out: there is more below
+                        VStack(spacing: 0) {
+                            Color.black
+                            LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 34)
+                        }
+                    }
+            }
+            .layoutPriority(1)
             NeonCTA(title: "Resume", action: onResume).padding(.top, 8)
             HStack(spacing: 10) {
                 if let onRestart {

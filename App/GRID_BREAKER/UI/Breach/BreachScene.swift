@@ -13,27 +13,54 @@ final class BreachScene {
     /// The equipped Cyberdeck palette as linear shader input. Firewalls stay red in all of them.
     struct Colors {
         var background, primary, secondary, accent, dim, wire: Tint
+        /// One colour per kind, always far apart whatever palette is equipped.
+        var armored, cache, worm: Tint
         static let danger = Tint(1.0, 0.12, 0.20)
-        static let worm = Tint(0.45, 1.0, 0.30)
         static let white = Tint(repeating: 1)
 
         @MainActor static func equipped() -> Colors {
             let trail = TrailSkins.equipped
-            return Colors(background: NeonTheme.background.tint, primary: NeonTheme.cyan.tint,
-                          secondary: NeonTheme.magenta.tint, accent: NeonTheme.gold.tint,
+            let primary = NeonTheme.cyan.tint, secondary = NeonTheme.magenta.tint, accent = NeonTheme.gold.tint
+            var used = [danger, primary]
+            // The palette's own colour first; a stand-in when it sits too close to one in use.
+            func pick(_ wishes: [Tint]) -> Tint {
+                func room(_ c: Tint) -> Float {
+                    used.map { simd_distance($0 / $0.max(), c / c.max()) }.min() ?? 9
+                }
+                let choice = wishes.first { room($0) > 0.5 } ?? wishes.max { room($0) < room($1) } ?? white
+                used.append(choice)
+                return choice
+            }
+            return Colors(background: NeonTheme.background.tint, primary: primary,
+                          secondary: secondary, accent: accent,
                           dim: NeonTheme.gridLineDim.tint,
-                          wire: (trail.isOff ? NeonTheme.cyan : trail.color()).tint)
+                          wire: (trail.isOff ? NeonTheme.cyan : trail.color()).tint,
+                          armored: pick([secondary, Tint(1, 0.25, 0.80), Tint(0.62, 0.38, 1), Tint(0.72, 0.84, 1)]),
+                          cache: pick([accent, Tint(1, 0.82, 0.25), white, Tint(0.20, 0.95, 1)]),
+                          worm: pick([Tint(0.45, 1, 0.30), Tint(0.20, 0.95, 1), Tint(0.62, 0.38, 1)]))
+        }
+
+        func of(_ kind: BreachKind) -> Tint {
+            switch kind {
+            case .daemon:   return primary
+            case .armored:  return armored
+            case .cache:    return cache
+            case .worm:     return worm
+            case .firewall: return Self.danger
+            }
         }
     }
 
     /// Moments inside an animation that need a sound or a tap on the hand.
-    enum Cue { case pop(index: Int, count: Int), coreHit, coreBreached, overkill }
+    enum Cue { case pop(index: Int, count: Int), finale(breached: Bool), coreHit, coreBreached, overkill }
     var onCue: (Cue) -> Void = { _ in }
     var onText: (FloatingText) -> Void = { _ in }
 
     var layout = BreachLayout()
     var colors: Colors
     var calm = false
+    /// How deep in slow motion this frame is, 0...1. Only colours the picture.
+    var slow: Float = 0
     /// Menus only: where the core should drift to, and whether it is on show.
     var idle: (core: CGPoint, showsCore: Bool)?
     private var idleScale: Float = 0
@@ -50,6 +77,17 @@ final class BreachScene {
     private struct Pop { var cell: Int; var p: Vec; var kind: BreachKind; var age: Float = 0; var delay: Float; var tint: Tint }
     private struct Ring { var p: Vec; var tint: Tint; var radius: Float; var life: Float; var t: Float = 0 }
     private struct Wave { var p: Vec; var strength, speed, life: Float; var age: Float = 0 }
+    /// A splinter of crystal or plating, tumbling. `grow` lets it come at the camera.
+    private struct Shard {
+        var p, v: Vec
+        var angle, spin: SIMD3<Float>
+        var size: Float
+        var tint: Tint
+        var life: Float
+        var gravity: Float
+        var grow: Float = 0
+        var age: Float = 0
+    }
     private struct Fuse { var points: [Vec]; var step: Float; var loop: Bool; var age: Float = 0 }
     private struct Body { var p: Vec; var appear: Float = 0; var kind: BreachKind; var seen = 0 }
     private struct Later { var delay: Float; var run: () -> Void }
@@ -57,6 +95,7 @@ final class BreachScene {
     private var instances: [NeonInstance] = []
     private var sparks: [Spark] = []
     private var bolts: [Bolt] = []
+    private var shards: [Shard] = []
     private var pops: [Pop] = []
     private var rings: [Ring] = []
     private var waves: [Wave] = []
@@ -72,6 +111,8 @@ final class BreachScene {
     private var warpDrive: Float = 0
     private var flash: Float = 0
     private var flashTint = Colors.white
+    /// The white light where the core just was.
+    private var glare: Float = 0
     private var aberration: Float = 0
     private var shake: Float = 0
     private var recoil: Float = 0
@@ -82,6 +123,9 @@ final class BreachScene {
     private var coreHit: Float = 0
     private var coreAppear: Float = 0
     private var shatterAge: Float = 9
+    /// The camera leans into the core for the killing blow.
+    private var zoom: Float = 0
+    private var zoomGoal: Float = 0
     /// Fraction of the core one point of damage takes off, for the flying bolts.
     private var perDamage: Float = 0
     private var columns = 4
@@ -94,10 +138,11 @@ final class BreachScene {
     // MARK: Lifecycle
 
     func beginRun() {
-        sparks = []; bolts = []; pops = []; rings = []; waves = []; later = []
+        sparks = []; bolts = []; shards = []; pops = []; rings = []; waves = []; later = []
         fuse = nil
         shatterAge = 9
-        flash = 0; shake = 0; recoil = 0; recoilSpeed = 0; hitPause = 0
+        zoom = 0; zoomGoal = 0
+        flash = 0; glare = 0; shake = 0; recoil = 0; recoilSpeed = 0; hitPause = 0
         beginLayer(coreDelay: 0.12, warp: 0.8)
     }
 
@@ -143,7 +188,9 @@ final class BreachScene {
             ring(p, tint(kind), radius: cellSize * 0.62 + Float(count) * 3)
             if count >= 3 { aberration = max(aberration, 0.12 * Float(min(6, count))) }
         case let .cracked(cell):
-            burst(center(cell), colors.secondary, 16, 260)
+            burst(center(cell), colors.armored, 16, 260)
+            splinter(.armored, at: center(cell), colors.armored)
+            pulse[cell] = 1.4
             shake = max(shake, 3)
         case let .ghosted(cell):
             let p = center(cell)
@@ -155,7 +202,7 @@ final class BreachScene {
         case let .hopped(_, from, to):
             let a = center(from), b = center(to)
             for i in 0..<5 {
-                sparks.append(Spark(p: a + (b - a) * Float(i) / 5, v: .zero, life: 0.25, tint: Colors.worm, size: 0.9))
+                sparks.append(Spark(p: a + (b - a) * Float(i) / 5, v: .zero, life: 0.25, tint: colors.worm, size: 0.9))
             }
         case .sweepFired:
             shake = max(shake, 5)
@@ -201,7 +248,7 @@ final class BreachScene {
         for (i, cell) in cells.enumerated() {
             let p = center(cell)
             let kind = i < blast.kinds.count ? blast.kinds[i] : .daemon
-            let c = fever > 0.5 ? colors.accent : tint(kind)
+            let c = heated(tint(kind))
             let delay = Self.breath + Float(i) * step
             pops.append(Pop(cell: cell, p: p, kind: kind, delay: delay, tint: c))
             schedule(delay) { [weak self] in
@@ -210,12 +257,20 @@ final class BreachScene {
                 recoilSpeed += 60 + Float(count) * 12
                 ring(p, c, radius: cellSize * (0.8 + min(0.8, Float(i) * 0.1)), life: 0.36)
                 burst(p, c, 10 + min(14, count * 2), 260 + Float(count) * 26)
+                splinter(kind, at: p, c)
                 wave(p, 0.25 + 0.07 * Float(min(8, i)), speed: 430, life: 0.35)
                 shake = max(shake, 1.5 + Float(i) * 0.8)
                 bolts.append(Bolt(from: p, tint: c, share: share,
                                   bend: (p.x - core.x) * 0.9 + .random(in: -45...45),
                                   size: 1 + min(1.2, Float(count) * 0.12)))
                 onCue(.pop(index: i, count: count))
+                guard i == cells.count - 1 else { return }
+                if breached {
+                    zoomGoal = 0.16
+                    onCue(.finale(breached: true))
+                } else if count >= 7 || blast.circuit {
+                    onCue(.finale(breached: false))
+                }
             }
         }
         for cell in blast.burned {
@@ -229,7 +284,6 @@ final class BreachScene {
         let last = center(blast.cells.last ?? 0)
         let big = count >= 5 || blast.circuit
         if blast.clutch {
-            hitPause = 0.16
             say("CLUTCH ×1.5", at: headline, colors.accent, 30, 1.1, rise: 14)
         }
         schedule(end * 0.6) { [weak self] in
@@ -256,16 +310,82 @@ final class BreachScene {
         coreShown = 0
         coreAppear = -99
         shatterAge = 0
+        glare = 1
         flash = 0.5
         flashTint = Colors.white
         aberration = 3
         shake = 24
-        hitPause = calm ? 0 : 0.30
         warpDrive = 1
+        zoomGoal = 0.26
+        schedule(0.22) { [weak self] in self?.zoomGoal = 0 }
+        shatterCore()
         wave(core, 2.6, speed: 1000, life: 1.1)
-        for c in [colors.primary, colors.secondary, colors.accent] { burst(core, c, 54, 820, 1.9) }
+        // Few enough that they do not melt into one white ball while time stands nearly still.
+        for c in [colors.primary, colors.secondary, colors.accent] { burst(core, c, 20, 820, 1.2) }
         say("CORE BREACHED", at: core, Colors.white, 30, 1.4, rise: 10)
         onCue(.coreBreached)
+    }
+
+    private static func tumble(_ reach: Float) -> SIMD3<Float> {
+        SIMD3(Float.random(in: -reach...reach), Float.random(in: -reach...reach), Float.random(in: -reach...reach))
+    }
+
+    /// The core comes apart in real pieces, and a few of them fly right past you.
+    private func shatterCore() {
+        let radius = Float(layout.coreRadius)
+        for i in 0..<(calm ? 10 : 30) {
+            let a = Float(i) * 2.4, out = Vec(cos(a), sin(a)), close = i % 5 == 0
+            let speed = Float.random(in: 220...640)
+            shards.append(Shard(p: core + out * (radius * Float.random(in: 0.1...0.8)), v: out * speed,
+                                angle: Self.tumble(3), spin: Self.tumble(7),
+                                size: radius * .random(in: 0.10...0.34),
+                                tint: [colors.primary, colors.secondary, Colors.white, colors.accent][i % 4],
+                                life: .random(in: 0.8...1.5), gravity: 260, grow: close && !calm ? 3.2 : 0.4))
+        }
+    }
+
+    /// Every kind breaks in its own way.
+    private func splinter(_ kind: BreachKind, at p: Vec, _ tint: Tint) {
+        func chip(_ tint: Tint, _ size: Float, up: Float, gravity: Float, life: Float) {
+            guard shards.count < 60 else { return }
+            shards.append(Shard(p: p, v: Vec(.random(in: -190...190), .random(in: -1...0.35) * up),
+                                angle: Self.tumble(3), spin: Self.tumble(9),
+                                size: cellSize * size * .random(in: 0.7...1.3), tint: tint, life: life, gravity: gravity))
+        }
+        let few = calm ? 1 : 3
+        switch kind {
+        case .daemon:                       // splits into slivers of itself
+            for _ in 0..<few { chip(tint, 0.15, up: 240, gravity: 320, life: 0.6) }
+        case .armored:                      // heavy plates that drop
+            let steel = simd_mix(tint, Tint(0.75, 0.82, 0.95), Tint(repeating: 0.7))
+            for _ in 0..<(few + 2) { chip(steel, 0.24, up: 330, gravity: 1100, life: 0.85) }
+        case .cache:                        // a fountain of coins
+            for _ in 0..<(calm ? 5 : 18) {
+                sparks.append(Spark(p: p, v: Vec(.random(in: -150...150), .random(in: -620 ... -260)),
+                                    life: .random(in: 0.6...1.1), tint: tint, size: 1.7, gravity: 1300))
+            }
+        case .worm:                         // its beads roll apart
+            for i in 0..<(calm ? 3 : 7) {
+                let a = Float(i) / 7 * 2 * .pi
+                sparks.append(Spark(p: p + Vec(cos(a), sin(a)) * cellSize * 0.25, v: Vec(cos(a), sin(a)) * 110,
+                                    life: 0.7, tint: tint, size: 2.6, gravity: 420))
+            }
+        case .firewall:
+            for _ in 0..<few { chip(Colors.danger, 0.2, up: 300, gravity: 500, life: 0.6) }
+        }
+    }
+
+    /// Time has slowed down for a kind you never met: point at it and name it.
+    func introduce(_ node: BreachNode) {
+        let p = center(node.cell), c = tint(node.kind)
+        for i in 0..<3 {
+            schedule(Float(i) * 0.10) { [weak self] in
+                guard let self else { return }
+                ring(p, c, radius: cellSize * (0.9 + 0.25 * Float(i)), life: 0.45)
+            }
+        }
+        pulse[node.cell] = 1.6
+        say(node.kind.title, at: p - Vec(0, cellSize * 0.72), c, 24, 2.0, rise: 6)
     }
 
     /// A cut line falls apart where it hung.
@@ -293,13 +413,7 @@ final class BreachScene {
     private func center(_ cell: Int) -> Vec { Vec(layout.center(of: cell, columns: columns)) }
 
     private func tint(_ kind: BreachKind) -> Tint {
-        switch kind {
-        case .daemon:   return colors.primary
-        case .armored:  return colors.secondary
-        case .cache:    return colors.accent
-        case .worm:     return Colors.worm
-        case .firewall: return Colors.danger
-        }
+        colors.of(kind)
     }
 
     private func schedule(_ delay: Float, _ run: @escaping () -> Void) {
@@ -332,14 +446,14 @@ final class BreachScene {
         if waves.count > 4 { waves.removeFirst() }
     }
 
-    private enum Shape: Int { case socket, node, glow, spark, ring, wire, core, sweep, dial }
+    private enum Shape: Int { case socket, node, glow, spark, ring, wire, core, sweep, dial, shard }
 
     private func put(_ shape: Shape, _ p: Vec, _ half: Vec, _ tint: Tint, alpha: Float = 1,
-                     rotation: Float = 0, seed: Float = 0,
+                     rotation: Float = 0, seed: Float = 0, extra: Float = 0,
                      _ p0: Float = 0, _ p1: Float = 0, _ p2: Float = 0, _ p3: Float = 0) {
         guard instances.count < NeonRenderer.maxInstances else { return }
         instances.append(NeonInstance(frame: SIMD4(p.x, p.y, half.x, half.y),
-                                      info: SIMD4(rotation, Float(shape.rawValue), seed, 0),
+                                      info: SIMD4(rotation, Float(shape.rawValue), seed, extra),
                                       color: SIMD4(tint, alpha), params: SIMD4(p0, p1, p2, p3)))
     }
 
@@ -424,7 +538,10 @@ final class BreachScene {
         warpDrive = max(0, warpDrive - dt * 0.62)
         warp += (warpDrive * (calm ? 0.3 : 1) - warp) * min(1, dt * 7)
         cameraZ += dt * (0.35 + fever * 1.6 + warp * 26 + mood.pull)
-        decay(&flash, 7)
+        // Light fades in real seconds: in slow motion it would sit in front of the very thing to look at.
+        let real = dt / (1 - 0.75 * slow)
+        flash *= exp(-real * 7)
+        glare *= exp(-real * 5)
         decay(&aberration, 5)
         decay(&shake, 9)
         decay(&coreHit, 9)
@@ -433,6 +550,7 @@ final class BreachScene {
         recoil = max(-14, min(14, recoil + recoilSpeed * dt))
         coreAppear = min(1, coreAppear + dt * 1.6)
         shatterAge += dt
+        zoom += ((calm ? 0 : zoomGoal) - zoom) * min(1, dt * 11)
     }
 
     private func drawCore(_ state: BreachSnapshot, _ tint: Tint, _ dt: Float) {
@@ -479,7 +597,7 @@ final class BreachScene {
             let base = node.map { $0.kind == .firewall ? Colors.danger : heated(tint($0.kind)) }
                 ?? simd_mix(colors.dim, colors.accent, Tint(repeating: fever * 0.6))
             put(.socket, center(cell), Vec(repeating: side / 2 - 2), base,
-                node == nil ? 0 : 1, node?.linked == true ? 1 : 0, pulse[cell])
+                node == nil ? 0 : 1, node?.linked == true ? 1 : 0, pulse[cell], node?.kind == .firewall ? 1 : 0)
         }
         for sweep in state.sweeps {
             let lane = (Float(sweep.index) + 0.5) * side
@@ -492,16 +610,26 @@ final class BreachScene {
         }
         if !state.chain.isEmpty { drawLine(state, side) }
         for node in state.nodes {
-            // An armored node without its shell is an ordinary crystal inside.
-            let shape = node.kind == .armored && !node.shell ? .daemon : node.kind
-            drawNode(id: node.id, cell: node.cell, shape: shape, tint: tint(node.kind),
-                     life: Float(node.lifeFraction), linked: node.linked, pulls: state.holding, dt)
+            drawNode(id: node.id, cell: node.cell, shape: node.kind, tint: tint(node.kind),
+                     life: Float(node.lifeFraction), linked: node.linked, pulls: state.holding,
+                     extra: tell(node, state), dt)
         }
         bodies = bodies.filter { $0.value.seen == frameIndex }
         if showsHint && state.phase == .play && !state.holding { drawHint(state) }
     }
 
-    private func heated(_ tint: Tint) -> Tint { simd_mix(tint, colors.accent, Tint(repeating: fever)) }
+    /// Fever gilds everything, but never so far that the kinds look alike.
+    private func heated(_ tint: Tint) -> Tint { simd_mix(tint, colors.accent, Tint(repeating: fever * 0.6)) }
+
+    /// What a node gives away about its next move: an armored one opens a clamp for
+    /// every link you hold, a worm coils up right before it hops.
+    private func tell(_ node: BreachNode, _ state: BreachSnapshot) -> Float {
+        switch node.kind {
+        case .armored: return node.shell ? min(1, Float(state.chain.count) / 2) : 1
+        case .worm:    return node.linked ? 0 : max(0, 1 - Float(node.hop) / 0.25)
+        default:       return 0
+        }
+    }
 
     private func drawLine(_ state: BreachSnapshot, _ side: Float) {
         var points = state.chain.map(center)
@@ -527,7 +655,7 @@ final class BreachScene {
     }
 
     private func drawNode(id: Int, cell: Int, shape: BreachKind, tint: Tint, life: Float, linked: Bool,
-                          pulls: Bool, _ dt: Float) {
+                          pulls: Bool, extra: Float, _ dt: Float) {
         let home = center(cell), side = cellSize
         var body = bodies[id] ?? Body(p: home, kind: shape)
         if body.kind != shape {
@@ -552,7 +680,7 @@ final class BreachScene {
         let scale = body.appear < 1 ? 1 + 2.2 * t * t * t + 1.2 * t * t : 1
         let base = shape == .firewall ? Colors.danger : heated(tint)
         put(.node, body.p, Vec(repeating: side * (0.56 + 0.07 * near)),
-            simd_mix(base, Colors.white, Tint(repeating: near * 0.25)), seed: Float(abs(id % 512)) * 1.7,
+            simd_mix(base, Colors.white, Tint(repeating: near * 0.25)), seed: Float(abs(id % 512)) * 1.7, extra: extra,
             Float(shape.rawValue), life, linked ? 1 : 0, max(0.01, scale))
     }
 
@@ -573,26 +701,26 @@ final class BreachScene {
             let base = node.map { $0.type == .firewallBomb ? Colors.danger : heated(look($0).tint) }
                 ?? (state.dmzZone.contains(cell) ? Colors.danger : simd_mix(colors.dim, colors.accent, Tint(repeating: fever * 0.6)))
             put(.socket, center(cell), Vec(repeating: half), base, node == nil ? 0 : 1,
-                state.dmzZone.contains(cell) ? 0.7 : 0, pulse[cell])
+                state.dmzZone.contains(cell) ? 0.7 : 0, pulse[cell], node?.type == .firewallBomb ? 1 : 0)
         }
         for node in state.nodes {
-            let (shape, tint) = look(node)
+            let (shape, tint, extra) = look(node)
             let life = node.isPersistent ? 1 : Float(max(0, min(1, (node.expiresAt - state.elapsed) / node.lifespan)))
             drawNode(id: node.id.hashValue, cell: node.cellIndex, shape: shape, tint: tint, life: life,
-                     linked: false, pulls: false, dt)
+                     linked: false, pulls: false, extra: extra, dt)
         }
         bodies = bodies.filter { $0.value.seen == frameIndex }
     }
 
-    private func look(_ node: GridNode) -> (shape: BreachKind, tint: Tint) {
+    private func look(_ node: GridNode) -> (shape: BreachKind, tint: Tint, extra: Float) {
         switch node.type {
-        case .standardDaemon: return (.daemon, colors.primary)
-        case .armoredDaemon:  return node.isBreached ? (.daemon, colors.accent) : (.armored, colors.secondary)
-        case .dataCache:      return (.cache, colors.accent)
-        case .wormDaemon:     return (.worm, Colors.worm)
-        case .firewallBomb:   return (.firewall, Colors.danger)
-        case .powerUp:        return (.cache, Colors.white)
-        case .intrusion:      return (.armored, Colors.danger)
+        case .standardDaemon: return (.daemon, colors.primary, 0)
+        case .armoredDaemon:  return (.armored, colors.armored, node.isBreached ? 0.5 : 0)   // one clamp per tap
+        case .dataCache:      return (.cache, colors.cache, 0)
+        case .wormDaemon:     return (.worm, colors.worm, 0)
+        case .firewallBomb:   return (.firewall, Colors.danger, 0)
+        case .powerUp:        return (.cache, Colors.white, 0)
+        case .intrusion:      return (.armored, Colors.danger, 1)
         }
     }
 
@@ -601,7 +729,8 @@ final class BreachScene {
         let p = center(cell), heat = Float(streak)
         let kind: BreachKind = type == .dataCache ? .cache : type == .wormDaemon ? .worm : type == .armoredDaemon ? .armored : .daemon
         let c = simd_mix(tint(kind), colors.accent, Tint(repeating: max(heat, fever)))
-        pops.append(Pop(cell: cell, p: p, kind: kind == .armored ? .daemon : kind, delay: 0.02, tint: c))
+        pops.append(Pop(cell: cell, p: p, kind: kind, delay: 0.02, tint: c))
+        splinter(kind, at: p, c)
         pulse[cell] = 1.6
         ring(p, c, radius: cellSize * (0.75 + 0.35 * heat), life: 0.36)
         burst(p, c, 14 + Int(heat * 16), 300 + 180 * heat)
@@ -613,7 +742,7 @@ final class BreachScene {
     }
 
     func crack(cell: Int, tint: Tint? = nil) {
-        burst(center(cell), tint ?? colors.secondary, 16, 260)
+        burst(center(cell), tint ?? colors.armored, 16, 260)
         pulse[cell] = 1
         shake = max(shake, 3)
     }
@@ -705,7 +834,7 @@ final class BreachScene {
         if shatterAge < 1.2 {
             let k = shatterAge / 1.2, r = Float(layout.coreRadius)
             put(.ring, core, Vec(repeating: r * 5), colors.primary, alpha: (1 - k) * 1.6, k, 0.05)
-            put(.glow, core, Vec(repeating: r * 6 * (0.4 + k)), Colors.white, alpha: (1 - k) * (1 - k) * 1.3)
+            put(.glow, core, Vec(repeating: r * 6 * (0.4 + k)), Colors.white, alpha: glare * 1.3)
         }
         drawFuse(dt)
 
@@ -728,7 +857,7 @@ final class BreachScene {
             if k < 0.6 {
                 put(.node, pop.p, Vec(repeating: side * 0.56),
                     simd_mix(pop.tint, Colors.white, Tint(repeating: 0.35 * tension)), seed: Float(pop.cell) * 2.3,
-                    Float(pop.kind.rawValue), 1, 1, 1 - 0.22 * tension + k)
+                    extra: pop.kind == .worm ? 0 : 1, Float(pop.kind.rawValue), 1, 1, 1 - 0.22 * tension + k)
             }
         }
 
@@ -745,6 +874,20 @@ final class BreachScene {
         for s in sparks {
             put(.spark, s.p, Vec((5 + simd_length(s.v) * 0.045) * s.size, 3.4 * s.size), s.tint,
                 alpha: (1 - s.age / s.life) * 1.8, rotation: atan2(s.v.y, s.v.x))
+        }
+
+        for i in shards.indices {
+            shards[i].age += dt
+            shards[i].v *= exp(-dt * 0.9)
+            shards[i].v.y += dt * shards[i].gravity
+            shards[i].p += shards[i].v * dt
+            shards[i].angle += shards[i].spin * dt
+        }
+        shards.removeAll { $0.age >= $0.life }
+        for s in shards {
+            let k = s.age / s.life, size = s.size * (1 + s.grow * k * k)
+            put(.shard, s.p, Vec(size * 0.62, size), s.tint, alpha: min(1, (1 - k) * 2.5),
+                rotation: s.angle.z, s.angle.x, s.angle.y, 0)
         }
 
         for i in waves.indices { waves[i].age += dt }
@@ -803,7 +946,7 @@ final class BreachScene {
         let shakeX = Float.random(in: -0.5...0.5) * shake * still
         let shakeY = (Float.random(in: -0.5...0.5) * shake + recoil) * still
         var u = NeonUniforms()
-        u.res = SIMD4(Float(layout.size.width), Float(layout.size.height), time, 0)
+        u.res = SIMD4(Float(layout.size.width), Float(layout.size.height), time, slow)
         u.primary = SIMD4(accent, 1)
         u.secondary = SIMD4(colors.secondary, 1)
         u.accent = SIMD4(colors.accent, 1)
@@ -811,7 +954,7 @@ final class BreachScene {
         u.coreTint = SIMD4(coreTint, 1)
         let wall = 0.25 + 0.25 * Float(mood.layer % 3)
         u.wallTint = SIMD4(simd_mix(mood.boss ? Colors.danger : colors.dim, colors.secondary, Tint(repeating: wall)), 1)
-        u.core = SIMD4(core.x + shakeX * 0.4, core.y + shakeY * 0.4, Float(layout.coreRadius) * 1.5, 0)
+        u.core = SIMD4(core.x + shakeX * 0.4, core.y + shakeY * 0.4, Float(layout.coreRadius) * 1.5, zoom)
         let half = Float(layout.board.width) / 2
         u.board = SIMD4(boardCenter.x, mood.hasBoard ? boardCenter.y : Float(layout.size.height) * 3, half, half)
         u.motion = SIMD4(time, cameraZ, warp, fever)

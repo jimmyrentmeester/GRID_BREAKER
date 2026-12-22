@@ -15,17 +15,17 @@ export const EXPLOIT_IDS=Object.keys(EXPLOITS);
 
 export const CFG={
  ramBase:20,drain:1,drainPerLayer:.07,drainAccel:.008,holdDrain:.5,
- refillLink:.42,refillSolo:.25,refillLong:.22,refillLayer:8,cutCost:3,
+ refillLink:.42,refillSolo:.25,refillLong:.22,refillLayer:12,cutCost:3,
  baseLife:3.6,lifeDecay:.93,minLife:1.7,firewallLife:3.4,
  spawn:.50,spawnDecay:.94,minSpawn:.24,targetBase:5,targetPerLayer:.55,
  firewallChance:.05,firewallPerLayer:.012,firewallMax:.15,
  cache:.05,armored:.16,worm:.10,wormHop:.8,cooldown:.32,
  pts:{daemon:10,armored:25,cache:40,worm:20},
- multPerLink:.5,coreBase:260,coreGrowth:1.44,bossFactor:1.35,bossEvery:4,
- heatPerLink:.034,feverTime:6,feverMult:2,circuitMin:4,circuitMult:1.5,
+ multPerLink:.5,coreBase:480,coreGrowth:1.34,bossFactor:1.35,bossEvery:4,
+ heatPerLink:.034,feverTime:6,feverMult:1.5,circuitMin:4,circuitMult:1.5,
  sweepFrom:3,sweepEvery:7,sweepBoss:3.4,sweepWarn:1.25,sweepLive:.28,
  gridGrowLayer:6,linkRadius:.47,wallRadius:.31,breachTime:1.5,
- clutchWindow:.4,clutchMult:1.5,carryMax:.4};
+ clutchWindow:.4,clutchMult:1.5,carryMax:.2};
 
 export class Breach{
  constructor({seed=1,ramBonus=0,linkBonus=0,ghosts=0,feverBonus=0,cfg=CFG}={}){
@@ -131,6 +131,6 @@ export class Breach{
     for(const m of this.nodes)if(m.kind==='firewall'){m.kind='daemon';m.life=m.max=this.life()}ev.push({t:'fever'})}}
   return ev}
  rollDraft(){const pool=EXPLOIT_IDS.filter(k=>this.lv(k)<EXPLOITS[k].max&&!(k==='reboot'&&this.rebootUsed)),o=[];while(o.length<3&&pool.length)o.push(pool.splice(this.rng.int(pool.length),1)[0]);return o}
- pick(i){if(this.phase!=='draft')return[];const k=this.draft[i];if(!k)return[];this.ex[k]=this.lv(k)+1;if(k==='buffer'){this.ramMax+=5;this.ram=Math.min(this.ramMax,this.ram+5)}
+ pick(i){if(this.phase!=='draft')return[];const k=this.draft[i];if(!k&&this.draft.length)return[];if(k)this.ex[k]=this.lv(k)+1;if(k==='buffer'){this.ramMax+=5;this.ram=Math.min(this.ramMax,this.ram+5)}
   this.draft=[];this.enterLayer();return[{t:'layer',layer:this.layer,picked:k}]}
 }

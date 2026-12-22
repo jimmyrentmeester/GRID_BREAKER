@@ -17,11 +17,13 @@ final class GameStore {
     init(config: GameConfig = .default, defaults: UserDefaults = .standard) {
         self.config = config
         self.defaults = defaults
-        if let data = defaults.data(forKey: key),
-           let decoded = try? JSONDecoder().decode(SaveData.self, from: data) {
+        let data = defaults.data(forKey: key)
+        if let data, let decoded = try? JSONDecoder().decode(SaveData.self, from: data) {
             self.save = decoded
         } else {
             self.save = .empty
+            // Not even readable as a save: keep the bytes, the next write replaces the original.
+            if let data { defaults.set(data, forKey: key + ".damaged") }
         }
     }
 
@@ -284,6 +286,13 @@ final class GameStore {
 
     var breachBestScore: Int { save.breachBestScore }
     var breachBestLayer: Int { save.breachBestLayer }
+    var breachSeenKinds: Set<BreachKind> { Set(save.breachSeenKinds.compactMap(BreachKind.init)) }
+
+    func meetBreachKind(_ kind: BreachKind) {
+        guard !save.breachSeenKinds.contains(kind.rawValue) else { return }
+        save.breachSeenKinds.append(kind.rawValue)
+        persist()
+    }
 
     /// Record a finished BREACH run. Its scores run far higher than Endless, so they pay
     /// on their own curve and stay off the Endless leaderboard. Returns Credits earned.

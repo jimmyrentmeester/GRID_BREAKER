@@ -370,6 +370,13 @@ version and approved it, so JACK IN starts BREACH.
   replaces the perimeter frame from v1.3.
 - **A JavaScript twin of the engine** (`scripts/breach`) is where balance is simulated. Recorded runs
   are replayed by `scripts/enginecheck/breach.swift`; if the two drift, the check fails.
+- **Fever is a rush, not a skip** (same day, after the maintainer dived too fast on build 18). The balance bots let go
+  too early to show it; a bot that waits for long lines, as a good player does, broke 41% of its cores with one or two.
+  Early cores are now tougher (480, growing 1.34 per layer instead of 260 and 1.44), Fever pays ×1.5 instead of ×2,
+  overkill takes at most 20% of the next core instead of 40%, and a broken core refills 12 s of RAM instead of 8.
+  That share is now 10%, and layers 4 to 6 that last five seconds or less went from 26% to 1%. Good players end at
+  about the same depth, casual ones about a layer earlier in a slightly longer run. Fever still carries over to the
+  next layer: ending it at a breach was tried too, but left 39% of the cores to one or two lines.
 - **BREACH scores are not sent to the Endless leaderboard**: the scales differ too much.
 - **No rarity, no paid exploits.** Every exploit is in every draft pool from the first run.
 
@@ -377,3 +384,12 @@ version and approved it, so JACK IN starts BREACH.
 **2026-12-22.** The old training imitated the rules in view code and could drift from them. The lessons
 are now data (`BreachTraining`) played on `BreachEngine` with its clocks stopped. It is still optional:
 the first BREACH run shows the verb with a ghost finger, the lessons are in Settings ▸ How to play.
+
+## D32 — Slow motion lives outside the engine
+**2026-12-22.** `BreachTempo` turns real seconds into game seconds before `BreachEngine.tick` sees them.
+- The engine cannot tell the difference, so recorded runs stay valid and balance bots need no change.
+- It does make a trace easier to dodge: the clutch window lasts about 0.9 s on the clock instead of 0.4 s.
+  That is on purpose. The clutch was the best trick in the game and few hands could hit it.
+- It stays on under Reduce Motion: slower is calmer. The camera zoom and most of the debris do not.
+- Only big lines have a rest period (5 s). The other moments are rare by themselves.
+- The tap modes do not have it; their rules and timing are unchanged.

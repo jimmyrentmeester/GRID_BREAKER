@@ -5,10 +5,13 @@ Short, human-readable changelog (newest first).
 ## 2.0 — BREACH (in development)
 - **BREACH**, a new mode: draw one line through the daemons, let go and break the core. Dive deeper,
   and install a new exploit after every layer.
+- **Slow motion** when a trace is about to hit your line, when a core shatters, and when your RAM is nearly gone.
+- Every kind of daemon has its own shape, movement and way of breaking, and is introduced the first time you meet it.
 - **A whole new look.** Everything now happens inside a live 3D tunnel, on the full resolution of your screen.
 - Campaign, Endless, Daily Hack and Protocol play in that same world, with the rules you know.
 - New menus, a new Codex, and a hands-on tutorial in Settings ▸ How to play.
 - A new app icon: a core split by your line, with its own dark and tinted versions.
+- Bug fixes: safer saves, an honest countdown and pause, correct points per tap, and tidier screens on iPhone SE and iPad.
 
 ## 1.2 — PROTOCOL mode, Codex, iPad fullscreen & fixes (2026-06-22)
 

@@ -7,10 +7,10 @@ using namespace metal;
 // Struct layouts mirror NeonRenderer.swift: only float4s, so there is no padding to get wrong.
 
 struct Uniforms {
-    float4 res;      // width, height (points), time, -
+    float4 res;      // width, height (points), time, slow motion 0...1
     float4 cA, cB, cC, cBG;
     float4 coreTint, wallTint;
-    float4 core;     // centre x, y, light radius, -
+    float4 core;     // centre x, y, light radius, camera zoom toward it
     float4 board;    // centre x, y, half width, half height
     float4 motion;   // time, camera z, warp, fever
     float4 state;    // danger, layer, shake x, shake y
@@ -21,7 +21,7 @@ struct Uniforms {
 
 struct Instance {
     float4 a;        // x, y, half width, half height
-    float4 k;        // rotation, kind, seed, -
+    float4 k;        // rotation, kind, seed, per-kind extra
     float4 c;        // rgb, alpha
     float4 p;        // per-kind parameters
 };
@@ -71,7 +71,7 @@ vertex ScreenOut breachScreenVertex(uint id [[vertex_id]]) {
 /// The corridor: a box you fly through, ending in the light of the core.
 fragment float4 breachTunnel(ScreenOut in [[stage_in]], constant Uniforms &u [[buffer(0)]]) {
     float2 res = u.res.xy;
-    float2 px = in.uv * res;
+    float2 px = u.core.xy + (in.uv * res - u.core.xy) / (1 + u.core.w);
     float time = u.motion.x, cam = u.motion.y, warp = u.motion.z, fever = u.motion.w;
     float seed = u.state.y;
 
@@ -116,6 +116,12 @@ fragment float4 breachTunnel(ScreenOut in [[stage_in]], constant Uniforms &u [[b
     col += mix(u.coreTint.rgb, mix(u.wallTint.rgb, u.cC.rgb, fever), .35)
          * (.07 * exp(-r0 * 1.2) + .10 * exp(-r0 * r0 * 1.1)) * (1 + warp * 1.5);
     col *= 1 + warp * 1.3;
+
+    // Slow motion drains the world of colour and lets rings of light hang in the air.
+    float slow = u.res.w;
+    col = mix(col, dot(col, float3(.3, .6, .1)) * float3(.55, .78, 1.1), slow * .65) * (1 - .30 * slow);
+    float echo = pow(.5 + .5 * sin(length(px - u.board.xy) * .040 + time * 5), 22.);
+    col += mix(u.cA.rgb, float3(1), .4) * echo * slow * .16;
 
     // A quiet stage behind the board, so nodes always read first.
     float2 bd = abs(px - u.board.xy) - u.board.zw;
@@ -235,8 +241,8 @@ static float dialArc(float2 p, float r, float w, float fraction) {
 
 // MARK: The kinds
 
-static float4 drawSocket(float2 uv, float2 px, float2 hs, float3 c, float4 p) {
-    // p: occupied, linked, pulse
+static float4 drawSocket(float2 uv, float2 px, float2 hs, float3 c, float4 p, float T) {
+    // p: occupied, linked, pulse, forbidden
     float2 hb = hs - 3;
     float r = hb.x * .22;
     float2 e = abs(px) - hb + r;
@@ -247,60 +253,117 @@ static float4 drawSocket(float2 uv, float2 px, float2 hs, float3 c, float4 p) {
     float3 q = c * line * (.13 + .75 * corner + p.y * .9);
     q += c * in * (.022 + .07 * p.x + .13 * p.y) * (1 + .8 * uv.y);
     q += c * in * p.z * .9 * exp(-d * d * .004);
+    // Hazard stripes under a firewall: the one cell your line must never enter.
+    q += c * in * p.w * step(.5, fract((px.x + px.y) / 18 - T * .3))
+         * (.05 + .20 * ss(.2, .95, max(abs(uv.x), abs(uv.y))));
     q += c * ss(1.8, .6, length(px)) * (1 - p.x) * .5;
     return float4(q, in * .55);
 }
 
-static float4 drawNode(float2 uv, float seed, float3 c, float4 prm, constant Uniforms &u) {
+/// A smooth bead. Worms are the only round things on the grid.
+static float3 ball(float2 p, float r, float3 c, thread float &alpha) {
+    float d = length(p) / r;
+    alpha = ss(1, .9, d);
+    if (d > 1) return float3(0);
+    float z = sqrt(1 - d * d);
+    float li = max(0., dot(float3(p / r, -z), kLight));
+    return (c * (.10 + .75 * li + .55 * (1 - z) * (1 - z)) + float3(1) * pow(li, 18.) * .8) * alpha;
+}
+
+/// Opaque plates with a keyhole on every face. `open` lights the seams.
+static float4 vault(float2 p, float3 c, float open, float seed, float T) {
+    const float h = .47;
+    float3x3 R = rotation(float3(.62, .78 + .22 * sin(T * .7 + seed), 0));
+    float3 l = float3(p, -3) * R, d = float3(0, 0, 1) * R;
+    Hit hit = hitSolid(1, h, l, d);
+    if (!hit.ok) return float4(0);
+    float3 at = l + d * hit.a, pa = at / h, an = abs(hit.n);
+    float2 f = an.x > .5 ? pa.yz : an.y > .5 ? pa.zx : pa.xy, e = abs(f);
+    float m = max(e.x, e.y);
+    float li = max(0., dot(R * hit.n, kLight));
+    float3 q = mix(float3(.50, .56, .68), c, .30) * (.08 + .70 * li);
+    q *= 1 + .9 * ss(.70, .76, m) * ss(.98, .90, m);                       // raised rim
+    q = mix(q, c * (.5 + 2 * open), ss(.10, .02, abs(m - .68)));           // seam
+    q += float3(.8) * ss(.09, .05, length(e - .84)) * (.25 + li);          // rivets
+    float slot = step(e.x, .16) * step(e.y, .40) * step(f.y, .1);
+    q = mix(q, c * (1.1 + 1.8 * open), max(slot, ss(.24, .18, length(f - float2(0, .18)))));
+    q += c * ss(.05, 0, edgeSolid(1, h, at)) * (.5 + open);
+    return float4(q, 1);
+}
+
+/// Every kind has its own silhouette and its own way of moving, so it reads without colour:
+/// a spinning crystal, a clamped vault, a gem that throws rays, a star on hazard stripes, a crawler.
+static float4 drawNode(float2 uv, float seed, float3 c, float4 prm, float extra, constant Uniforms &u) {
     // prm: shape, life, linked, appear
+    // extra: armored, how far your line has opened it; worm, how close it is to hopping
     float T = u.res.z;
     int shape = int(prm.x + .5);
     float life = prm.y, linked = prm.z, appear = prm.w;
     float2 p = uv * 1.10 / max(appear * (1 + .12 * linked), .02);
+    float r = length(p);
     float spin = .7 + linked * 3.2;
     float3 A = float3(.5 + .25 * sin(T * .9 + seed), T * spin + seed * 3, .35 * sin(T * .6 + seed));
     float3 cc = c * (1 + linked * .35);
     float4 q = float4(0);
 
-    if (shape == 0) {
+    if (shape == 0) {              // daemon
         q = crystal(0, .50, rotation(A), p, cc, .075, linked, u);
-    } else if (shape == 1) {       // armored: a gold seed caged in a cube
-        float4 seedling = crystal(0, .30, rotation(A * float3(1, -1.6, 1)), p, u.cC.rgb, .06, .6, u);
-        float4 cage = crystal(1, .52, rotation(float3(.62, T * .45 + seed, 0)), p, cc, .075, 0, u);
-        q = float4(seedling.rgb * .9 * cage.a + cage.rgb, max(seedling.a, cage.a));
+    } else if (shape == 1) {       // armored: two clamps, one for each link your line needs
+        float open = max(extra, linked);
+        q = vault(p, cc, open, seed, T);
+        float side = p.x < 0 ? 0 : 1;
+        float lit = ss(0, .5, extra - .5 * side);
+        float away = .10 * max(ss(.6, 1, extra), linked);
+        float2 pp = p + float2(side < .5 ? away : -away, 0);
+        float ra = abs(length(pp) - .86);
+        float grip = ss(.075, .05, ra) * ss(.62, .70, abs(pp.x) / max(length(pp), .01));
+        q.rgb = mix(q.rgb, mix(float3(.30, .32, .38), c * 2.2, max(lit, linked)) * (.75 + .5 * ss(.05, 0, ra)), grip);
+        q.a = max(q.a, grip);
     } else if (shape == 2) {       // cache
-        q = crystal(2, .66, rotation(A * float3(1, 1.5, 1)), p, cc, .06, .7 + .3 * sin(T * 9), u);
+        q = crystal(2, .60, rotation(A * float3(1, 1.5, 1)), p, cc, .06, .7 + .3 * sin(T * 9), u);
+        float an = atan2(p.y, p.x);
+        float ray = pow(abs(cos(an * 3 + T * .7 + seed)), 26.) + .6 * pow(abs(cos(an * 3 - T * .45 + 1)), 40.);
+        q.rgb += c * ray * exp(-r * 1.9) * 2.1 * ss(1.05, .75, r) * (1 - q.a * .85);
+        float turn = floor(T * 1.3) * 2.4 + seed;
+        float2 g = abs(p - .40 * float2(cos(turn), sin(turn)));
+        q.rgb += float3(1.4) * sin(fract(T * 1.3) * M_PI_F) * (exp(-g.x * 34 - g.y * 7) + exp(-g.y * 34 - g.x * 7));
     } else if (shape == 3) {       // firewall
-        float pump = 1 + .07 * sin(T * 8 + seed);
+        float pump = 1 + .09 * pow(.5 + .5 * sin(T * 7 + seed), 3.);
         float3x3 R = rotation(float3(T * .8 + seed, T * 1.1, T * .5));
         float3 l = float3(p / pump, -3) * R, d = float3(0, 0, 1) * R;
         float sg;
-        Hit hit = hitStar(.31, l, d, sg);
+        Hit hit = hitStar(.34, l, d, sg);
         if (hit.ok) {
             float3 pa = l + d * hit.a;
-            float E = ss(.085, .02, edgeTetra(sg, .31, pa));
+            float E = ss(.085, .02, edgeTetra(sg, .34, pa));
             float3 N = R * hit.n;
             float fr = 1 - abs(N.z);
-            q = float4(c * (.05 + .35 * fr * fr) + c * E * 2.3 + float3(1, .6, .5) * E * E * .5
-                       + c * .8 * exp(-dot(pa, pa) * 7), .92);
+            q = float4(c * (.04 + .30 * fr * fr) + c * E * 2.3 + float3(1, .6, .5) * E * E * .5
+                       + c * 1.1 * exp(-dot(pa, pa) * 9), .96);
         }
-    } else {                       // worm: four beads that swim
-        for (int i = 0; i < 4; i++) {
-            float f = float(i);
-            float2 at = float2((f - 1.5) * .36, .20 * sin(T * 7 - f * 1.25 + seed));
-            float4 bead = crystal(0, .27 - .03 * f, rotation(float3(T * 2 + f, T * 1.4 + f, 0)), p - at, cc, .055, .4, u);
-            q.rgb = q.rgb * (1 - bead.a) + bead.rgb;
-            q.a = max(q.a, bead.a);
+    } else {                       // worm: chases its tail, and coils up before it hops
+        float radius = .50 - .16 * extra, w = T * 2.4 + seed + extra * .8;
+        for (int i = 5; i >= 0; i--) {
+            float f = float(i), t = w - f * .62 * (1 + .25 * extra), alpha;
+            float2 at = radius * float2(cos(t), sin(t)) * (1 + .10 * sin(f * 2.1 - T * 9));
+            float3 bead = ball(p - at, i == 0 ? .27 : .235 - .026 * f, cc * (i == 0 ? 1.25 : 1 - .08 * f), alpha);
+            q.rgb = q.rgb * (1 - alpha) + bead;
+            q.a = max(q.a, alpha);
+            if (i > 0) continue;
+            float2 dir = float2(-sin(t), cos(t)), across = float2(-dir.y, dir.x), e = p - at - dir * .10;
+            float2 pupil = e - dir * .025;
+            q.rgb = mix(q.rgb, float3(2.2), ss(.088, .065, min(length(e - across * .105), length(e + across * .105))));
+            q.rgb = mix(q.rgb, float3(0), ss(.052, .030, min(length(pupil - across * .105), length(pupil + across * .105))));
         }
     }
 
-    // Life ring: it drains, turns red and starts to flicker.
-    float ring = abs(length(uv * 1.5) - 1.22);
+    // Life ring: it drains, turns red and starts to flicker. Quieter on a firewall, whose end is good news.
+    float ring = abs(length(uv * 1.5) - 1.36);
     float3 ringTint = mix(float3(1, .13, .2), c, smoothstep(.12, .45, life));
     float blink = life < .3 ? .6 + .4 * sin(T * 26) : 1;
     if (linked < .5) {
         q.rgb += c * ss(.035, 0, ring) * .10 * appear;
-        q.rgb += ringTint * dialArc(uv * 1.5, 1.22, .05, life) * blink * appear;
+        q.rgb += ringTint * dialArc(uv * 1.5, 1.36, .05, life) * blink * appear * (shape == 3 ? .45 : 1);
     } else {
         q.rgb += mix(c, float3(1), .5) * ss(.06, 0, ring) * 1.2;
     }
@@ -423,6 +486,7 @@ vertex QuadOut breachQuadVertex(uint vid [[vertex_id]], uint iid [[instance_id]]
     float2 q = corner * i.a.zw;
     float s = sin(i.k.x), c = cos(i.k.x);
     q = float2(q.x * c - q.y * s, q.x * s + q.y * c) + i.a.xy + u.state.zw;
+    q = u.core.xy + (q - u.core.xy) * (1 + u.core.w);
     QuadOut out;
     out.pos = float4(q.x / u.res.x * 2 - 1, 1 - q.y / u.res.y * 2, 0, 1);
     out.uv = corner;
@@ -441,8 +505,8 @@ fragment float4 breachQuad(QuadOut in [[stage_in]], constant Uniforms &u [[buffe
     float T = u.res.z;
     float4 q = float4(0);
     switch (kind) {
-    case 0: q = drawSocket(uv, px, in.hs, c, in.p); break;
-    case 1: q = drawNode(uv, in.k.z, c, in.p, u); break;
+    case 0: q = drawSocket(uv, px, in.hs, c, in.p, T); break;
+    case 1: q = drawNode(uv, in.k.z, c, in.p, in.k.w, u); break;
     case 2: q.rgb = c * in.c.a * pow(max(0., 1 - length(uv)), 2.2); break;                 // glow
     case 3: {                                                                               // spark
         float x = 1 - abs(uv.x);
@@ -457,7 +521,8 @@ fragment float4 breachQuad(QuadOut in [[stage_in]], constant Uniforms &u [[buffe
     case 5: q.rgb = drawWire(uv, px, in.hs, in.k.z, c, in.c.a, in.p, T); break;
     case 6: q = drawCore(uv, c, in.c.a, in.p, u); break;
     case 7: q.rgb = drawSweep(uv, px, in.p, T); break;
-    default: q.rgb = drawDial(px, in.hs, c, in.p, u); break;
+    case 8: q.rgb = drawDial(px, in.hs, c, in.p, u); break;
+    default: q = crystal(0, .50, rotation(in.p.xyz), uv * .9, c, .09, .4, u) * in.c.a; break;   // shard
     }
     return float4(max(q.rgb, 0), saturate(q.a));
 }
@@ -499,7 +564,8 @@ static float3 aces(float3 x) {
 fragment float4 breachFinish(ScreenOut in [[stage_in]], constant Uniforms &u [[buffer(0)]],
                              texture2d<float> scene [[texture(0)]], texture2d<float> bloom [[texture(1)]]) {
     float2 px = in.uv * u.res.xy, off = float2(0);
-    float ca = u.fx.x;
+    float slow = u.res.w;
+    float ca = u.fx.x + slow * .7;
     for (int i = 0; i < 4; i++) {     // shockwaves bend the picture
         if (u.waves[i].w <= 0) continue;
         float2 d = px - u.waves[i].xy;
@@ -516,7 +582,7 @@ fragment float4 breachFinish(ScreenOut in [[stage_in]], constant Uniforms &u [[b
                         bloom.sample(linearClamp, q - e * 1.5).b);
     float luma = dot(col, float3(.3, .6, .1));
     col = mix(col, luma * float3(1, .55, .6), u.fx.w);
-    col *= 1 - .55 * smoothstep(.35, .95, length(c * float2(.95, 1.05)));
+    col *= 1 - (.55 + .35 * slow) * smoothstep(.35 - .12 * slow, .95, length(c * float2(.95, 1.05)));
     col = aces(col + u.flash.rgb * u.fx.y);
     col += (h21(px + fract(u.fx.z) * 91) - .5) * .022;
     return float4(pow(saturate(col), .94), 1);

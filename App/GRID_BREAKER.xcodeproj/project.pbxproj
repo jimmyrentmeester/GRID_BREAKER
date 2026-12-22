@@ -29,6 +29,7 @@
 		GB0000000000000000000108 /* GameCenterService.swift in Sources */ = {isa = PBXBuildFile; fileRef = GB0000000000000000000106 /* GameCenterService.swift */; };
 		GBB100000000000000000002 /* BreachConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBB100000000000000000001 /* BreachConfig.swift */; };
 		GBB100000000000000000004 /* BreachTraining.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBB100000000000000000003 /* BreachTraining.swift */; };
+		GBB100000000000000000026 /* BreachTempo.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBB100000000000000000025 /* BreachTempo.swift */; };
 		GBB100000000000000000006 /* BreachEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBB100000000000000000005 /* BreachEngine.swift */; };
 		GBB100000000000000000008 /* NeonKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBB100000000000000000007 /* NeonKit.swift */; };
 		GBB100000000000000000011 /* BreachLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBB100000000000000000010 /* BreachLayout.swift */; };
@@ -65,6 +66,7 @@
 		GB0000000000000000000107 /* GRID_BREAKER.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = GRID_BREAKER.entitlements; sourceTree = "<group>"; };
 		GBB100000000000000000001 /* BreachConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BreachConfig.swift; sourceTree = "<group>"; };
 		GBB100000000000000000003 /* BreachTraining.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BreachTraining.swift; sourceTree = "<group>"; };
+		GBB100000000000000000025 /* BreachTempo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BreachTempo.swift; sourceTree = "<group>"; };
 		GBB100000000000000000005 /* BreachEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BreachEngine.swift; sourceTree = "<group>"; };
 		GBB100000000000000000007 /* NeonKit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NeonKit.swift; sourceTree = "<group>"; };
 		GBB100000000000000000010 /* BreachLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BreachLayout.swift; sourceTree = "<group>"; };
@@ -149,6 +151,7 @@
 			isa = PBXGroup;
 			children = (
 				GBB100000000000000000005 /* BreachEngine.swift */,
+				GBB100000000000000000025 /* BreachTempo.swift */,
 				GB0000000000000000000005 /* GridEngine.swift */,
 			);
 			path = Engine;
@@ -294,6 +297,7 @@
 				GBB100000000000000000011 /* BreachLayout.swift in Sources */,
 				GBB100000000000000000008 /* NeonKit.swift in Sources */,
 				GBB100000000000000000006 /* BreachEngine.swift in Sources */,
+				GBB100000000000000000026 /* BreachTempo.swift in Sources */,
 				GBB100000000000000000004 /* BreachTraining.swift in Sources */,
 				GBB100000000000000000002 /* BreachConfig.swift in Sources */,
 				GB0000000000000000000010 /* GridBreakerApp.swift in Sources */,

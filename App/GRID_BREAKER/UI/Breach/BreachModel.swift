@@ -37,10 +37,14 @@ final class BreachModel {
 
     @ObservationIgnored let scene: BreachScene
     @ObservationIgnored private var engine: BreachEngine
+    @ObservationIgnored private var tempo = BreachTempo()
     /// The state the HUD, the scene and the finger labels all read this frame.
     @ObservationIgnored private(set) var snapshot: BreachSnapshot
     @ObservationIgnored private let deck: BreachDeck
     @ObservationIgnored private let record: (BreachSnapshot) -> BreachOutcome
+    /// Kinds that have been explained, in this run or an earlier one.
+    @ObservationIgnored private var known: Set<BreachKind>
+    @ObservationIgnored private let onMeet: (BreachKind) -> Void
     @ObservationIgnored private let haptics = Haptics()
     @ObservationIgnored private var shownScore = 0.0
     @ObservationIgnored private var tipTime = 0.0
@@ -50,8 +54,11 @@ final class BreachModel {
     /// Seconds until the next lesson (or the same one again) is laid out.
     @ObservationIgnored private var lessonIn: Double?
 
-    init(deck: Cyberdeck, teaching: Bool, record: @escaping (BreachSnapshot) -> BreachOutcome) {
+    init(deck: Cyberdeck, teaching: Bool, known: Set<BreachKind>, onMeet: @escaping (BreachKind) -> Void,
+         record: @escaping (BreachSnapshot) -> BreachOutcome) {
         self.deck = BreachDeck(deck)
+        self.known = known
+        self.onMeet = onMeet
         self.record = record
         self.teaching = teaching
         let engine = BreachEngine(seed: .random(in: .min ... .max), deck: self.deck)
@@ -67,6 +74,8 @@ final class BreachModel {
     /// The tutorial: same stage, same engine, seven fixed boards.
     init(training deck: Cyberdeck) {
         self.deck = .starter
+        known = []
+        onMeet = { _ in }
         record = { _ in BreachOutcome(creditsEarned: 0, isBest: false, best: 0) }
         teaching = false
         let engine = BreachEngine(seed: 7, config: .training)
@@ -88,6 +97,7 @@ final class BreachModel {
 
     private func begin() {
         snapshot = engine.snapshot
+        tempo = BreachTempo()
         stage = .playing
         outcome = nil
         overIn = nil
@@ -105,12 +115,38 @@ final class BreachModel {
 
     /// One display frame. Returns what the renderer should draw.
     func frame(_ elapsed: Double) -> (NeonUniforms, [NeonInstance]) {
-        let dt = paused ? 0 : Double(scene.warpTime(Float(elapsed)))
+        var dt = 0.0
+        if !paused {
+            if let moment = tempo.follow(snapshot) { feel(moment) }
+            dt = Double(scene.warpTime(Float(tempo.advance(elapsed))))
+        }
+        scene.slow = Float(tempo.depth)
+        AudioEngine.shared.slow = paused ? 0 : tempo.depth
         if dt > 0 {
             apply(engine.tick(dt))
             refresh(dt)
+            meet()
         }
         return scene.frame(Float(dt), snapshot)
+    }
+
+    /// The first time a new kind is on the board, time slows down to show what it does.
+    private func meet() {
+        guard lesson == nil, !teaching, snapshot.phase == .play, !tempo.isActive(.meeting),
+              let node = snapshot.nodes.first(where: {
+                  !known.contains($0.kind) && $0.kind.introduction != nil && $0.lifeFraction > 0.6
+              }), let line = node.kind.introduction else { return }
+        known.insert(node.kind)
+        onMeet(node.kind)
+        slowDown(.meeting)
+        scene.introduce(node)
+        hint(line)
+    }
+
+    private func slowDown(_ moment: BreachTempo.Moment) {
+        let deep = tempo.depth > 0.4
+        guard tempo.start(moment), !deep else { return }
+        AudioEngine.shared.play(.slowDown)
     }
 
     private func apply(_ events: [BreachEvent]) {
@@ -154,8 +190,6 @@ final class BreachModel {
             overIn = left - dt
             if left - dt <= 0 {
                 overIn = nil
-                stats = s.stats
-                outcome = record(s)
                 stage = .over
             }
         }
@@ -255,7 +289,6 @@ final class BreachModel {
         scene.announce(snapshot.isBoss ? "WARDEN" : "LAYER \(snapshot.layer)", danger: snapshot.isBoss)
         if snapshot.core < snapshot.coreMax { scene.announceOverkill(1 - snapshot.coreFraction) }
         switch snapshot.layer {
-        case 2: hint("Pink shells need 2 links first")
         case 3: hint("Red lane: let go at the last moment")
         default: break
         }
@@ -291,6 +324,7 @@ final class BreachModel {
             if blast.clutch {
                 audio.play(.clutch)
                 haptics.success()
+                slowDown(.clutch)
             }
         case .feverStarted, .rebooted:
             audio.play(.fever)
@@ -301,23 +335,41 @@ final class BreachModel {
         case .gameOver:
             audio.play(.gameOver)
             haptics.error()
-            overIn = 1
+            // Banked right away: quitting during the last slow second must not cost the run.
+            stats = snapshot.stats
+            outcome = record(snapshot)
+            overIn = 0.55
+            tempo.start(.gameOver)
         case .spawned, .faded, .hopped, .feverEnded, .breached, .layerStarted:
             break
         }
     }
 
+    private func feel(_ moment: BreachTempo.Moment) {
+        switch moment {
+        case .lastChance:
+            scene.announce("LAST CHANCE", danger: true)
+            haptics.impact(.rigid, intensity: 1)
+        default:
+            haptics.impact(.soft, intensity: 0.8)
+        }
+        AudioEngine.shared.play(.slowDown)
+    }
+
     private func feel(_ cue: BreachScene.Cue) {
         switch cue {
         case let .pop(index, count):
-            AudioEngine.shared.play(.pop, step: index)
+            AudioEngine.shared.play(tempo.depth > 0.4 ? .popSlow : .pop, step: index)
             haptics.impact(index >= 4 ? .rigid : .medium, intensity: 0.55 + 0.45 * Double(index + 1) / Double(max(1, count)))
+        case let .finale(breached):
+            slowDown(breached ? .closeIn : .blast)
         case .coreHit:
             AudioEngine.shared.play(.coreHit)
         case .overkill:
             AudioEngine.shared.play(.coreHit)
             haptics.impact(.rigid, intensity: 1)
         case .coreBreached:
+            tempo.start(.breach)
             AudioEngine.shared.play(.coreBreach)
             haptics.success()
         }

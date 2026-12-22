@@ -4,6 +4,27 @@ import Foundation
 /// shape index the renderer uses, so the order is part of the contract.
 enum BreachKind: Int, Sendable, Equatable {
     case daemon, armored, cache, firewall, worm
+
+    var title: String {
+        switch self {
+        case .daemon:   return "DAEMON"
+        case .armored:  return "ARMORED"
+        case .cache:    return "DATA CACHE"
+        case .firewall: return "FIREWALL"
+        case .worm:     return "WORM"
+        }
+    }
+
+    /// One line for the first time you meet it in a run. A daemon needs none.
+    var introduction: String? {
+        switch self {
+        case .daemon:   return nil
+        case .armored:  return "Link two others first, then this one"
+        case .cache:    return "Pays the most, leaves the soonest"
+        case .firewall: return "Cuts your line. Draw around it"
+        case .worm:     return "Coils up, then hops one cell"
+        }
+    }
 }
 
 /// Roguelite upgrades for a single BREACH run: after every breached core you draft
@@ -26,18 +47,18 @@ enum BreachExploit: String, CaseIterable, Identifiable, Sendable {
 
     var title: String {
         switch self {
-        case .fork:     return "FORK"
-        case .amp:      return "AMPLIFIER"
-        case .ghost:    return "GHOST LINE"
-        case .cold:     return "COLD BOOT"
-        case .leech:    return "LEECH"
-        case .circuit:  return "SHORT CIRCUIT"
-        case .buffer:   return "DEEP BUFFER"
-        case .honeypot: return "HONEYPOT"
-        case .reboot:   return "REBOOT"
-        case .surge:    return "SURGE"
-        case .primer:   return "PRIMER"
-        case .burner:   return "BURNER"
+        case .fork:     return "Fork"
+        case .amp:      return "Amplifier"
+        case .ghost:    return "Ghost line"
+        case .cold:     return "Cold boot"
+        case .leech:    return "Leech"
+        case .circuit:  return "Short circuit"
+        case .buffer:   return "Deep buffer"
+        case .honeypot: return "Honeypot"
+        case .reboot:   return "Reboot"
+        case .surge:    return "Surge"
+        case .primer:   return "Primer"
+        case .burner:   return "Burner"
         }
     }
 
@@ -91,7 +112,7 @@ struct BreachConfig: Sendable {
     var refillLink = 0.42
     var refillSolo = 0.25
     var refillLong = 0.22
-    var refillLayer = 8.0
+    var refillLayer = 12.0
     var cutCost = 3.0
 
     // Node lifespans.
@@ -118,8 +139,9 @@ struct BreachConfig: Sendable {
     // Scoring. Damage to the core and score are the same number.
     var multPerLink = 0.5
     var ampPerLevel = 0.12
-    var coreBase = 260.0
-    var coreGrowth = 1.44
+    /// Early cores take several lines from a good player, also in Fever (DECISIONS D30).
+    var coreBase = 480.0
+    var coreGrowth = 1.34
     var bossFactor = 1.35
     var bossEvery = 4
     var breachBonus = 50
@@ -127,7 +149,7 @@ struct BreachConfig: Sendable {
     // Fever and closed circuits.
     var heatPerLink = 0.034
     var feverTime = 6.0
-    var feverMult = 2.0
+    var feverMult = 1.5
     var circuitMin = 4
     var circuitMult = 1.5
 
@@ -142,7 +164,7 @@ struct BreachConfig: Sendable {
     var clutchWindow = 0.4
     var clutchMult = 1.5
     /// OVERKILL: leftover damage carries into the next core, up to this share of it.
-    var carryMax = 0.4
+    var carryMax = 0.2
 
     // Grid and touch.
     var gridGrowLayer = 6

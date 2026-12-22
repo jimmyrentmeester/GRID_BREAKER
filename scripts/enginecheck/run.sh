@@ -16,12 +16,14 @@ CORE=(
   App/GRID_BREAKER/Core/Models/Cyberdeck.swift
   App/GRID_BREAKER/Core/Models/Campaign.swift
   App/GRID_BREAKER/Core/Models/RunModifier.swift
+  App/GRID_BREAKER/Core/Models/SaveData.swift
   App/GRID_BREAKER/Core/Models/BreachConfig.swift
   App/GRID_BREAKER/Core/Models/BreachTraining.swift
   App/GRID_BREAKER/Core/Engine/BreachEngine.swift
+  App/GRID_BREAKER/Core/Engine/BreachTempo.swift
 )
 
-checks=("${@:-daemonset dmz escalation ramp campaignboss stars prestige feverdur modifiers breach training}")
+checks=("${@:-daemonset dmz escalation ramp campaignboss stars prestige feverdur modifiers breach training save tempo}")
 status=0
 for name in ${checks[@]}; do
   src="scripts/enginecheck/${name}.swift"

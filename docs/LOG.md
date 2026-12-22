@@ -3,6 +3,53 @@
 Append-only record of completed runs (newest first). This file — not commit
 prefixes — is the sole record of what's done.
 
+## Run #122 — BREACH: Fever no longer skips layers (2026-12-22)
+Maintainer on build 18: a few good swipes in Fever race through the layers; intended? A rush is, skipping is not.
+- **Measured** with a new bot in `scripts/breach/sim.mjs` (`swiper`: waits for long lines, like a good player), 160 runs
+  per setting: 41% of its cores fell to one or two lines, 26% of layers 4 to 6 were over within five seconds.
+- **Changed** (both engines): core 480 × 1.34 per layer (was 260 × 1.44), Fever ×1.5 (was ×2), overkill up to 20% of the
+  next core (was 40%), 12 s of RAM per broken core (was 8). Now 10% and 1%. Median depth of the swiper stays 11, a
+  casual bot goes from 6 to 5, runs last 10 to 30 seconds longer.
+- The Fever Capacitor text no longer promises ×2. Traces re-recorded. `sim.mjs` prints lines per layer.
+- Not covered: the bots do not aim for closed circuits and play without slow motion. Feel is for the maintainer to judge.
+
+## Run #121 — Bug round over the whole app (2026-12-22)
+Maintainer: one more round of bug fixes, technical and visual. Read all code, and ran build 17 on fresh simulators
+(iPhone 17, iPhone SE, iPad) with sanitizers, Metal validation, a self-playing BREACH run to layer 12 and old saves.
+No crash, no leak, no race found. Fixed:
+- **Save**: one unreadable value wiped all progress. Now only that value falls back (`lenient`), a save that is no
+  save at all is kept under `….damaged`. New check: `run.sh save`.
+- **Countdown**: leaving the app or pausing during 3-2-1 started the run anyway. It stops, and Resume counts again.
+- **Daily**: a run finished after midnight broke the day streak.
+- **Points**: a decode in the tap modes showed the base value, not what it paid with streak and Fever.
+- **Taps**: a touch the system took away made the next tap on that cell do nothing.
+- **BREACH**: a run counts the moment it ends, so quitting in the last slow second keeps it. With every exploit maxed
+  out (layer 30) the draft was empty and the run stuck.
+- **Pause on iPhone SE** fits with all exploits (scrolls), and names them.
+- **iPad**: the purchase question darkens the whole screen; lesson bar and in-run codex keep to their column.
+- **Smaller**: reset progress also resets the glyphs; the prestige banner no longer covers headers; "1 day"; one letter
+  case for names; texts without colours that depend on the palette.
+- Left as is: text does not follow the iOS text size; Restart and Quit throw a running run away, as before.
+
+## Run #115 — BREACH: slow motion, and five kinds you cannot mix up (2026-12-22)
+Maintainer after the first TestFlight builds: plays and looks good, wants effects like slow motion and
+clearer daemon kinds.
+- **Slow motion** (`Core/Engine/BreachTempo`): dodging a trace, a clutch, the last link of a huge line, the
+  killing blow and the shattering core, a last chance when RAM is nearly gone, game over. The tunnel loses
+  its colour, the music steps back, explosions get a slow, low version.
+- **Kinds**: daemon = one crystal; armored = plated cube with two clamps that open per link (or tap); cache = gem
+  with rays; worm = a crawler with eyes that coils up before it hops; firewall = star on hazard stripes.
+  Their colours are now kept apart in every palette (`BreachScene.Colors`). Fever tints them 60%, not 100%.
+- **First meeting**: time slows down, the node is named and one line explains it. Once per kind
+  (`breachSeenKinds`, tolerant decode).
+- **Breaking**: every kind falls apart in its own way, and the core comes apart in real crystal pieces.
+- Rules and balance numbers of `BreachEngine` did not change. New check: `scripts/enginecheck/run.sh tempo`.
+- Looked at on a fresh iPhone 17 simulator with a throwaway copy that plays by itself. Fixed: the white flash of a
+  breaking core and the red one at game over faded in slowed time and hid the picture; the core burst melted
+  into one white ball over the shards; DATA CACHE ran off the screen in the outer columns.
+- All 12 engine checks pass; Debug (simulator) and Release (iOS, unsigned) build without warnings from our code.
+- Pending (maintainer): sound, haptics and frame rate of the slow motion on a real iPhone.
+
 ## Run #114 — New app icon: the split crystal (2026-12-22)
 - Replaces the `>_` prompt: a core crystal cut in two by the line you draw, over the tunnel. Same objects
   as BREACH, cyan and magenta as before.
