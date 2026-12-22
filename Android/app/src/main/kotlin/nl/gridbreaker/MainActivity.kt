@@ -1,6 +1,8 @@
 package nl.gridbreaker
 
+import android.annotation.SuppressLint
 import android.content.Context
+import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.WindowManager
@@ -29,6 +31,7 @@ import nl.gridbreaker.platform.Phone
 import nl.gridbreaker.platform.PhoneHaptics
 import nl.gridbreaker.platform.PhoneSound
 import nl.gridbreaker.ui.*
+import kotlin.math.max
 
 class MainActivity : ComponentActivity() {
     private var active by mutableStateOf(false)
@@ -40,7 +43,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(SystemBarStyle.dark(0), SystemBarStyle.dark(0))
         window.attributes = window.attributes.apply {
-            if (android.os.Build.VERSION.SDK_INT >= 28) { layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES }
+            if (Build.VERSION.SDK_INT >= 28) { layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES }
         }
 
         neonFonts = fonts()
@@ -54,11 +57,16 @@ class MainActivity : ComponentActivity() {
         store.begin()
 
         val phone = Phone(this)
+        // Before Android 11 a hidden bar takes no room, but the strip where it lies does not always
+        // pass on a touch. So there the bars are measured by hand.
+        val old = Build.VERSION.SDK_INT < 30
+        val oldTop = if (old) system("status_bar_height") else 0
+        val oldBottom = if (old && system("config_showNavigationBar", "bool") != 0) system("navigation_bar_height") else 0
         setContent {
             // Also when the bars are hidden: the same screen, whether or not they slide in.
             val insets = WindowInsets.systemBarsIgnoringVisibility.union(WindowInsets.displayCutout)
             val density = LocalDensity.current
-            Root(store, phone, calm, active, Safe(insets.getTop(density).toFloat(), insets.getBottom(density).toFloat()))
+            Root(store, phone, calm, active, Safe(max(insets.getTop(density), oldTop).toFloat(), max(insets.getBottom(density), oldBottom).toFloat()))
         }
     }
 
@@ -86,6 +94,17 @@ class MainActivity : ComponentActivity() {
         super.onPause()
     }
 
+    /// A measure (or a yes or no) from the phone's own settings; 0 if it has none by that name.
+    @SuppressLint("DiscouragedApi", "InternalInsetResource")
+    private fun system(name: String, kind: String = "dimen"): Int {
+        val id = resources.getIdentifier(name, kind, "android")
+        return when {
+            id == 0 -> 0
+            kind == "bool" -> if (resources.getBoolean(id)) 1 else 0
+            else -> resources.getDimensionPixelSize(id)
+        }
+    }
+
     private fun fonts() = FontFamily(
         font("500Medium", FontWeight.Medium), font("600SemiBold", FontWeight.SemiBold), font("700Bold", FontWeight.Bold),
         font("800ExtraBold", FontWeight.ExtraBold), font("800ExtraBold_Italic", FontWeight.ExtraBold, FontStyle.Italic))
@@ -95,7 +114,7 @@ class MainActivity : ComponentActivity() {
 
     private companion object {
         /// Outlives the screen, so the sounds are read only once.
-        @android.annotation.SuppressLint("StaticFieldLeak") var loaded: PhoneSound? = null
+        @SuppressLint("StaticFieldLeak") var loaded: PhoneSound? = null
     }
 
     /// The save, kept by the phone, and by Google's backup if the player has that on.
