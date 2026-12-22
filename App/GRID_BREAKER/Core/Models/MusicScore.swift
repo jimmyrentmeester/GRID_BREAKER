@@ -118,6 +118,7 @@ struct MusicScore: Sendable, Equatable {
     /// to the layer after it, so the new track is in before the drums return.
     static func breach(_ run: BreachSnapshot, _ playlist: MusicPlaylist = MusicPlaylist()) -> MusicScore {
         let cycle = (run.layer - 1) / 4, step = (run.layer - 1) % 4
+        if let job = run.rule?.job { return takedown(run, job, playlist) }
         let every = bossEvery
         let layer = run.phase == .draft ? run.layer + 1 : run.layer
         let boss = run.phase == .draft ? layer % every == 0 : run.isBoss
@@ -133,6 +134,18 @@ struct MusicScore: Sendable, Equatable {
         return MusicScore(
             sector: sector, scene: .run,
             energy: hot ? 1 : min(1, floor + 0.22 * min(1, Double(run.chain.count) / 8) + 0.14 * run.heat),
+            danger: hot || run.phase != .play ? 0 : danger(run.ramFraction))
+    }
+
+    /// A campaign job keeps one track. The closer you get, the more of it plays.
+    private static func takedown(_ run: BreachSnapshot, _ job: TakedownJob, _ playlist: MusicPlaylist) -> MusicScore {
+        let sector = job.isBoss ? playlist.boss() : playlist.track(bosses: true)
+        guard run.phase == .play || run.phase == .breach else { return MusicScore(sector: sector, scene: .pause) }
+        let hot = run.fever > 0
+        let floor = (job.isBoss ? 0.60 : 0.40) + 0.20 * (1 - run.coreFraction)
+        return MusicScore(
+            sector: sector, scene: .run,
+            energy: hot ? 1 : min(1, floor + 0.20 * min(1, Double(run.chain.count) / 8) + 0.10 * run.heat),
             danger: hot || run.phase != .play ? 0 : danger(run.ramFraction))
     }
 

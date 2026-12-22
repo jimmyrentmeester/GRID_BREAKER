@@ -13,6 +13,7 @@ final class NeonStageView: MTKView, MTKViewDelegate {
     private weak var tracked: UITouch?
     private let countLabel = UILabel()
     private let multLabel = UILabel()
+    private var markLabels: [UILabel] = []
 
     init(maximumFPS: Int) {
         renderer = NeonRenderer()
@@ -56,25 +57,56 @@ final class NeonStageView: MTKView, MTKViewDelegate {
         guard bounds.width > 0, let (uniforms, instances) = onFrame?(dt) else { return }
         renderer?.draw(in: view, uniforms: uniforms, instances: instances)
         updateLabels()
+        updateMarks()
+    }
+
+    /// Numbers that belong to things on the board. Labels are reused from frame to frame.
+    private func updateMarks() {
+        guard let marks = model?.scene.marks else { return }
+        while markLabels.count < marks.count {
+            let label = UILabel()
+            label.font = .monospacedSystemFont(ofSize: 40, weight: .black)
+            label.textAlignment = .center
+            label.layer.shadowOpacity = 1
+            label.layer.shadowRadius = 8
+            label.layer.shadowOffset = .zero
+            insertSubview(label, belowSubview: countLabel)
+            markLabels.append(label)
+        }
+        for (i, label) in markLabels.enumerated() {
+            label.isHidden = i >= marks.count
+            guard i < marks.count else { continue }
+            let mark = marks[i]
+            if label.text != mark.text {
+                label.text = mark.text
+                label.bounds = CGRect(origin: .zero, size: label.intrinsicContentSize)
+            }
+            label.textColor = UIColor(Color(mark.tint))
+            label.layer.shadowColor = UIColor(Color(mark.glow)).cgColor
+            label.transform = CGAffineTransform(scaleX: mark.size / 40, y: mark.size / 40)
+            label.center = CGPoint(x: CGFloat(mark.at.x), y: CGFloat(mark.at.y))
+        }
     }
 
     /// Chain length and multiplier ride above the finger, where you are looking anyway.
     private func updateLabels() {
         guard let model else { return }
         let state = model.snapshot, count = state.chain.count
-        let visible = count > 1 && state.holding && model.scene.finger != nil
+        let want = state.rule?.want ?? 0
+        let visible = count > (want > 0 ? 0 : 1) && state.holding && model.scene.finger != nil
         countLabel.isHidden = !visible
-        multLabel.isHidden = !visible
+        multLabel.isHidden = !visible || want > 0 || state.rule?.job.countsDamage == false
         guard visible, let finger = model.scene.finger else { return }
         let x = min(max(46, CGFloat(finger.x)), bounds.width - 46)
         let y = max(model.scene.layout.board.minY - 6, CGFloat(finger.y) - 104)
-        let text = "\(count)"
+        let text = want > 0 ? "\(count)/\(want)" : "\(count)"
         if countLabel.text != text {
             countLabel.text = text
             multLabel.text = String(format: "×%.1f", state.multiplier)
             multLabel.textColor = UIColor(NeonTheme.gold)
             countLabel.layer.shadowColor = UIColor(NeonTheme.cyan).cgColor
-            countLabel.bounds = CGRect(x: 0, y: 0, width: 90, height: 54)
+            countLabel.textColor = want == 0 ? .white : count == want ? UIColor(NeonTheme.gold) : count > want ? UIColor(NeonTheme.danger) : .white
+            countLabel.bounds = CGRect(x: 0, y: 0, width: 150, height: 54)
             multLabel.bounds = CGRect(x: 0, y: 0, width: 90, height: 20)
             let size = 0.62 + min(0.6, CGFloat(count) * 0.07)
             countLabel.transform = CGAffineTransform(scaleX: size * 1.35, y: size * 1.35)
@@ -175,6 +207,9 @@ struct NeonBackdrop: UIViewRepresentable {
     let place: Int
     /// Read so that an equipped or previewed palette recolours the world at once.
     let palette: String
+    /// Campaign screens: whose colours, and what floats where.
+    var corp: Corp?
+    var props: [StageProp] = []
     let calm: Bool
 
     @MainActor final class Coordinator {
@@ -198,6 +233,8 @@ struct NeonBackdrop: UIViewRepresentable {
         let height = coreHeight, showsCore = showsCore
         scene.colors = .equipped()
         scene.calm = calm
+        scene.corp = corp
+        scene.props = props
         if let old = coordinator.place, old != place { scene.surge(0.4) }
         coordinator.place = place
         view.onLayout = { [weak scene] size in

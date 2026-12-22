@@ -35,5 +35,15 @@ let back = try JSONDecoder().decode(SaveData.self, from: JSONEncoder().encode(fu
 check(back.cyberdeck.credits == 77 && back.highScores == full.highScores && back.breachBestScore == 9000
       && back.breachSeenKinds == [1, 3] && back.tracksOff == ["kernel"] && back.shuffleTracks, "writing and reading gives the same save")
 
+// An older save has no TAKEDOWN yet; a damaged one costs only the campaign's bad fields.
+check(load(#"{"campaignStars": [3, 2], "campaignProgress": 2}"#)?.takedown == TakedownSave(), "an old save starts the new map fresh")
+let job = TakedownJob.all[0]
+full.takedown.attempts = 4
+_ = full.takedown.bank(job, stars: 2, fullAlert: false)
+full.takedown.keep(.amp, in: .halcyon)
+let again = try JSONDecoder().decode(SaveData.self, from: JSONEncoder().encode(full))
+check(again.takedown == full.takedown && again.takedown.stars(job) == 2, "the campaign is part of the save")
+check(load(#"{"takedown": 5, "cyberdeck": {"credits": 9}}"#)?.cyberdeck.credits == 9, "a broken campaign never takes the rest along")
+
 print(failures == 0 ? "PASS save" : "FAILED save (\(failures))")
 exit(failures == 0 ? 0 : 1)

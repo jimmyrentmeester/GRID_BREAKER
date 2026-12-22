@@ -34,13 +34,12 @@ struct SaveData: Codable, Sendable {
     /// — the retention ritual (a reason to open the app every day).
     var dailyStreak: Int = 0
     var dailyStreakDay: String = ""
-    /// Number of campaign cores cleared (core N is unlocked when this >= N-1).
+    /// The campaign: TAKEDOWN.
+    var takedown = TakedownSave()
+    /// The tap campaign that came before it: cores cleared, best scores and stars. Kept,
+    /// because what was earned with it still counts toward the prestige cosmetics.
     var campaignProgress: Int = 0
-    /// Best score per campaign core, indexed by `core.id - 1` (grows as needed).
-    /// Gives a cleared core a reason to be replayed.
     var campaignBests: [Int] = []
-    /// Best star rating (0–3) per campaign core, indexed by `core.id - 1`. The replay
-    /// mastery layer (★ clear / ★★ flawless-or-fast / ★★★ flawless-and-fast).
     var campaignStars: [Int] = []
     /// Whether the how-to-play explainer has been shown once.
     var tutorialSeen: Bool = false
@@ -78,7 +77,7 @@ struct SaveData: Codable, Sendable {
         case ownedGlyphIDs, equippedGlyphID, ownedIconIDs
         case starterCreditsGranted, campaignBests, campaignStars
         case enabledModifierIDs
-        case breachBestScore, breachBestLayer, breachSeenKinds
+        case breachBestScore, breachBestLayer, breachSeenKinds, takedown
     }
 
     static let empty = SaveData()
@@ -160,6 +159,7 @@ extension SaveData {
         dailyBestDay = c.lenient(.dailyBestDay, or: dailyBestDay)
         dailyStreak = c.lenient(.dailyStreak, or: dailyStreak)
         dailyStreakDay = c.lenient(.dailyStreakDay, or: dailyStreakDay)
+        takedown = c.lenient(.takedown, or: takedown)
         campaignProgress = c.lenient(.campaignProgress, or: campaignProgress)
         campaignBests = c.lenient(.campaignBests, or: campaignBests)
         campaignStars = c.lenient(.campaignStars, or: campaignStars)

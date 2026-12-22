@@ -348,7 +348,7 @@ struct CodexView: View {
             Entry(icon: "scribble", color: NeonTheme.cyan, name: "Breach",
                   text: "Draw lines, break cores, dive deeper. Every run builds a different set of exploits."),
             Entry(icon: "flag.fill", color: NeonTheme.cyan, name: "Campaign",
-                  text: "\(Campaign.count) cores in \(Campaign.chapters.count) chapters. Tap to decode, reach the target, earn stars."),
+                  text: "Four corps, three jobs each, and a boss. Every job takes away one of the boss's defences."),
             Entry(icon: "infinity", color: NeonTheme.cyan, name: "Endless",
                   text: "Tap for as long as your reflexes hold."),
             Entry(icon: "scope", color: NeonTheme.magenta, name: "Protocol",
@@ -1043,161 +1043,6 @@ private struct PaletteRow: View {
     }
 }
 
-// MARK: - Campaign level select
-
-struct CampaignView: View {
-    @Bindable var store: GameStore
-    let onPlay: (DataCore) -> Void
-    let onBack: () -> Void
-
-    var body: some View {
-        VStack(spacing: 16) {
-            ScreenHeader("Campaign") {
-                Text("\(store.campaignProgress)/\(Campaign.count)")
-                    .font(.neonBody(16, .bold))
-                    .foregroundStyle(NeonTheme.gold)
-            }
-
-            ScrollView {
-                VStack(spacing: 20) {
-                    ForEach(Campaign.chapters) { chapter in
-                        let chapterCores = Campaign.cores(inChapter: chapter.id)
-                        VStack(spacing: 10) {
-                            ChapterHeader(chapter: chapter,
-                                          locked: !chapterCores.contains { store.isUnlocked($0) },
-                                          cleared: chapterCores.allSatisfy { store.isCleared($0) })
-                            ForEach(chapterCores) { core in
-                                CoreRow(core: core,
-                                        cleared: store.isCleared(core),
-                                        unlocked: store.isUnlocked(core),
-                                        best: store.bestScore(for: core),
-                                        stars: store.stars(for: core),
-                                        action: { if store.isUnlocked(core) { onPlay(core) } })
-                            }
-                        }
-                    }
-                }
-                .padding(.vertical, 2)
-            }
-
-            TerminalButton(title: "Back", color: NeonTheme.textDim, wide: true, action: onBack)
-        }
-        .padding(24)
-    }
-}
-
-/// Chapter divider on the level select — title + flavour, dimmed while locked.
-private struct ChapterHeader: View {
-    let chapter: Chapter
-    let locked: Bool
-    let cleared: Bool
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 8) {
-                Text("Chapter \(chapter.id)")
-                    .font(.neonBody(12, .heavy))
-                    .foregroundStyle(locked ? NeonTheme.textDim : NeonTheme.cyan)
-                if cleared {
-                    Image(systemName: "checkmark.seal.fill")
-                        .font(.system(size: 11)).foregroundStyle(NeonTheme.gold)
-                } else if locked {
-                    Image(systemName: "lock.fill")
-                        .font(.system(size: 10)).foregroundStyle(NeonTheme.textDim)
-                }
-                Spacer()
-            }
-            Text(chapter.title)
-                .font(.neonTitle(17))
-                .foregroundStyle(locked ? NeonTheme.textDim : NeonTheme.textPrimary)
-            Text(chapter.tagline)
-                .font(.neonBody(12))
-                .foregroundStyle(NeonTheme.textDim)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, 4)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Chapter \(chapter.id), \(chapter.title). \(chapter.tagline)"
-                            + (cleared ? " Cleared." : locked ? " Locked." : ""))
-    }
-}
-
-private struct CoreRow: View {
-    let core: DataCore
-    let cleared: Bool
-    let unlocked: Bool
-    /// Best score ever decoded on this core (0 = none) — the replay hook.
-    var best: Int = 0
-    /// Best star rating (0–3) — the mastery/replay layer.
-    var stars: Int = 0
-    let action: () -> Void
-
-    private var accent: Color {
-        core.isBoss && unlocked && !cleared ? NeonTheme.magenta
-        : cleared ? NeonTheme.gold : (unlocked ? NeonTheme.cyan : NeonTheme.textDim)
-    }
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                ZStack {
-                    Circle().stroke(accent, lineWidth: 1.5).frame(width: 30, height: 30)
-                    if cleared {
-                        Image(systemName: "checkmark").font(.system(size: 13, weight: .bold)).foregroundStyle(accent)
-                    } else if unlocked {
-                        Text("\(core.id)").font(.neonBody(13, .bold)).foregroundStyle(accent)
-                    } else {
-                        Image(systemName: "lock.fill").font(.system(size: 12)).foregroundStyle(accent)
-                    }
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 6) {
-                        if core.isBoss {
-                            Image(systemName: "crown.fill")
-                                .font(.system(size: 11))
-                                .foregroundStyle(cleared ? NeonTheme.gold : accent)
-                        }
-                        Text(core.name)
-                            .font(.neonBody(15, .bold))
-                            .foregroundStyle(unlocked ? NeonTheme.textPrimary : NeonTheme.textDim)
-                    }
-                    Text("Target \(core.targetScore.formatted()) in \(Int(core.timeBudget))s"
-                         + (best > 0 ? ", best \(best.formatted())" : ""))
-                        .font(.neonBody(12))
-                        .foregroundStyle(NeonTheme.textDim)
-                    if cleared {
-                        HStack(spacing: 3) {
-                            ForEach(0..<3, id: \.self) { i in
-                                Image(systemName: i < stars ? "star.fill" : "star")
-                                    .font(.system(size: 10))
-                                    .foregroundStyle(i < stars ? NeonTheme.gold : NeonTheme.textDim.opacity(0.5))
-                            }
-                        }
-                        .padding(.top, 1)
-                    }
-                }
-                Spacer()
-                if unlocked && !cleared {
-                    Image(systemName: "play.fill").foregroundStyle(NeonTheme.cyan)
-                } else if cleared {
-                    Image(systemName: "arrow.clockwise").font(.system(size: 12)).foregroundStyle(NeonTheme.textDim)
-                }
-            }
-            .padding(14)
-            .neonPanel(accent, lit: unlocked && !cleared)
-        }
-        .buttonStyle(TerminalButtonStyle())
-        .disabled(!unlocked)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Core \(core.id), \(core.name)")
-        .accessibilityValue(cleared ? "Cleared\(best > 0 ? ", best \(best.formatted())" : ""). Target \(core.targetScore), \(Int(core.timeBudget)) seconds. Tap to replay."
-                            : unlocked ? "Target \(core.targetScore), \(Int(core.timeBudget)) seconds. Tap to play."
-                                       : "Locked. Clear the previous core to unlock.")
-        .accessibilityAddTraits(cleared ? [.isButton, .isSelected] : .isButton)
-    }
-}
-
 // MARK: - Run modifiers (endless depth)
 
 /// Pick optional Endless challenges. Each makes the run harder and multiplies the Credits
@@ -1314,7 +1159,7 @@ struct HighScoresView: View {
 
                     HStack(spacing: 12) {
                         statBox("Daily hack today", dailyBest > 0 ? dailyBest.formatted() : "None", NeonTheme.magenta)
-                        statBox("Campaign cores", "\(campaignProgress)/\(campaignTotal)", NeonTheme.gold)
+                        statBox("Campaign", "\(campaignProgress)/\(campaignTotal)", NeonTheme.gold)
                     }
 
                     Text("Endless").font(.neonTitle(18)).foregroundStyle(NeonTheme.textPrimary).padding(.top, 8)

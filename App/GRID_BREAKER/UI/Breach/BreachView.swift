@@ -20,6 +20,13 @@ struct BreachView: View {
         self.onExit = onExit
     }
 
+    /// A campaign job. The campaign shows the result, so there is no recap here.
+    init(job: TakedownJob, loadout: TakedownLoadout, known: Set<BreachKind>, onMeet: @escaping (BreachKind) -> Void,
+         onExit: @escaping () -> Void, onFinish: @escaping (BreachSnapshot, Double) -> Void) {
+        _model = State(initialValue: BreachModel(job: job, loadout: loadout, known: known, onMeet: onMeet, onFinish: onFinish))
+        self.onExit = onExit
+    }
+
     init(training deck: Cyberdeck, onPlay: @escaping () -> Void, onCyberdeck: @escaping () -> Void,
          onCosmetics: @escaping () -> Void, onExit: @escaping () -> Void) {
         _model = State(initialValue: BreachModel(training: deck))
@@ -49,10 +56,11 @@ struct BreachView: View {
                             .frame(maxWidth: .infinity)
                             .padding(.top, max(12, safe.top + 2))
                     } else {
-                        RunHeader(overline: "LAYER \(model.layer)",
-                                  title: Self.layerNames[(model.layer - 1) % Self.layerNames.count],
-                                  tint: model.isBoss ? NeonTheme.danger : NeonTheme.cyan,
-                                  score: model.score, onPause: { model.paused = true }) {
+                        RunHeader(overline: model.job?.corp.name ?? "LAYER \(model.layer)",
+                                  title: model.job?.name ?? Self.layerNames[(model.layer - 1) % Self.layerNames.count],
+                                  tint: model.job?.corp.color ?? (model.isBoss ? NeonTheme.danger : NeonTheme.cyan),
+                                  score: model.score,
+                                  goal: model.job.map { "of \($0.goal.formatted()) \($0.unit)" }, onPause: { model.paused = true }) {
                             ExploitRow(exploits: model.exploits)
                         }
                             .padding(.leading, layout.board.minX + 4)
@@ -110,9 +118,15 @@ struct BreachView: View {
                             ExploitChip(exploit: item.exploit, level: item.level)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(item.exploit.title).font(.neonBody(14, .bold)).foregroundStyle(NeonTheme.textPrimary)
-                                Text(item.exploit.detail).font(.neonBody(13))
+                                Text(model.job == nil ? item.exploit.detail : item.exploit.jobDetail).font(.neonBody(13))
                                     .foregroundStyle(NeonTheme.textPrimary.opacity(0.75))
                             }
+                        }
+                    }
+                    if let weapon = model.weapon {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(weapon.title).font(.neonBody(14, .bold)).foregroundStyle(NeonTheme.gold)
+                            Text(weapon.detail).font(.neonBody(13)).foregroundStyle(NeonTheme.textPrimary.opacity(0.75))
                         }
                     }
                 }
@@ -122,7 +136,8 @@ struct BreachView: View {
             switch model.stage {
             case .playing: EmptyView()
             case .draft:   BreachDraft(model: model).transition(.opacity)
-            case .over:    BreachRecap(model: model, onExit: onExit).transition(.opacity)
+            case .over:
+                if model.job == nil { BreachRecap(model: model, onExit: onExit).transition(.opacity) }
             case .trained:
                 TrainingDone(onPlay: onPlay, onCyberdeck: onCyberdeck, onCosmetics: onCosmetics, onExit: onExit)
                     .transition(.opacity)
@@ -139,6 +154,8 @@ struct RunHeader<Extra: View>: View {
     let title: String
     let tint: Color
     let score: Int
+    /// Campaign: what the number counts toward.
+    var goal: String?
     let onPause: () -> Void
     @ViewBuilder let extra: Extra
 
@@ -157,12 +174,18 @@ struct RunHeader<Extra: View>: View {
                 .minimumScaleFactor(0.7)
                 .accessibilityElement(children: .combine)
                 Spacer(minLength: 0)
-                Text(score, format: .number)
-                    .font(.neonTitle(31))
-                    .monospacedDigit()
-                    .foregroundStyle(NeonTheme.textPrimary)
-                    .fixedSize()
-                    .accessibilityLabel("Score \(score)")
+                VStack(alignment: .trailing, spacing: 0) {
+                    Text(score, format: .number)
+                        .font(.neonTitle(31))
+                        .monospacedDigit()
+                        .foregroundStyle(NeonTheme.textPrimary)
+                    if let goal {
+                        Text(goal).font(.neonBody(13, .semibold)).foregroundStyle(NeonTheme.textDim)
+                    }
+                }
+                .fixedSize()
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Score \(score) \(goal ?? "")")
                 Button(action: onPause) {
                     Image(systemName: "pause.fill")
                         .font(.system(size: 15, weight: .bold))
@@ -407,9 +430,11 @@ private struct BreachDraft: View {
     }
 }
 
-private struct ExploitCard: View {
+struct ExploitCard: View {
     let exploit: BreachExploit
     let owned: Int
+    var inJob = false
+    private var detail: String { inJob ? exploit.jobDetail : exploit.detail }
 
     var body: some View {
         HStack(spacing: 14) {
@@ -420,7 +445,7 @@ private struct ExploitCard: View {
                 .frame(width: 42)
             VStack(alignment: .leading, spacing: 3) {
                 Text(exploit.title).font(.neonTitle(19)).foregroundStyle(NeonTheme.textPrimary)
-                Text(exploit.detail).font(.neonBody(14)).foregroundStyle(NeonTheme.textPrimary.opacity(0.75))
+                Text(detail).font(.neonBody(14)).foregroundStyle(NeonTheme.textPrimary.opacity(0.75))
                     .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
@@ -438,7 +463,7 @@ private struct ExploitCard: View {
         .neonPanel(cut: 14)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(exploit.title). \(exploit.detail) Level \(owned + 1) of \(exploit.maxLevel).")
+        .accessibilityLabel("\(exploit.title). \(detail) Level \(owned + 1) of \(exploit.maxLevel).")
         .accessibilityAddTraits(.isButton)
     }
 }

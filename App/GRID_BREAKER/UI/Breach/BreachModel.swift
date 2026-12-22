@@ -7,6 +7,18 @@ struct BreachOutcome: Equatable {
     var best: Int
 }
 
+/// How a campaign job ended.
+struct JobResult: Equatable {
+    let job: TakedownJob
+    let fullAlert: Bool
+    let won: Bool
+    let cuts: Int
+    let seconds: Double
+    /// 0...1: how much of the job got done.
+    let progress: Double
+    var stars: Int { job.stars(won: won, cuts: cuts, seconds: seconds) }
+}
+
 /// Owns one BREACH session: feeds touches and time to the engine, and passes what
 /// happened on to the scene, the speakers and the hand. Only the few values the HUD
 /// shows are observable, so SwiftUI never re-renders because of a spark.
@@ -33,6 +45,9 @@ final class BreachModel {
     private(set) var lesson: Int?
     private(set) var lessonNote = ""
     private(set) var lessonDone = false
+    /// Campaign: the job at hand, nil in a run. `score` then counts toward its goal.
+    let job: TakedownJob?
+    let weapon: StolenWeapon?
     var paused = false {
         didSet {
             if paused { dropLine() }
@@ -47,6 +62,9 @@ final class BreachModel {
     @ObservationIgnored private(set) var snapshot: BreachSnapshot
     @ObservationIgnored private let deck: BreachDeck
     @ObservationIgnored private let record: (BreachSnapshot) -> BreachOutcome
+    @ObservationIgnored private let loadout: TakedownLoadout
+    @ObservationIgnored private var onFinish: (BreachSnapshot, Double) -> Void = { _, _ in }
+    @ObservationIgnored private var tauntIn = 3.0
     /// Kinds that have been explained, in this run or an earlier one.
     @ObservationIgnored private var known: Set<BreachKind>
     @ObservationIgnored private let onMeet: (BreachKind) -> Void
@@ -67,6 +85,9 @@ final class BreachModel {
         self.onMeet = onMeet
         self.record = record
         self.teaching = teaching
+        job = nil
+        weapon = nil
+        loadout = TakedownLoadout()
         let engine = BreachEngine(seed: .random(in: .min ... .max), deck: self.deck)
         self.engine = engine
         snapshot = engine.snapshot
@@ -84,6 +105,9 @@ final class BreachModel {
         onMeet = { _ in }
         record = { _ in BreachOutcome(creditsEarned: 0, isBest: false, best: 0) }
         teaching = false
+        job = nil
+        weapon = nil
+        loadout = TakedownLoadout()
         let engine = BreachEngine(seed: 7, config: .training)
         self.engine = engine
         snapshot = engine.snapshot
@@ -95,8 +119,32 @@ final class BreachModel {
         startLesson(0)
     }
 
+    /// A campaign job. `onFinish` gets the last state, and how many seconds it took.
+    init(job: TakedownJob, loadout: TakedownLoadout, known: Set<BreachKind>, onMeet: @escaping (BreachKind) -> Void,
+         onFinish: @escaping (BreachSnapshot, Double) -> Void) {
+        deck = .starter
+        self.known = known
+        self.onMeet = onMeet
+        record = { _ in BreachOutcome(creditsEarned: 0, isBest: false, best: 0) }
+        teaching = false
+        self.job = job
+        weapon = loadout.weapon
+        self.loadout = loadout
+        self.onFinish = onFinish
+        let engine = BreachEngine(job: job, loadout: loadout, seed: .random(in: .min ... .max))
+        self.engine = engine
+        snapshot = engine.snapshot
+        scene = BreachScene(colors: .equipped())
+        scene.corp = job.corp
+        scene.onCue = { [weak self] in self?.feel($0) }
+        scene.onText = { [weak self] in self?.show($0) }
+        haptics.prepare()
+        begin()
+    }
+
     func restart() {
-        engine = BreachEngine(seed: .random(in: .min ... .max), deck: deck)
+        let seed = UInt64.random(in: .min ... .max)
+        engine = job.map { BreachEngine(job: $0, loadout: loadout, seed: seed) } ?? BreachEngine(seed: seed, deck: deck)
         AudioEngine.shared.nextRun()
         begin()
         AudioEngine.shared.play(.start)
@@ -114,6 +162,11 @@ final class BreachModel {
         wasSlow = false
         tip = teaching ? "Drag through the crystals, let go" : ""
         tipTime = teaching ? .infinity : 0
+        tauntIn = 3
+        if let job {
+            tip = job.hint
+            tipTime = 9
+        }
         scene.showsHint = teaching
         scene.beginRun()
         refresh(0)
@@ -181,15 +234,17 @@ final class BreachModel {
 
     private func refresh(_ dt: Double) {
         let s = snapshot
-        shownScore = Double(s.score) - shownScore < 1 ? Double(s.score)
-            : shownScore + (Double(s.score) - shownScore) * min(1, dt * 13)
+        // A boss can heal, so in the campaign the count may also go down.
+        let score = Double(job == nil ? s.score : s.coreMax - s.core)
+        shownScore = abs(score - shownScore) < 1 ? score : shownScore + (score - shownScore) * min(1, dt * 13)
         // Write only what changed: every write is a SwiftUI update.
         set(\.score, Int(shownScore.rounded()))
         set(\.layer, s.layer)
         set(\.isBoss, s.isBoss)
         set(\.ram, (s.ramFraction * 300).rounded() / 300)
         set(\.ramSeconds, Int(max(0, s.ram).rounded(.up)))
-        set(\.heat, ((s.fever > 0 ? min(1, s.fever / s.feverMax) : s.heat) * 200).rounded() / 200)
+        let heat = job?.rule == .infection ? s.sporeLoad : s.fever > 0 ? min(1, s.fever / s.feverMax) : s.heat
+        set(\.heat, (heat * 200).rounded() / 200)
         set(\.feverOn, s.fever > 0)
         let owned = BreachExploit.allCases.compactMap { e in s.exploits[e].map { (exploit: e, level: $0) } }
         if owned.map(\.level) != exploits.map(\.level) || owned.map(\.exploit) != exploits.map(\.exploit) {
@@ -208,11 +263,19 @@ final class BreachModel {
         }
         if tipTime > 0 { tipTime -= dt } else if !tip.isEmpty { tip = "" }
         advanceLesson(dt)
+        if let job, job.isBoss, s.phase == .play, dt > 0 {
+            tauntIn -= dt
+            if tauntIn <= 0 {
+                tauntIn = .random(in: 11...18)
+                scene.taunt(job.corp.taunts.randomElement() ?? "", job.corp.tint)
+            }
+        }
         if let left = overIn {
             overIn = left - dt
             if left - dt <= 0 {
                 overIn = nil
                 stage = .over
+                if job != nil { onFinish(s, engine.clock) }
             }
         }
     }
@@ -337,7 +400,7 @@ final class BreachModel {
             case .armored: audio.play(.linkArmored, pan: side(cell))
             case .cache:   audio.play(.linkCache, pan: side(cell))
             case .worm:    audio.play(.linkWorm, pan: side(cell))
-            case .daemon, .firewall: break
+            default: break
             }
             haptics.decodeStreak(count, threshold: 7, fever: snapshot.fever > 0)
         case let .cracked(cell), let .ghosted(cell):
@@ -379,7 +442,74 @@ final class BreachModel {
             outcome = record(snapshot)
             overIn = 0.55
             tempo.start(.gameOver)
+        case let .job(event):
+            feel(event)
         case .spawned, .faded, .hopped, .breached, .layerStarted:
+            break
+        }
+    }
+
+    /// What a campaign rule reports, on the sounds and taps the game already has.
+    private func feel(_ event: JobEvent) {
+        let audio = AudioEngine.shared
+        switch event {
+        case .stasis:
+            audio.play(.powerUp)
+            haptics.success()
+        case let .packetDropped(cell):
+            audio.play(.miss, pan: side(cell))
+        case .delivered:
+            audio.play(.install)
+            haptics.success()
+        case .click:
+            audio.play(.count)
+            haptics.impact(.rigid, intensity: 1)
+        case .jammed, .wrongKey:
+            audio.play(.miss)
+            haptics.impact(.soft, intensity: 0.9)
+        case .blinked, .shieldDown:
+            audio.play(.powerUp)
+            haptics.success()
+        case .shieldUp, .vaultShut, .fed:
+            audio.play(.corrupt)
+        case .ping:
+            audio.play(.uiTap)
+            haptics.impact(.soft, intensity: 0.5)
+        case .overrun:
+            audio.play(.cut)
+            haptics.error()
+        case let .hatched(cell):
+            audio.play(.linkWorm, pan: side(cell))
+        case let .clanked(cell), let .chipped(cell):
+            audio.play(.crack, pan: side(cell))
+            haptics.impact(.rigid, intensity: 0.6)
+        case .exposed, .vaultOpened:
+            audio.play(.milestone)
+            haptics.success()
+        case .regrown, .stage:
+            audio.play(.warden)
+            haptics.impact(.rigid, intensity: 1)
+        case let .keyShown(cell, step):
+            audio.play(.link, step: step * 2 - 1, pan: side(cell))
+            haptics.impact(.light, intensity: 0.6)
+        case let .froze(cell):
+            audio.play(.linkArmored, gain: 0.5, pan: side(cell))
+        case let .melted(cell):
+            audio.play(.decodeArmored, pan: side(cell))
+            haptics.impact(.medium, intensity: 0.8)
+        case .chill:
+            audio.play(.sweepWarn)
+            haptics.impact(.soft, intensity: 0.8)
+        case .snapped:
+            audio.play(.slowDown)
+            haptics.impact(.rigid, intensity: 1)
+        case let .thawed(held):
+            audio.play(held ? .clutch : .speedUp)
+            if held { haptics.success() }
+        case .won:
+            audio.play(.win)
+            onFinish(snapshot, engine.clock)
+        case .eyeOpened, .slithered, .drifted, .burned, .cooled:
             break
         }
     }

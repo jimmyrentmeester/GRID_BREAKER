@@ -6,11 +6,10 @@ import SwiftUI
 struct RootView: View {
     @State private var store = GameStore()
     @State private var screen: Screen = .menu
-    @State private var activeCore: DataCore?
     @State private var guidedTour: GuidedStep = .none   // meta-loop guided shop tour
     @State private var showBoot = true            // animated boot splash on cold launch
 
-    private enum Screen { case menu, breach, endlessSetup, endless, daily, protocolMode, campaign, core, cyberdeck, cosmetics, scores, tutorial, codex, settings }
+    private enum Screen { case menu, breach, endlessSetup, endless, daily, protocolMode, campaign, cyberdeck, cosmetics, scores, tutorial, codex, settings }
     /// The guided onboarding tour through the shops (Phase C): buy → equip → done.
     private enum GuidedStep { case none, cyberdeck, cosmetics }
 
@@ -25,7 +24,7 @@ struct RootView: View {
     /// These screens bring their own stage, so the menu's one stops.
     private var isPlaying: Bool {
         switch screen {
-        case .breach, .tutorial, .endless, .daily, .protocolMode, .core: return true
+        case .breach, .tutorial, .endless, .daily, .protocolMode, .campaign: return true
         default: return false
         }
     }
@@ -142,29 +141,7 @@ struct RootView: View {
                          })
                     .transition(.opacity)
             case .campaign:
-                CampaignView(store: store,
-                             onPlay: { core in activeCore = core; screen = .core },
-                             onBack: { screen = .menu })
-                    .playColumn()
-                    .transition(.opacity)
-            case .core:
-                if let core = activeCore {
-                    GameView(core: core, deck: store.cyberdeck,
-                             briefing: store.isCleared(core) ? nil : core.briefing,
-                             onExit: { screen = .campaign },
-                             onNext: Campaign.core(id: core.id + 1).map { next in { activeCore = next } },
-                             recordSession: { score, won, snap in
-                                 let st = core.stars(ramRemaining: snap.ramRemaining,
-                                                     mistakes: snap.mistakes, won: won)
-                                 let prev = store.stars(for: core)
-                                 let earned = store.recordCore(core, won: won, score: score,
-                                                              stars: st, on: Date())
-                                 return SessionOutcome(creditsEarned: earned, isHighScore: false,
-                                                       stars: st, newBestStars: won && st > prev)
-                             })
-                        .id(core.id)          // fresh session when advancing cores
-                        .transition(.opacity)
-                }
+                CampaignView(store: store, onBack: { screen = .menu }).transition(.opacity)
             case .cyberdeck:
                 CyberdeckView(store: store,
                               guided: guidedTour == .cyberdeck,
@@ -182,7 +159,7 @@ struct RootView: View {
                                scores: store.highScores,
                                dailyBest: store.dailyBest(forDay: Self.today().key),
                                campaignProgress: store.campaignProgress,
-                               campaignTotal: Campaign.count,
+                               campaignTotal: TakedownJob.all.count,
                                onBack: { screen = .menu }).playColumn().transition(.opacity)
             case .tutorial:
                 BreachView(training: store.cyberdeck,
@@ -293,7 +270,7 @@ struct RootView: View {
             .padding(.bottom, 4)
 
             HStack(spacing: 10) {
-                MenuTile(label: "Campaign", detail: "\(store.campaignProgress)/\(Campaign.count)",
+                MenuTile(label: "Campaign", detail: "\(store.campaignProgress)/\(TakedownJob.all.count)",
                          systemImage: "flag.fill", color: NeonTheme.cyan) { tap(); screen = .campaign }
                 MenuTile(label: "Endless", detail: store.highScores.first.map { $0.score.formatted() } ?? "Tap mode",
                          systemImage: "infinity", color: NeonTheme.cyan) { tap(); screen = .endlessSetup }

@@ -1,0 +1,599 @@
+import SwiftUI
+
+/// TAKEDOWN from map to result. It keeps one stage of its own behind every menu page, on
+/// which the bosses float; the pages only leave room for them.
+struct CampaignView: View {
+    let store: GameStore
+    let onBack: () -> Void
+
+    private enum Page: Equatable {
+        case map
+        case corp(Corp)
+        case briefing(TakedownJob)
+        case fight(TakedownJob)
+        case result(JobResult)
+    }
+
+    @State private var page = Page.map
+    @State private var props: [StageProp] = []
+    @State private var fullAlert = false
+    /// What the last win brought, for the result page.
+    @State private var reward = Reward()
+    /// The job whose defence still has to go dark on the corp page.
+    @State private var fallen: TakedownJob?
+    /// Goes up with every page, so the camera makes a short dive.
+    @State private var place = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    struct Reward: Equatable {
+        var isFirst = false
+        var credits = 0
+        var offer: [BreachExploit] = []
+    }
+
+    private var corp: Corp? {
+        switch page {
+        case .map: return nil
+        case let .corp(corp): return corp
+        case let .briefing(job), let .fight(job): return job.corp
+        case let .result(result): return result.job.corp
+        }
+    }
+
+    var body: some View {
+        ZStack {
+            if case let .fight(job) = page {
+                BreachView(job: job, loadout: store.campaign.loadout(for: job, fullAlert: fullAlert),
+                           known: store.breachSeenKinds, onMeet: { store.meetBreachKind($0) },
+                           onExit: { go(.briefing(job)) },
+                           onFinish: { finish(job, $0, seconds: $1) })
+                    .transition(.opacity)
+            } else {
+                NeonBackdrop(coreHeight: 0.31, showsCore: false, place: place, palette: NeonTheme.current.id,
+                             calm: reduceMotion, corp: corp, props: props)
+                    .ignoresSafeArea()
+                    .accessibilityHidden(true)
+                pages
+                    .playColumn()
+                    .onPreferenceChange(StagePropKey.self) { found in
+                        MainActor.assumeIsolated { props = found }
+                    }
+            }
+        }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: page)
+    }
+
+    @ViewBuilder private var pages: some View {
+        switch page {
+        case .map:
+            CampaignMap(save: store.campaign, onPick: { tap(); go(.corp($0)) }, onBack: onBack)
+                .transition(.opacity)
+        case let .corp(corp):
+            CorpPage(corp: corp, save: store.campaign, fallen: fallen, onFallen: { fallen = nil },
+                     onPick: { tap(); brief($0) }, onBack: { tap(); go(.map) })
+                .id(corp)
+                .transition(.opacity)
+        case let .briefing(job):
+            BriefingPage(job: job, save: store.campaign, fullAlert: $fullAlert,
+                         onCarry: { tap(); store.carry($0) },
+                         onStart: { start(job) }, onBack: { tap(); go(.corp(job.corp)) })
+                .id(job.id)
+                .transition(.opacity)
+        case let .result(result):
+            ResultPage(result: result, reward: reward, save: store.campaign,
+                       onKeep: { exploit in
+                           AudioEngine.shared.play(.install)
+                           store.keepLoot(exploit, in: result.job.corp)
+                           go(.corp(result.job.corp))
+                       },
+                       onNext: {
+                           tap()
+                           if !result.won { start(result.job) } else { go(result.job.isBoss ? .map : .corp(result.job.corp)) }
+                       },
+                       onOther: {
+                           tap()
+                           if result.won { brief(result.job) } else { go(.corp(result.job.corp)) }
+                       })
+                .transition(.opacity)
+        }
+    }
+
+    private func tap() { AudioEngine.shared.play(.uiTap) }
+
+    private func go(_ next: Page) {
+        page = next
+        place += 1
+    }
+
+    private func brief(_ job: TakedownJob) {
+        fullAlert = false
+        go(.briefing(job))
+    }
+
+    private func start(_ job: TakedownJob) {
+        store.startJob()
+        if job.isBoss { AudioEngine.shared.play(.warden) }
+        go(.fight(job))
+    }
+
+    private func finish(_ job: TakedownJob, _ run: BreachSnapshot, seconds: Double) {
+        guard page == .fight(job) else { return }
+        let won = run.phase == .won
+        let result = JobResult(job: job, fullAlert: fullAlert && job.isBoss, won: won, cuts: run.stats.cuts,
+                               seconds: seconds, progress: won ? 1 : 1 - run.coreFraction)
+        let paid = store.recordJob(result)
+        reward = Reward(isFirst: paid.first, credits: paid.credits,
+                        offer: paid.first && !job.isBoss ? store.campaign.offer(for: job) : [])
+        if paid.first && !job.isBoss { fallen = job }
+        if paid.first && job.isBoss { AudioEngine.shared.play(.record) }
+        go(.result(result))
+    }
+}
+
+// MARK: - The stage behind the pages
+
+struct StagePropKey: PreferenceKey {
+    static let defaultValue: [StageProp] = []
+    static func reduce(value: inout [StageProp], nextValue: () -> [StageProp]) { value += nextValue() }
+}
+
+/// An empty square the stage fills with a boss or a piece.
+private struct Spot: View {
+    let id: String
+    let kind: StageProp.Kind
+    var alpha: Float = 1
+
+    var body: some View {
+        GeometryReader { geo in
+            Color.clear.preference(key: StagePropKey.self,
+                                   value: [StageProp(id: id, kind: kind, frame: geo.frame(in: .global), alpha: alpha)])
+        }
+        .aspectRatio(1, contentMode: .fit)
+        .accessibilityHidden(true)
+    }
+}
+
+extension TakedownJob {
+    /// The piece that stands for the rule.
+    fileprivate var icon: StageProp.Kind {
+        let colors = BreachScene.Colors.equipped()
+        switch rule {
+        case .courier:           return .piece(.cache, BreachScene.Colors.packet)
+        case .tumbler:           return .piece(.armored, colors.armored)
+        case .lights:            return .piece(.daemon, colors.primary)
+        case .infection, .tripwire: return .piece(.firewall, BreachScene.Colors.danger)
+        case .dark:              return .piece(.daemon, Tint(0.35, 0.45, 0.60))
+        case .brood:             return .piece(.worm, colors.worm)
+        case .pattern:           return .piece(.key, Corp.aurum.tint)
+        case .interest:          return .piece(.bar, Corp.aurum.tint)
+        case .thaw:              return .piece(.ice, Corp.kryos.tint)
+        case .drift:             return .piece(.daemon, Corp.kryos.tint)
+        case .snap:              return .piece(.cache, Corp.kryos.tint)
+        case .argus, .hydra, .midas, .zero: return .boss(corp, damage: 0, guards: [])
+        }
+    }
+}
+
+/// A card that is glass on the right and open on the left, where its boss or piece floats.
+private extension View {
+    func openPanel(_ tint: Color, open width: CGFloat, cut: CGFloat = 14) -> some View {
+        background {
+            ZStack(alignment: .leading) {
+                HStack(spacing: 0) {
+                    LinearGradient(colors: [NeonTheme.background.opacity(0), NeonTheme.background.opacity(0.80)],
+                                   startPoint: .leading, endPoint: .trailing)
+                        .frame(width: width)
+                    NeonTheme.background.opacity(0.80)
+                }
+                Rectangle().fill(tint.opacity(0.8)).frame(width: 3)
+                CutCorner(cut).stroke(tint.opacity(0.35), lineWidth: 1)
+            }
+            .clipShape(CutCorner(cut))
+        }
+        .contentShape(Rectangle())
+    }
+}
+
+private struct Stars: View {
+    let count: Int
+    var size: CGFloat = 14
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(0..<3, id: \.self) { i in
+                Image(systemName: "star.fill")
+                    .foregroundStyle(i < count ? NeonTheme.gold : .white.opacity(0.18))
+            }
+        }
+        .font(.system(size: size, weight: .bold))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(count) of 3 stars")
+    }
+}
+
+// MARK: - Map
+
+private struct CampaignMap: View {
+    let save: TakedownSave
+    let onPick: (Corp) -> Void
+    let onBack: () -> Void
+
+    var body: some View {
+        VStack(spacing: 12) {
+            ScreenHeader("Campaign") {
+                Label("\(save.totalStars)/\(TakedownJob.all.count * 3)", systemImage: "star.fill")
+                    .font(.neonBody(16, .bold)).foregroundStyle(NeonTheme.gold)
+                    .accessibilityLabel("\(save.totalStars) of \(TakedownJob.all.count * 3) stars")
+            }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(Corp.allCases.allSatisfy { save.isDone($0.boss) }
+                         ? "All four are down. The grid is yours. They will be on full alert if you go back."
+                         : "Four megacorps own the grid. Break them in any order and keep what you steal.")
+                        .font(.neonBody(14)).foregroundStyle(NeonTheme.textPrimary.opacity(0.85))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .shadow(color: NeonTheme.background, radius: 4)
+                        .padding(.bottom, 4)
+                    ForEach(Corp.allCases) { corp in
+                        Button { onPick(corp) } label: { row(corp) }.buttonStyle(TerminalButtonStyle())
+                    }
+                    if !save.weapons.isEmpty {
+                        Text("Stolen: " + save.weapons.map(\.title).joined(separator: ", "))
+                            .font(.neonBody(13, .semibold)).foregroundStyle(NeonTheme.gold)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .shadow(color: NeonTheme.background, radius: 4)
+                    }
+                }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollIndicators(.hidden)
+            TerminalButton(title: "Back", color: NeonTheme.textDim, wide: true, action: onBack)
+        }
+        .padding(.horizontal, 20).padding(.vertical, 12)
+    }
+
+    private func row(_ corp: Corp) -> some View {
+        let down = save.isDone(corp.boss)
+        let stars = TakedownJob.all.filter { $0.corp == corp }.reduce(0) { $0 + save.stars($1) }
+        return HStack(spacing: 14) {
+            Spot(id: corp.id, kind: .boss(corp, damage: down ? 0.9 : 0, guards: []), alpha: down ? 0.75 : 1)
+                .frame(width: 88, height: 88)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(corp.trade).font(.neonBody(13, .semibold)).foregroundStyle(corp.color)
+                Text(corp.name).font(.neonTitle(24)).foregroundStyle(NeonTheme.textPrimary)
+                Text(down ? "\(corp.boss.name) is down" : "Guarded by \(corp.boss.name)")
+                    .font(.neonBody(13)).foregroundStyle(NeonTheme.textPrimary.opacity(0.75))
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            Spacer(minLength: 0)
+            Label("\(stars)/12", systemImage: "star.fill")
+                .font(.neonBody(13, .bold))
+                .foregroundStyle(stars > 0 ? NeonTheme.gold : NeonTheme.textDim)
+                .fixedSize()
+        }
+        .padding(.leading, 10).padding(.trailing, 14).padding(.vertical, 10)
+        .openPanel(corp.color, open: 110, cut: 16)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(corp.name), \(corp.trade). \(down ? "\(corp.boss.name) is down" : "Guarded by \(corp.boss.name)"). \(stars) of 12 stars.")
+        .accessibilityAddTraits(.isButton)
+    }
+}
+
+// MARK: - One corp
+
+private struct CorpPage: View {
+    let corp: Corp
+    let save: TakedownSave
+    /// Just finished: its defence is still up when the page opens, and then goes out.
+    let fallen: TakedownJob?
+    let onFallen: () -> Void
+    let onPick: (TakedownJob) -> Void
+    let onBack: () -> Void
+
+    private var up: Int { save.defences(of: corp).count }
+
+    var body: some View {
+        let boss = corp.boss, down = save.isDone(boss)
+        VStack(spacing: 10) {
+            ViewThatFits(in: .vertical) {
+                content(boss, down, spot: 190)
+                content(boss, down, spot: 130)
+                ScrollView { content(boss, down, spot: 110) }.scrollIndicators(.hidden)
+            }
+            .frame(maxHeight: .infinity)
+            NeonCTA(title: "Attack \(boss.name)",
+                    detail: up == 0 ? "Defences down" : "\(up) defence\(up == 1 ? "" : "s") up",
+                    tint: corp.color) { onPick(boss) }
+            TerminalButton(title: "All corps", color: NeonTheme.textDim, wide: true, action: onBack)
+        }
+        .padding(.horizontal, 20).padding(.vertical, 12)
+        .task {
+            guard let fallen, fallen.corp == corp else { return }
+            try? await Task.sleep(for: .seconds(0.9))
+            guard !Task.isCancelled else { return }
+            AudioEngine.shared.play(.crack)
+            AudioEngine.shared.play(.coreHit)
+            Haptics().success()
+            onFallen()
+        }
+    }
+
+    private func content(_ boss: TakedownJob, _ down: Bool, spot: CGFloat) -> some View {
+        VStack(spacing: 8) {
+            Spot(id: "boss", kind: .boss(corp, damage: down ? 0.8 : 0.28 * Float(3 - up) / 3,
+                                         guards: corp.jobs.map { !save.isDone($0) || $0.id == fallen?.id }))
+                .frame(width: spot, height: spot)
+                .padding(.vertical, spot * 0.12)
+            Text(boss.name).font(.neonTitle(38)).foregroundStyle(NeonTheme.textPrimary)
+                .shadow(color: corp.color, radius: 16)
+                .accessibilityAddTraits(.isHeader)
+            Text(down ? "Beaten. Come back for the stars you missed." : corp.line)
+                .font(.neonBody(14)).foregroundStyle(NeonTheme.textPrimary.opacity(0.85))
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .shadow(color: NeonTheme.background, radius: 4)
+                .padding(.bottom, 6)
+            ForEach(corp.jobs) { job in
+                Button { onPick(job) } label: { row(job) }.buttonStyle(TerminalButtonStyle())
+            }
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func row(_ job: TakedownJob) -> some View {
+        let done = save.isDone(job), defence = job.defence?.title ?? ""
+        return HStack(spacing: 12) {
+            Spot(id: "job\(job.id)", kind: job.icon, alpha: done ? 0.4 : 1).frame(width: 46, height: 46)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(job.name).font(.neonTitle(18)).foregroundStyle(NeonTheme.textPrimary)
+                Text(defence).font(.neonBody(13, .semibold))
+                    .strikethrough(done)
+                    .foregroundStyle(done ? NeonTheme.textDim : NeonTheme.danger)
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            Spacer(minLength: 0)
+            Stars(count: save.stars(job))
+        }
+        .padding(.leading, 8).padding(.trailing, 14).padding(.vertical, 7)
+        .openPanel(corp.color, open: 56)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(job.name). \(done ? "Done" : "Takes away: \(defence)"). \(save.stars(job)) of 3 stars.")
+        .accessibilityAddTraits(.isButton)
+    }
+}
+
+// MARK: - Briefing
+
+private struct BriefingPage: View {
+    let job: TakedownJob
+    let save: TakedownSave
+    @Binding var fullAlert: Bool
+    let onCarry: (StolenWeapon?) -> Void
+    let onStart: () -> Void
+    let onBack: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ViewThatFits(in: .vertical) {
+                content(spot: 190)
+                content(spot: 120)
+                ScrollView { content(spot: 100) }.scrollIndicators(.hidden)
+            }
+            .frame(maxHeight: .infinity, alignment: .bottom)
+            NeonCTA(title: "Jack in", tint: job.corp.color, action: onStart)
+            TerminalButton(title: "Back", color: NeonTheme.textDim, wide: true, action: onBack)
+        }
+        .padding(.horizontal, 20).padding(.vertical, 12)
+        .background(Scrim())
+    }
+
+    private func content(spot: CGFloat) -> some View {
+        let got = save.stars(job)
+        return VStack(alignment: .leading, spacing: 8) {
+            Spot(id: "brief", kind: job.icon).frame(width: spot, height: spot)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, spot * 0.15)
+            Text("\(job.corp.name) \(job.isBoss ? "boss" : "job")")
+                .font(.neonBody(14, .semibold)).foregroundStyle(job.corp.color)
+            Text(job.name).font(.neonTitle(40)).foregroundStyle(NeonTheme.textPrimary)
+                .lineLimit(1).minimumScaleFactor(0.6)
+                .shadow(color: job.corp.color, radius: 16)
+                .accessibilityAddTraits(.isHeader)
+            Text(job.verb).font(.neonTitle(18)).foregroundStyle(NeonTheme.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(job.detail).font(.neonBody(14)).foregroundStyle(NeonTheme.textPrimary.opacity(0.8))
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 14) {
+                goal("Finish", got > 0)
+                goal("No cuts", got > 1)
+                goal("Under \(job.par)s", got > 2)
+            }
+            .padding(.vertical, 4)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Stars for: finishing, no cuts, and under \(job.par) seconds. You have \(got).")
+            if job.isBoss { defences }
+            if !save.weapons.isEmpty { weapons }
+        }
+    }
+
+    private func goal(_ text: String, _ got: Bool) -> some View {
+        Label(text, systemImage: "star.fill")
+            .font(.neonBody(13, .semibold))
+            .foregroundStyle(got ? NeonTheme.gold : NeonTheme.textDim)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+    }
+
+    private var defences: some View {
+        let up = save.loadout(for: job, fullAlert: fullAlert).defences
+        return VStack(alignment: .leading, spacing: 6) {
+            Text(up.isEmpty ? "All defences are down" : "Defences online: \(up.count) of 3")
+                .font(.neonBody(13, .semibold)).foregroundStyle(NeonTheme.textDim)
+            ForEach(job.corp.jobs.compactMap(\.defence)) { defence in
+                let on = up.contains(defence)
+                Label(on ? defence.title : defence.offline(job.name), systemImage: on ? "shield.fill" : "shield.slash")
+                    .font(.neonBody(13, .semibold))
+                    .foregroundStyle(on ? NeonTheme.danger : NeonTheme.textPrimary.opacity(0.7))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if save.isDone(job) {
+                Button { AudioEngine.shared.play(.uiTap); fullAlert.toggle() } label: {
+                    NeonTag(text: save.fullAlert.contains(job.id) ? "Full alert, beaten" : "Full alert", tint: NeonTheme.danger, filled: fullAlert)
+                }
+                .buttonStyle(TerminalButtonStyle())
+                .frame(minHeight: 44)
+                .accessibilityLabel("Full alert: every defence back online")
+                .accessibilityAddTraits(fullAlert ? [.isButton, .isSelected] : .isButton)
+            }
+        }
+    }
+
+    private var weapons: some View {
+        let carried = save.weapon.flatMap { save.weapons.contains($0) ? $0 : nil }
+        return VStack(alignment: .leading, spacing: 6) {
+            Text(carried?.detail ?? "Pick a stolen weapon to bring along.")
+                .font(.neonBody(13)).foregroundStyle(NeonTheme.textPrimary.opacity(0.8))
+                .fixedSize(horizontal: false, vertical: true)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 140), spacing: 8, alignment: .leading)], alignment: .leading, spacing: 4) {
+                ForEach(save.weapons) { weapon in
+                    Button { onCarry(weapon == carried ? nil : weapon) } label: {
+                        NeonTag(text: weapon.title, tint: NeonTheme.gold, filled: weapon == carried).fixedSize()
+                    }
+                    .buttonStyle(TerminalButtonStyle())
+                    .frame(minHeight: 44)
+                    .accessibilityLabel("\(weapon.title). \(weapon.detail)")
+                    .accessibilityAddTraits(weapon == carried ? [.isButton, .isSelected] : .isButton)
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Result
+
+private struct ResultPage: View {
+    let result: JobResult
+    let reward: CampaignView.Reward
+    let save: TakedownSave
+    let onKeep: (BreachExploit) -> Void
+    let onNext: () -> Void
+    let onOther: () -> Void
+    @State private var shown = false
+
+    private var job: TakedownJob { result.job }
+
+    private var overline: String {
+        guard result.won else { return "Out of RAM" }
+        return job.isBoss ? "\(job.corp.name) has fallen" : "Job done"
+    }
+
+    /// The one thing worth telling: what you took, what changed, or what might help.
+    private var news: String {
+        let boss = job.corp.boss.name
+        if result.won {
+            if job.isBoss {
+                return reward.isFirst ? "You took \(job.corp.weapon.title). \(job.corp.weapon.detail)"
+                    : result.fullAlert ? "Beaten on full alert. Nothing left to prove here." : ""
+            }
+            return reward.isFirst ? job.defence?.offline(boss) ?? "" : ""
+        }
+        if result.progress > 0.75 { return "So close." }
+        if job.isBoss && !save.defences(of: job.corp).isEmpty {
+            return "Every job you finish switches off one of \(boss)'s defences."
+        }
+        if job.isBoss, let other = Corp.allCases.first(where: { $0 != job.corp && !save.weapons.contains($0.weapon) }) {
+            return "\(other.name) holds a weapon you can bring to this fight."
+        }
+        return job.detail
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            ViewThatFits(in: .vertical) {
+                content(spot: 180)
+                content(spot: 100)
+                ScrollView { content(spot: 80) }.scrollIndicators(.hidden)
+            }
+            .frame(maxHeight: .infinity, alignment: .bottom)
+            if reward.offer.isEmpty {
+                NeonCTA(title: !result.won ? "Try again" : job.isBoss ? "Next target" : "Continue", tint: job.corp.color, action: onNext)
+                TerminalButton(title: result.won ? "Play it again" : "Back to \(job.corp.name)", color: NeonTheme.textDim, wide: true, action: onOther)
+            }
+        }
+        .padding(.horizontal, 20).padding(.vertical, 12)
+        .background(Scrim())
+        .onAppear {
+            shown = true
+            for i in 0..<result.stars {
+                Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(0.25 + Double(i) * 0.22))
+                    AudioEngine.shared.play(.count, step: i)
+                }
+            }
+        }
+    }
+
+    private var portrait: StageProp.Kind {
+        job.isBoss ? .boss(job.corp, damage: result.won ? 1 : Float(result.progress) * 0.8, guards: []) : job.icon
+    }
+
+    private func content(spot: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Spot(id: "result", kind: portrait, alpha: result.won ? 1 : 0.6).frame(width: spot, height: spot)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, spot * 0.12)
+            Text(overline).font(.neonBody(14, .semibold)).foregroundStyle(result.won ? job.corp.color : NeonTheme.danger)
+            Text(result.won ? job.name : "\(Int((result.progress * 100).rounded(.down)))% done")
+                .font(.neonTitle(42)).foregroundStyle(NeonTheme.textPrimary)
+                .lineLimit(1).minimumScaleFactor(0.6)
+                .shadow(color: job.corp.color, radius: 16)
+            if result.won {
+                HStack(alignment: .top) {
+                    star("Finished", true, 0)
+                    star("Never cut", result.cuts == 0, 1)
+                    star("\(Int(result.seconds.rounded())) of \(job.par)s", result.seconds <= Double(job.par), 2)
+                }
+                .padding(.vertical, 6)
+            }
+            if !news.isEmpty {
+                Text(news).font(.neonBody(15)).foregroundStyle(NeonTheme.textPrimary.opacity(0.9))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Label("+\(reward.credits.formatted()) CR", systemImage: "bitcoinsign.circle.fill")
+                .font(.neonBody(16, .bold)).foregroundStyle(NeonTheme.gold)
+            if !reward.offer.isEmpty {
+                Text("Keep one exploit for \(job.corp.name)").font(.neonTitle(18)).foregroundStyle(NeonTheme.textPrimary)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                    .padding(.top, 6)
+                ForEach(Array(reward.offer.enumerated()), id: \.element) { index, exploit in
+                    Button { onKeep(exploit) } label: {
+                        ExploitCard(exploit: exploit, owned: save.exploits(in: job.corp)[exploit] ?? 0, inJob: true)
+                    }
+                    .buttonStyle(TerminalButtonStyle())
+                    .offset(y: shown ? 0 : 40)
+                    .opacity(shown ? 1 : 0)
+                    .animation(.spring(response: 0.38, dampingFraction: 0.72).delay(0.5 + Double(index) * 0.07), value: shown)
+                }
+            }
+        }
+    }
+
+    private func star(_ text: String, _ on: Bool, _ index: Int) -> some View {
+        VStack(spacing: 4) {
+            Image(systemName: "star.fill")
+                .font(.system(size: 40, weight: .bold))
+                .foregroundStyle(on ? NeonTheme.gold : .white.opacity(0.14))
+                .shadow(color: NeonTheme.gold.opacity(on ? 0.8 : 0), radius: 14)
+                .scaleEffect(shown ? 1 : 2.4)
+                .opacity(shown ? 1 : 0)
+                .animation(.spring(response: 0.3, dampingFraction: 0.55).delay(0.2 + Double(index) * 0.22), value: shown)
+            Text(text).font(.neonBody(13, .semibold)).foregroundStyle(on ? NeonTheme.textPrimary : NeonTheme.textDim)
+                .lineLimit(1).minimumScaleFactor(0.7)
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(text): \(on ? "star earned" : "no star")")
+    }
+}

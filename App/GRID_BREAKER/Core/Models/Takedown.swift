@@ -163,6 +163,11 @@ struct TakedownJob: Identifiable, Sendable, Equatable {
         won ? 1 + (cuts == 0 ? 1 : 0) + (seconds <= Double(par) ? 1 : 0) : 0
     }
 
+    /// Credits, before the Salvage bonus. A lost job still pays for what got done.
+    func credits(progress: Double, newStars: Int) -> Double {
+        (isBoss ? 140 : 70) * max(0, min(1, progress)) + 40 * Double(newStars)
+    }
+
     static let all: [TakedownJob] = [
         TakedownJob(id: 1, corp: .halcyon, name: "DEAD DROP", rule: .courier, columns: 4, tier: 1,
                     goal: 44, unit: "data", par: 30,
@@ -356,5 +361,16 @@ extension TakedownSave {
         loot = c.lenient(.loot, or: loot)
         weapon = c.lenient(.weapon, or: weapon)
         attempts = c.lenient(.attempts, or: attempts)
+    }
+}
+
+extension BreachExploit {
+    /// Some exploits recharge per layer or per run. In the campaign that is once per job.
+    var jobDetail: String {
+        switch self {
+        case .ghost:  return "Pass through one firewall per job."
+        case .reboot: return "Once per job: survive running out of RAM."
+        default:      return detail
+        }
     }
 }

@@ -138,8 +138,8 @@ final class GameStore {
 
     // MARK: Prestige cosmetics (earn-only — Cosmetics 2.0)
 
-    /// Total campaign stars earned across all cores (0…48).
-    var totalStars: Int { save.campaignStars.reduce(0, +) }
+    /// Campaign stars (0…48). Stars from the tap campaign of before count if they were more.
+    var totalStars: Int { max(save.campaignStars.reduce(0, +), save.takedown.totalStars) }
     /// The last *counted* Daily-Hack streak, regardless of whether it has lapsed
     /// since — prestige grants are permanent, so "reached 7 at some point" counts.
     var lastDailyStreak: Int { save.dailyStreak }
@@ -233,39 +233,36 @@ final class GameStore {
 
     // MARK: Campaign
 
-    var campaignProgress: Int { save.campaignProgress }
-    /// Core 1 is always open; core N opens once the previous is cleared.
-    func isUnlocked(_ core: DataCore) -> Bool { core.id <= save.campaignProgress + 1 }
-    func isCleared(_ core: DataCore) -> Bool { core.id <= save.campaignProgress }
-    /// Best score ever decoded on this core (0 = never attempted).
-    func bestScore(for core: DataCore) -> Int {
-        let idx = core.id - 1
-        return idx >= 0 && idx < save.campaignBests.count ? save.campaignBests[idx] : 0
-    }
+    var campaign: TakedownSave { save.takedown }
+    /// Jobs done. Progress in the tap campaign of before counts if it was further.
+    var campaignProgress: Int { max(save.campaignProgress, save.takedown.finished) }
 
-    /// Best star rating (0–3) earned on this core.
-    func stars(for core: DataCore) -> Int {
-        let idx = core.id - 1
-        return idx >= 0 && idx < save.campaignStars.count ? save.campaignStars[idx] : 0
-    }
-
-    /// Record a campaign attempt: always pay Credits for the decodes (shared
-    /// economy → progress never fully stalls), track the per-core best score + best
-    /// stars, and advance the campaign if this win cleared the next locked core.
-    /// Returns Credits earned.
-    @discardableResult
-    func recordCore(_ core: DataCore, won: Bool, score: Int, stars: Int = 0, on date: Date) -> Int {
-        let earned = salvaged(forScore: score)
-        save.cyberdeck.credits += earned
-        while save.campaignBests.count < core.id { save.campaignBests.append(0) }
-        save.campaignBests[core.id - 1] = max(save.campaignBests[core.id - 1], score)
-        while save.campaignStars.count < core.id { save.campaignStars.append(0) }
-        save.campaignStars[core.id - 1] = max(save.campaignStars[core.id - 1], stars)
-        if won && core.id == save.campaignProgress + 1 {
-            save.campaignProgress = core.id
-        }
+    /// Call when a job starts, so that the next offer of exploits is a new one.
+    func startJob() {
+        save.takedown.attempts += 1
         persist()
-        return earned
+    }
+
+    /// Banks a finished job, won or lost, and pays for what got done.
+    func recordJob(_ result: JobResult) -> (first: Bool, credits: Int) {
+        let job = result.job, before = save.takedown.stars(job)
+        let first = save.takedown.bank(job, stars: result.stars, fullAlert: result.fullAlert)
+        let base = job.credits(progress: result.progress, newStars: max(0, result.stars - before))
+        let earned = Int((base * (1 + config.salvageBonusPerLevel * Double(save.cyberdeck.salvageLevel))).rounded())
+        save.cyberdeck.credits += earned
+        persist()
+        return (first, earned)
+    }
+
+    func keepLoot(_ exploit: BreachExploit, in corp: Corp) {
+        save.takedown.keep(exploit, in: corp)
+        persist()
+    }
+
+    /// nil leaves every stolen weapon at home.
+    func carry(_ weapon: StolenWeapon?) {
+        save.takedown.weapon = weapon
+        persist()
     }
 
     /// Credits a final score awards, after the Salvage-Protocol bonus.
