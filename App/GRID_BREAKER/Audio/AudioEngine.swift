@@ -99,6 +99,8 @@ final class AudioEngine {
             engine.connect(sfxBus, to: bus, format: format)
             engine.connect(bus, to: limiter, format: format)
             engine.connect(limiter, to: engine.mainMixerNode, format: format)
+            // The step to the device's own sample rate comes after the limiter and can add a hair.
+            engine.mainMixerNode.outputVolume = 0.94
             for _ in 0..<16 {                   // a pool, so a long line's pops overlap
                 let node = AVAudioPlayerNode()
                 engine.attach(node)

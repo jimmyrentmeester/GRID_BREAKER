@@ -13,6 +13,9 @@ Maintainer asked for more modern sound effects and music that follows level and 
 - The five old MP3 tracks and the effects synthesized at launch are gone. `scripts/sound/build.sh` renders all.
 - Web page to listen and play: `prototypes/sound`.
 - New check: `scripts/enginecheck/run.sh music`.
+- All 13 engine checks pass; Debug (simulator) and Release (iOS, unsigned) build without compiler warnings.
+  All 25 loops and 75 effect files decode on macOS; loop points and track changes render without a click.
+- Pending: starting the app itself with this audio, and how it sounds on a real iPhone.
 
 ## Run #115 — BREACH: slow motion, and five kinds you cannot mix up (2026-12-22)
 Maintainer after the first TestFlight builds: plays and looks good, wants effects like slow motion and
