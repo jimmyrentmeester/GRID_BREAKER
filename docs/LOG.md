@@ -3,13 +3,13 @@
 Append-only record of completed runs (newest first). This file — not commit
 prefixes — is the sole record of what's done.
 
-## Run #117 — Sound: everything in darksynth (2026-12-22)
-Maintainer on the first set: not cyberpunk synth enough, and the effects should fit better. Chose "Chrome" (darksynth)
-from three directions on the listening page.
-- All four tracks rewritten: Skyline gallops, Undertow has a broken beat and a bass that talks, Kernel is a
-  machine room with acid, Warden is half time and huge. All 35 effects rebuilt from the same voices.
-- `scripts/sound/analog.py`: drifting oscillators, saturating ladder filter, hard sync, gated reverb.
-- Same names, lengths, tempo and key: no Swift changed.
+## Run #117 — Sound: everything in outrun (2026-12-22)
+Maintainer on the first set: not cyberpunk synth enough, and the effects should fit better. Liked "Nightdrive" (outrun)
+best of three directions on the listening page.
+- All four tracks rewritten: Skyline is the Nightdrive demo, Undertow an electro beat with a slinking bass, Kernel
+  a chase with a sequencer that never stops, Warden half time and huge. All 35 effects rebuilt from the same voices.
+- `scripts/sound/analog.py`: drifting oscillators, saturating ladder filter, hard sync, chorus, gated reverb.
+- Tempo from 126 to 108 BPM: `LoopMixer.barFrames` is now 98 000. File names, key and rules are the same.
 - Checked: loop points, loudness and balance of every layer, the web page. Not checked: how it sounds in the app.
 
 ## Run #116 — Sound: a soundtrack in layers and 35 new effects (2026-12-22)

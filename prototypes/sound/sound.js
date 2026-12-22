@@ -1,6 +1,6 @@
 // The adaptive sound of GRID_BREAKER for the web prototypes. Same files, same rules as
 // App/GRID_BREAKER/Audio in the app.
-export const SR = 44100, BAR = 84000, MARGIN = 8192;
+export const SR = 44100, BAR = 98000, MARGIN = 8192;
 export const LAYERS = ['atmos', 'bass', 'beat', 'tops', 'arp', 'hype'];
 export const SECTORS = ['skyline', 'undertow', 'kernel', 'warden'];
 const BARS = { atmos: 16, bass: 16, beat: 8, tops: 8, arp: 16, hype: 16, danger: 4 };

@@ -1,5 +1,5 @@
 """Analogue-style parts on top of synth.py: drifting oscillators, a driven ladder filter,
-hard sync, gated reverb, tape and broken converters."""
+hard sync, the chorus of a string machine, gated reverb, tape and broken converters."""
 import numpy as np
 from numba import njit
 
@@ -103,6 +103,25 @@ def sync(f, ratio, n, phase=0.0):
     y = np.fft.rfft(x)[:n // 2 + 1]
     y *= np.clip((21000 - np.linspace(0, SR / 2, len(y))) / 2000, 0, 1)
     return np.fft.irfft(y, n) / 8
+
+
+def moved(x, delay):
+    """Read a loop with a delay (in frames) that may change all the time."""
+    n = len(x)
+    at = (np.arange(n) - delay) % n
+    i = at.astype(int)
+    r = (at - i)[:, None]
+    return x[i % n] * (1 - r) + x[(i + 1) % n] * r
+
+
+def chorus(x, rate=0.55, depth=1.0, wet=0.8):
+    """The chorus of an eighties string machine: left and right swing against each other."""
+    n = len(x)
+    turns = max(1, round(rate * n / SR))
+    tri = 2 * np.abs(2 * ((np.arange(n) * turns / n) % 1) - 1) - 1
+    mid = 0.0035 * SR
+    a, b = moved(x, mid + tri * 0.0018 * SR * depth), moved(x, mid - tri * 0.0018 * SR * depth)
+    return (x + wet * np.stack([a[:, 0], b[:, 1]], 1)) / (1 + wet * .5)
 
 
 def gated(seconds, rng, bright=7000.0):

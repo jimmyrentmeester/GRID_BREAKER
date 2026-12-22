@@ -8,10 +8,10 @@ import numpy as np
 from numba import njit
 
 SR = 44_100
-BPM = 126
-BEAT = SR * 60 // BPM          # 21 000 frames, exactly
-STEP = BEAT // 4               # a sixteenth: 5 250 frames
-BAR = BEAT * 4                 # 84 000 frames
+BPM = 108
+BEAT = SR * 60 // BPM          # 24 500 frames, exactly
+STEP = BEAT // 4               # a sixteenth: 6 125 frames
+BAR = BEAT * 4                 # 98 000 frames
 
 
 def hz(note):

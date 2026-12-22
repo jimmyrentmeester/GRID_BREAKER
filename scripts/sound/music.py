@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""The adaptive soundtrack: darksynth. Four sectors of six layers, plus one danger layer.
+"""The adaptive soundtrack: outrun. Four sectors of six layers, plus one danger layer.
 
-skyline   a gallop of distorted bass under a hard-sync lead
-undertow  broken beat, a bass that talks, everything a little sick
-kernel    machine room: one note, hammering, acid on top
+skyline   the coast road: pulsing octave bass, gated snare, gliding lead
+undertow  the side streets: electro beat, a bass that slinks, a lead with a throat
+kernel    the chase: a sequencer that never lifts its foot
 warden    half time and huge, for bosses
 
-All loops share tempo (126 BPM) and key (A minor with a flat second), so any layer of any
-sector fits any other, and the pentatonic sound effects are always in tune.
+All loops share tempo (108 BPM) and key (A minor), so any layer of any sector fits any
+other, and the pentatonic sound effects are always in tune.
 
     python3 music.py OUT_DIR [name...]        # 24-bit WAV, one per layer, exactly N bars
 """
@@ -21,16 +21,20 @@ import soundfile as sf
 
 from analog import *
 
-# Two bars each: bass note, and what the notes above it move by.
-SKYLINE = [(33, 0), (33, 0), (34, 1), (33, 0), (33, 0), (36, 3), (34, 1), (28, -5)]
-UNDERTOW = [(33, 0), (33, 0), (29, -4), (34, 1), (33, 0), (36, 3), (34, 1), (28, -5)]
-KERNEL = [(33, 0), (33, 0), (33, 0), (34, 1), (33, 0), (33, 0), (36, 3), (34, 1)]
-WARDEN = [(33, 0), (33, 0), (29, -4), (34, 1), (33, 0), (31, -2), (29, -4), (28, -5)]
+# Two bars each: bass note and chord, voiced close together so they move little.
+SKYLINE = [(33, [57, 60, 64, 71]), (29, [57, 60, 64, 65]), (38, [57, 62, 65, 72]), (28, [55, 59, 62, 64]),
+           (33, [57, 60, 64, 71]), (29, [57, 60, 65, 69]), (31, [55, 59, 62, 69]), (28, [55, 59, 64, 69])]
+UNDERTOW = [(33, [57, 60, 64, 67]), (28, [55, 59, 64, 67]), (29, [57, 60, 65, 69]), (38, [57, 62, 65, 69]),
+            (33, [57, 60, 64, 67]), (31, [55, 59, 62, 67]), (38, [57, 60, 62, 65]), (28, [55, 59, 62, 64])]
+KERNEL = [(33, [57, 60, 64, 69]), (33, [57, 60, 64, 67]), (29, [57, 60, 65, 69]), (31, [55, 59, 62, 67]),
+          (33, [57, 60, 64, 69]), (36, [55, 60, 64, 67]), (38, [57, 62, 65, 69]), (28, [55, 59, 64, 67])]
+WARDEN = [(33, [57, 60, 64, 69]), (29, [57, 60, 65, 69]), (34, [58, 62, 65, 70]), (28, [55, 59, 64, 67]),
+          (33, [57, 60, 64, 69]), (29, [57, 60, 65, 69]), (34, [58, 62, 65, 70]), (28, [55, 59, 62, 64])]
 
 
 def held(progression):
-    for i, (root, up) in enumerate(progression):
-        yield i * 32, root, up
+    for i, (root, chord) in enumerate(progression):
+        yield i * 32, root, chord
 
 
 # Instruments -----------------------------------------------------------------
@@ -96,315 +100,290 @@ def ducked(l, depth, every=4, release=.6):
     return l
 
 
-# Skyline: the gallop.
+# Skyline: the coast road.
 
 def skyline_atmos(rng):
-    """A choir that should not be there, over a machine hall."""
     l = Loop(16)
-    for at, root, up in held(SKYLINE):
-        n = 32 * STEP + frames(.7)
-        for m in (root + 24, root + 31, root + 36, root + (39 if up in (0, -5) else 40)):
-            x = vco(hz(m), n, rng, 3, 14, 0, 0, .9, 6)
-            form = sum(band(x, h, 6) * g for h, g in ((380, 1), (820, .8), (2600, .35)))
-            l.add(form * adsr(n, .5, 1, 1, .7)[:, None], at, .5)
-        x = np.tanh(vco(hz(root), n, rng, 3, 16, 0, 0, .8) * 1.4)
-        l.add(low(high(x, 80), 420) * adsr(n, .3, 1, 1, .7)[:, None], at, .5)
-    for k in range(5):                                    # a siren two blocks away
-        n = frames(3.0)
-        t = clock(n)
-        x = ladder(vco(330 * 2 ** (.35 * np.sin(2 * np.pi * .42 * t)), n, rng, 2, 12), 1300, .5) * (np.sin(np.pi * t / 3) ** 2)[:, None]
-        l.add(x, 24 + k * 51, .16)
-    ducked(l, .35)
-    return l.send(room(4.0, rng, 3600), .06)
-
-
-GALLOP = "x.xxx.xxx.xxx.xx"
-TURN = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 1, 1]
+    for at, root, chord in held(SKYLINE):
+        n = 32 * STEP + frames(.9)
+        for k, m in enumerate(chord):
+            x = vco(hz(m), n, rng, 2, 9, .55, 0, .8)
+            x = low(x, 1300 + 1500 * np.sin(np.pi * np.arange(n) / n) ** 2, .8)
+            l.add(high(x, 170) * adsr(n, .35, 1, 1, .9)[:, None], at, .5)
+    l.x = chorus(l.x, .5, 1.2, 1.0)
+    ducked(l, .30)
+    return l.send(room(2.8, rng, 5000), .045)
 
 
 def skyline_bass(rng):
     l = Loop(16)
+    line = [0, 0, 12, 0, 0, 12, 0, 12, 0, 0, 12, 0, 0, 12, 7, 12]
     for at, root, _ in held(SKYLINE):
         for s in range(32):
-            if GALLOP[s % 16] == ".":
-                continue
-            up = TURN[s % 16] if s >= 16 else (12 if s in (7, 15) else 0)
-            n = int(.9 * STEP)
+            up = line[s % 16]
+            n = int(.86 * STEP)
             f = hz(root + up)
-            x = vco(f, n, rng, 3, 13, .5, 0, .5) + stereo(sync(f, 2.0 + 2.6 * decay(n, .05), n, rng.random())) * .7
-            x = ladder(x, 500 + (6500 if s % 4 == 2 else 4200) * decay(n, .08), .32, 2.6)
-            x = np.tanh(high(x, 110) * 3.2) * .62
-            x = low(x, 9000) * 1.15 + stereo(np.tanh(sine(f, n) * 1.6)) * .55
-            l.add(fade(x * adsr(n, .002, .2, .7, .012)[:, None], r=.008), at + s)
-    return ducked(l, .7, 4, .55)
+            x = vco(f, n, rng, 2, 6, .45, 0, 0).mean(1)
+            hit = 1.0 if s % 4 == 2 else .75 if up else .55
+            swell = .75 + .35 * np.sin(2 * np.pi * (at + s) / 128)
+            x = ladder(x, 260 + (1500 + 4200 * hit) * swell * decay(n, .085), .45, 1.7)
+            x = np.tanh(x * 1.6) * .8 + sine(hz(root), n) * .45
+            l.add(fade(x * adsr(n, .002, .18, .55, .015), r=.01), at + s, .8 + .2 * hit)
+    return ducked(l, .55, 4, .5)
 
 
 def skyline_beat(rng):
-    l, hall = Loop(8), Loop(8)
-    k = thud(230, 47, .018, .10, .045, 1.2, 4.0)
-    s1 = np.tanh(smack(rng, 172, .15, 1.0, 11000, 3.5) * 1.2)
-    metal = clank(rng, 410, .10)
+    l, plate = Loop(8), Loop(8)
+    k, s1 = thud(170, 50, .020, .11, .035, .7, 1.8), smack(rng, 196, .10, .9, 9500)
     for bar in range(8):
         a = bar * 16
-        for s in (0, 4, 8, 12):
-            l.add(k, a + s)
+        for s in [0, 4, 8, 12] + ([14] if bar % 4 == 1 else []):
+            l.add(k, a + s, 1.0 if s != 14 else .7)
         for s in (4, 12):
-            hall.add(s1, a + s, .82)
-            hall.add(metal, a + s, .22)
-        if bar % 2:
-            l.add(k, a + 14, .75)
-        if bar % 4 == 3:
-            for s in (13, 14, 15):
-                hall.add(s1, a + s, .35 + .12 * (s - 13))
-    hall.send(gated(.30, rng, 6000), .10)
-    l.x = np.tanh((l.x + hall.x) * 1.15)
+            l.add(s1, a + s, .75)
+            plate.add(s1, a + s, 1)
+        if bar == 3:
+            for s, m in ((14, 50), (15, 45)):
+                plate.add(drumtom(m, rng), a + s, .5)
+        if bar == 7:
+            for i, m in enumerate((57, 57, 52, 52, 48, 45)):
+                x = drumtom(m, rng)
+                l.add(x, a + 10 + i, .8)
+                plate.add(x, a + 10 + i, .6)
+    l.x += convolve(plate.x, gated(.24, rng), circular=True) * .11
     return l
 
 
 def skyline_tops(rng):
     l = Loop(8)
     for s in range(128):
-        l.add(cymbal(rng, .012 if s % 4 != 2 else .085, 610, 6500, 1.5), s, [.42, .34, .75, .4][s % 4])
-        if s % 32 in (3, 11, 22, 27):
-            l.add(pan(clank(rng, [520, 690, 390, 830][(s // 3) % 4], .05).mean(1), .7 * (-1) ** s), s, .30)
-        if s % 64 in (28, 29, 30, 31, 62, 63):            # the signal breaks up
-            m = STEP // 2
-            z = crushed(sine(hz(93 - (s % 4) * 5), m) * decay(m, .02), 7, 3)
-            for h in (0, .5):
-                l.add(pan(fade(z), rng.uniform(-.9, .9)), s + h, .22)
-    return l.send(room(.5, rng, 7000), .02)
+        l.add(pan(cymbal(rng, .016 if s % 4 != 2 else .060).mean(1), .25), s, [.65, .32, .8, .36][s % 4] * rng.uniform(.88, 1.08))
+        if s % 32 in (7, 23, 30):                         # the electric clap answers off the beat
+            x = band(noise(frames(.16), rng), 1300, 1.2) * decay(frames(.16), .035)[:, None]
+            l.add(fade(x), s, .7)
+        if s % 16 == 10:
+            l.add(pan(drumtom(69, rng, .05).mean(1), -.6), s, .22)
+    return l.send(room(.5, rng, 8000), .02)
 
 
 def skyline_arp(rng):
     l = Loop(16)
-    cell = [0, 12, 7, 0, 15, 12, 7, 12, 0, 12, 7, 0, 13, 12, 7, 3]
-    for at, root, up in held(SKYLINE):
+    order = [0, 1, 2, 3, 4, 3, 2, 1, 0, 2, 1, 3, 2, 4, 3, 5]
+    for at, _, chord in held(SKYLINE):
+        keys = chord + [chord[0] + 12, chord[1] + 12]
         for s in range(32):
-            n = int(.95 * STEP)
-            m = 57 + cell[s % 16] + (up if up in (1, 3) and cell[s % 16] in (0, 12) else 0)
-            sweep = .5 - .5 * np.cos(2 * np.pi * (at + s) / 128)
-            x = sync(hz(m), 1.5 + 2.8 * sweep + 1.2 * decay(n, .04), n)
-            x = ladder(x, 900 + (3000 + 6500 * sweep) * decay(n, .08), .45, 1.8)
-            l.add(pan(fade(np.tanh(x * 2) * decay(n, .085), r=.01), .5 * (-1) ** (s // 2)), at + s, 1.0 if s % 4 == 0 else .7)
-    l.x = high(l.x, 260)
-    ducked(l, .45)
-    return l.send(echo_ir(STEP * 3, .5, 5), .26).send(room(1.2, rng, 6000), .02)
+            n = int(1.25 * STEP)
+            x = vco(hz(keys[order[s % 16]] + 12), n, rng, 1, 0, .9, 0, 0, 2).mean(1)
+            open_ = 700 + 2600 * (.5 - .5 * np.cos(2 * np.pi * (at + s) / 256))
+            x = ladder(x, 700 + 2.2 * open_ * decay(n, .11) * (1.3 if s % 4 == 0 else 1), .5, 1.0)
+            l.add(pan(fade(x * decay(n, .11), r=.02), .35 * (-1) ** s), at + s, 1.0 if s % 4 == 0 else .75)
+    l.x = chorus(l.x, .8, .8, .7)
+    ducked(l, .30)
+    return l.send(echo_ir(STEP * 3, .55, 6), .40).send(room(1.8, rng, 6500), .025)
 
 
 SKYLINE_LEAD = [
-    [(0, 81, 6), (6, 82, 2), (8, 81, 4), (12, 76, 4), (16, 79, 6), (22, 76, 2), (24, 75, 4), (28, 76, 4)],
-    [(0, 81, 6), (6, 84, 2), (8, 82, 4), (12, 81, 4), (16, 76, 12)],
-    [(0, 82, 6), (6, 84, 2), (8, 82, 4), (12, 77, 4), (16, 86, 6), (22, 84, 2), (24, 82, 8)],
-    [(0, 81, 12), (12, 76, 4), (16, 81, 3), (19, 82, 3), (22, 84, 2), (24, 88, 8)],
-    [(0, 93, 6), (6, 91, 2), (8, 88, 4), (12, 84, 4), (16, 88, 6), (22, 84, 2), (24, 81, 8)],
-    [(0, 84, 6), (6, 86, 2), (8, 88, 4), (12, 91, 4), (16, 88, 12)],
-    [(0, 86, 6), (6, 89, 2), (8, 86, 4), (12, 82, 4), (16, 89, 6), (22, 86, 2), (24, 82, 8)],
-    [(0, 88, 8), (8, 83, 8), (16, 80, 8), (24, 76, 7)],
+    [(0, 76, 10), (10, 74, 2), (12, 72, 4), (16, 76, 14)], [(0, 81, 10), (10, 79, 2), (12, 76, 4), (16, 77, 8), (24, 76, 6)],
+    [(0, 77, 10), (10, 76, 2), (12, 74, 4), (16, 81, 14)], [(0, 79, 10), (10, 78, 2), (12, 79, 4), (16, 83, 8), (24, 79, 6)],
+    [(0, 84, 10), (10, 83, 2), (12, 81, 4), (16, 76, 14)], [(0, 81, 6), (6, 84, 6), (12, 81, 4), (16, 77, 8), (24, 81, 6)],
+    [(0, 83, 10), (10, 81, 2), (12, 79, 4), (16, 74, 8), (24, 79, 6)], [(0, 76, 6), (6, 79, 6), (12, 83, 4), (16, 88, 15)],
 ]
 
 
 def skyline_hype(rng):
     l = Loop(16)
-    notes = [(i * 32 + s, m - 12, d) for i, p in enumerate(SKYLINE_LEAD) for s, m, d in p]
-    f, g, age = glide(notes, 16, .022, .008, .12, .004, .3, .8, .03)
-    x = pan(sync(f, 1.6 + 1.5 * np.exp(-age / .16), l.n), 0) * .8 + vco(f, l.n, rng, 4, 16, .4, 0, .9)
-    x = np.tanh(ladder(x, 2800 + 8000 * np.exp(-age / .35), .22, 2.0) * 2.4) * g[:, None]
-    l.x += high(x, 280) * .62
-    for at, root, _ in held(SKYLINE):                        # power chords
-        for s, d in ((0, 3), (3, 3), (6, 2), (16, 3), (19, 3), (22, 2), (28, 2), (30, 2)):
-            n = int(d * .8 * STEP)
-            y = sum(vco(hz(root + 12 + m), n, rng, 3, 14, 0, 0, 1) for m in (0, 7, 12))
-            y = np.tanh(ladder(np.tanh(y), 1100 + 8000 * decay(n, .12), .2, 1.4) * 2.2)
-            l.add(fade(high(y, 160) * adsr(n, .002, .3, .7, .02)[:, None]), at + s, .42)
-    for bar in range(0, 16, 4):
-        l.add(cymbal(rng, .5, 380, 3600, 1), bar * 16, .6)
-    ducked(l, .5)
-    return l.send(echo_ir(STEP * 3, .42, 4), .16).send(room(1.6, rng, 6000), .03)
+    notes = [(i * 32 + s, m, d) for i, p in enumerate(SKYLINE_LEAD) for s, m, d in p]
+    f, g, age = glide(notes, 16, .045)
+    x = vco(f, l.n, rng, 3, 10, .5, 0, .6)
+    x = ladder(x, 2400 + 7000 * np.exp(-age / .4), .22, 1.2) * g[:, None]
+    l.x += high(x, 240) * .9
+    for at, root, chord in held(SKYLINE):                   # brass stabs under it
+        for s in (0, 6, 12, 16, 22, 27):
+            n = int(2.4 * STEP)
+            y = sum(vco(hz(m), n, rng, 2, 10, .3, 0, .9) for m in chord[:3] + [chord[0] + 12]) / 2
+            y = ladder(y, 500 + 7500 * np.minimum(1, clock(n) / .012) * decay(n, .15), .2, .9)
+            l.add(fade(high(y, 200) * adsr(n, .003, .2, .4, .05)[:, None]), at + s, .55)
+    for bar in (0, 8):
+        l.add(cymbal(rng, .55, 420, 4200), bar * 16, .7)
+    ducked(l, .28)
+    return l.send(echo_ir(STEP * 3, .5, 5), .26).send(room(2.4, rng, 6500), .035)
 
 
-# Undertow: a broken beat and a bass that talks.
+# Undertow: the side streets. An electro beat with holes in it.
 
 def undertow_atmos(rng):
     l = Loop(16)
-    for at, root, up in held(UNDERTOW):
-        n = 2 * BAR + frames(.9)
-        t = clock(n)
-        for m in (root + 12, root + 19, root + 24, 72 if up != 1 else 74):
-            x = vco(hz(m), n, rng, 3, 22, .3, 0, 1, 9)              # badly out of tune, on purpose
-            x = low(x, 500 + 700 * np.sin(np.pi * np.arange(n) / n) ** 2, 1.1)
-            l.add(high(x, 120) * adsr(n, .8, 1, 1, .9)[:, None], at, .4)
-        ring = sine(hz(root + 36), n) * sine(hz(root + 36) * 1.06, n) * (np.sin(np.pi * t / t[-1]) ** 4)
-        l.add(pan(ring, rng.uniform(-.6, .6)), at, .10)
-    for k in range(6):                                    # breaths that run backwards
-        n = frames(1.4)
+    for at, root, chord in held(UNDERTOW):
+        n = 2 * BAR + frames(1.2)
+        for m in chord:
+            x = vco(hz(m), n, rng, 2, 13, .5, 0, .9, 5)
+            x = low(x, 800 + 1100 * np.sin(np.pi * np.arange(n) / n) ** 2, .9)
+            l.add(high(x, 160) * adsr(n, .7, 1, 1, 1.2)[:, None], at, .5)
+        x = sine(hz(chord[-1] + 12), n, 0, .8 * sine(hz(chord[-1] + 12) * 2, n))       # a thin glass string on top
+        l.add(pan(x * adsr(n, 1.4, 1, 1, 1.2), rng.uniform(-.5, .5)), at, .10)
+    for k in range(6):                                    # tyres on a wet road
+        n = frames(3.2)
         p = np.arange(n) / n
-        x = band(noise(n, rng), 500 + 2200 * p, 2.5) * (p ** 3)[:, None]
-        l.add(fade(x, r=.03), k * 43 + 9, .55)
-    ducked(l, .30, 8, .4)
-    return l.send(room(4.5, rng, 3000), .06)
+        x = band(noise(n, rng, False), 500 + 900 * np.sin(np.pi * p), .9) * np.sin(np.pi * p) ** 2
+        side = np.clip(2 * p - 1, -1, 1) * (-1) ** k
+        l.add(np.stack([x * (1 - side) / 2, x * (1 + side) / 2], 1), k * 42 + 5, .75)
+    l.x = chorus(l.x, .4, 1.4, 1.0)
+    ducked(l, .22, 8, .4)
+    return l.send(room(3.6, rng, 4000), .055)
 
 
-# step, up, length, wobbles per sixteenth, vowel
-TALK = [[(0, 0, 2, 1, 0), (2, 0, 1, 1, 0), (3, 12, 1, 1, 2), (6, 0, 2, 2, 1), (9, 0, 1, 1, 0), (10, 1, 2, 1, 2), (13, 0, 3, 3, 1)],
-        [(0, 0, 2, 1, 0), (2, 0, 1, 1, 0), (3, 12, 1, 1, 2), (6, 3, 2, 2, 2), (8, 0, 1, 1, 0), (10, 6, 2, 2, 1), (12, 5, 1, 1, 1), (13, 3, 1, 1, 2), (14, 1, 2, 4, 0)]]
-VOWELS = [(320, 800), (640, 1180), (480, 1900)]
+# step, up, length
+SLINK = [[(0, 0, 2.5), (3, 0, 1), (6, 12, 1), (7, 10, 1), (8, 0, 1.5), (11, 0, 1), (13, 7, 1), (14, 10, 2)],
+         [(0, 0, 2.5), (3, 0, 1), (6, 12, 1), (7, 15, 1), (8, 12, 1.5), (10, 10, 1), (11, 7, 1), (13, 3, 1), (14, 0, 1), (15, -2, 1)]]
 
 
 def undertow_bass(rng):
     l = Loop(16)
     for at, root, _ in held(UNDERTOW):
-        for bar, part in enumerate(TALK):
-            for s, up, length, rate, vowel in part:
-                n = int(length * STEP * .94)
-                f = hz(root + up) * (1 + .5 * np.exp(-clock(n) / .008))
-                wob = .5 + .5 * np.cos(2 * np.pi * rate * np.arange(n) / (STEP * length))
-                x = vco(f, n, rng, 4, 18, .4, 0, .8) + stereo(sync(f, 1.5 + 2.5 * wob, n, rng.random())) * .8
-                x = np.tanh(x * 1.6)
-                a, b = VOWELS[vowel]
-                x = ladder(x, 250 + 3800 * wob ** 2, .4, 2.2) + band(x, a * (.7 + .5 * wob), 5) * .7 + band(x, b * (.7 + .5 * wob), 6) * .6
-                x = low(np.tanh(high(x, 110) * 2.6), 8500) * .62 + stereo(np.tanh(sine(f, n) * 1.5)) * .58
-                l.add(fade(x * adsr(n, .003, .4, .85, .015)[:, None], r=.01), at + bar * 16 + s)
-    return ducked(l, .35, 8, .25)
+        for bar, part in enumerate(SLINK):
+            for s, up, length in part:
+                n = int(length * STEP * .92)
+                f = hz(root + up) * (1 + .03 * np.exp(-clock(n) / .02))
+                x = vco(f, n, rng, 2, 7, .7, .25, 0).mean(1) + sine(f, n, 0, 2.6 * decay(n, .06) * sine(f, n)) * .7
+                x = ladder(x, 280 + (5600 if up > 6 else 3400) * decay(n, .13), .55, 1.8)
+                x = np.tanh(x * 1.8) * .8 + sine(f if up < 12 else f / 2, n) * .5
+                l.add(fade(x * adsr(n, .002, .3, .65, .02), r=.012), at + bar * 16 + s, .9)
+    return ducked(l, .30, 8, .3)
 
 
 def undertow_beat(rng):
-    l, hall = Loop(8), Loop(8)
-    k = thud(210, 48, .020, .11, .045, 1.0, 3.6)
-    s1 = np.tanh(smack(rng, 184, .12, 1.0, 10500, 3.2) * 1.2)
-    ghost = smack(rng, 240, .03, .5, 8000, 2.5)
+    l, plate = Loop(8), Loop(8)
+    k, s1 = thud(160, 49, .022, .13, .04, .7, 2.0), smack(rng, 188, .10, .9, 9500)
+    claps = band(noise(frames(.2), rng), 1400, 1.0) * decay(frames(.2), .04)[:, None] * 1.8
     for bar in range(8):
         a = bar * 16
-        for s in ([0, 3, 10] if bar % 2 == 0 else [0, 6, 7, 10]):
-            l.add(k, a + s, 1.0 if s in (0, 10) else .85)
+        for s in ([0, 3, 10] if bar % 2 == 0 else [0, 6, 10, 13]):
+            l.add(k, a + s, 1.0 if s in (0, 10) else .8)
         for s in (4, 12):
-            hall.add(s1, a + s, .85)
-        for s, g in ((7, .20), (9, .26), (15, .24)):
-            l.add(ghost, a + s, g)
+            l.add(s1, a + s, .7)
+            plate.add(s1, a + s, 1)
+            l.add(fade(claps), a + s, .5)
+        if bar % 2:
+            plate.add(drumtom(48, rng, .12), a + 7, .5)
         if bar % 4 == 3:
-            for s, g in ((13, .35), (14, .5), (14.5, .45), (15, .65), (15.5, .6)):
-                hall.add(s1[:frames(.09)], a + s, g)
-    hall.send(gated(.20, rng, 6500), .09)
-    l.x = np.tanh((l.x + hall.x) * 1.15)
+            for i, (s, m) in enumerate(((10, 60), (11, 57), (13, 52), (14, 48), (15, 45))):
+                x = drumtom(m, rng)
+                l.add(x, a + s, .7)
+                plate.add(x, a + s, .5)
+    l.x += convolve(plate.x, gated(.22, rng, 6500), circular=True) * .10
     return l
 
 
 def undertow_tops(rng):
     l = Loop(8)
     for s in range(128):
-        late = .14 if s % 2 else 0
-        l.add(pan(cymbal(rng, .014 if s % 8 != 6 else .12, 560, 6200, 2).mean(1), .3 * (-1) ** s), s + late, [.6, .3, .46, .36][s % 4] * rng.uniform(.8, 1.15))
-        if s % 32 in (5, 14, 21, 30):
-            l.add(pan(clank(rng, [300, 455, 365, 610][s % 4], .07).mean(1), .8 * (-1) ** (s // 5)), s, .34)
-        if s % 64 in (24, 25, 26, 27, 56, 58, 59):         # a dial tone falls over
-            m = int(STEP * .8)
-            l.add(pan(fade(crushed(pulse(hz(81 + (s % 5) * 3), m, .5) * decay(m, .03), 9, 3)), rng.uniform(-1, 1)), s, .16)
-    return l.send(room(.6, rng, 6500), .025)
+        late = .12 if s % 2 else 0
+        l.add(pan(cymbal(rng, .015 if s % 8 != 6 else .10).mean(1), .3 * (-1) ** s), s + late, [.7, .3, .55, .4][s % 4] * rng.uniform(.8, 1.12))
+        if s % 16 in (2, 5, 10, 13):                       # the cowbell of a cheap drum machine
+            n = frames(.16)
+            x = band(pulse(562, n, .5) + pulse(845, n, .5), 1700, 1.2) * decay(n, .035)
+            l.add(pan(fade(x), .55 * (-1) ** (s // 5)), s, .26)
+    return l.send(echo_ir(STEP * 3, .35, 3), .10).send(room(.6, rng, 8000), .02)
 
 
 def undertow_arp(rng):
     l = Loop(16)
-    cell = [0, 7, 12, 3, 10]
-    for at, root, up in held(UNDERTOW):
+    for at, _, chord in held(UNDERTOW):
+        keys = [chord[0], chord[2], chord[1] + 12, chord[3], chord[2] + 12]
         for i, s in enumerate(range(0, 32, 3)):            # threes over four
-            n = int(2.4 * STEP)
-            m = 69 + cell[i % 5] + (up if up in (1, 3) and cell[i % 5] in (0, 12) else 0)
-            x = sync(hz(m) / 2, 3.2 + 1.8 * decay(n, .07) + np.sin(2 * np.pi * (at + s) / 256), n)
-            x = ladder(x * (1 + .5 * sine(hz(m) * 1.41, n)), 700 + 5200 * decay(n, .10), .5, 1.6)
-            l.add(pan(fade(np.tanh(x * 1.8) * decay(n, .12), r=.02), .6 * (-1) ** i), at + s, .95)
-            l.add(pan(fade(np.tanh(x * 1.8) * decay(n, .05), r=.02), -.6 * (-1) ** i), at + s + 1, .4)
-    l.x = high(l.x, 240)
-    ducked(l, .30, 8, .4)
-    return l.send(echo_ir(STEP * 4, .5, 5), .30).send(room(2.2, rng, 4500), .035)
+            n = int(2.6 * STEP)
+            x = vco(hz(keys[i % 5] + 12), n, rng, 2, 8, .8, 0, .3, 2).mean(1)
+            x = ladder(x, 800 + (3200 + 2200 * np.sin(np.pi * (at + s) / 256)) * decay(n, .16), .5, 1.0) * decay(n, .20)
+            l.add(pan(fade(x, r=.03), .5 * (-1) ** i), at + s, .95)
+            l.add(pan(fade(x, r=.03), -.5 * (-1) ** i), at + s + 1.5, .30)
+    l.x = chorus(l.x, .7, 1, .8)
+    ducked(l, .22, 8, .4)
+    return l.send(echo_ir(STEP * 4, .5, 6), .36).send(room(2.4, rng, 5500), .035)
 
 
 UNDERTOW_LEAD = [
-    [(0, 76, 3), (3, 75, 3), (6, 76, 2), (8, 81, 6), (16, 79, 3), (19, 76, 3), (22, 75, 2), (24, 72, 7)],
-    [(0, 76, 3), (3, 75, 3), (6, 76, 2), (8, 84, 6), (16, 82, 3), (19, 81, 3), (22, 76, 2), (24, 81, 7)],
-    [(0, 77, 3), (3, 76, 3), (6, 77, 2), (8, 84, 6), (16, 81, 3), (19, 77, 3), (22, 76, 2), (24, 72, 7)],
-    [(0, 77, 3), (3, 82, 3), (6, 86, 2), (8, 82, 6), (16, 77, 3), (19, 74, 3), (22, 77, 2), (24, 82, 7)],
-    [(0, 88, 3), (3, 87, 3), (6, 88, 2), (8, 81, 6), (16, 84, 3), (19, 81, 3), (22, 79, 2), (24, 76, 7)],
-    [(0, 79, 3), (3, 84, 3), (6, 88, 2), (8, 91, 6), (16, 88, 3), (19, 84, 3), (22, 83, 2), (24, 79, 7)],
-    [(0, 82, 3), (3, 86, 3), (6, 89, 2), (8, 86, 6), (16, 82, 3), (19, 81, 3), (22, 77, 2), (24, 74, 7)],
-    [(0, 76, 3), (3, 80, 3), (6, 83, 2), (8, 88, 6), (16, 86, 3), (19, 83, 3), (22, 80, 2), (24, 76, 7)],
+    [(0, 76, 3), (3, 79, 3), (6, 81, 8), (16, 79, 3), (19, 76, 3), (22, 74, 9)], [(0, 74, 3), (3, 76, 3), (6, 79, 8), (16, 76, 3), (19, 74, 3), (22, 71, 9)],
+    [(0, 72, 3), (3, 76, 3), (6, 81, 8), (16, 84, 3), (19, 81, 3), (22, 77, 9)], [(0, 77, 3), (3, 81, 3), (6, 86, 8), (16, 84, 3), (19, 81, 3), (22, 82, 9)],
+    [(0, 88, 3), (3, 86, 3), (6, 84, 8), (16, 81, 3), (19, 79, 3), (22, 76, 9)], [(0, 86, 3), (3, 84, 3), (6, 83, 8), (16, 79, 3), (19, 83, 3), (22, 86, 9)],
+    [(0, 84, 3), (3, 81, 3), (6, 77, 8), (16, 81, 3), (19, 84, 3), (22, 86, 9)], [(0, 83, 3), (3, 79, 3), (6, 76, 8), (16, 79, 3), (19, 83, 3), (22, 88, 9)],
 ]
 
 
 def undertow_hype(rng):
     l = Loop(16)
-    notes = [(i * 32 + s, m - 12, d) for i, p in enumerate(UNDERTOW_LEAD) for s, m, d in p]
-    f, g, age = glide(notes, 16, .035, .010, .10, .004, .35, .8, .03)
-    talk = .5 + .5 * np.cos(2 * np.pi * age / (STEP * 2 / SR))
-    x = vco(f, l.n, rng, 4, 20, .5, 0, .9) + pan(sync(f, 1.4 + 1.8 * talk, l.n), 0) * .8
-    x = np.tanh(ladder(x, 1500 + 6500 * talk * np.exp(-age / .8), .35, 2.0) * 2.2) * g[:, None]
-    l.x += high(x, 260) * .62
-    for at, root, _ in held(UNDERTOW):                    # torn chords around the snare
-        for s, d in ((0, 2), (3, 1), (10, 2), (16, 2), (22, 1), (23, 1), (26, 2), (30, 2)):
-            n = int(d * .85 * STEP)
-            y = np.tanh(sum(vco(hz(root + 12 + m), n, rng, 3, 18, 0, 0, 1) for m in (0, 7, 12)))
-            y = np.tanh(ladder(y, 900 + 8000 * decay(n, .10), .3, 1.6) * 2.4)
-            l.add(fade(high(y, 160) * adsr(n, .002, .3, .7, .015)[:, None]), at + s, .42)
-    for bar in (0, 4, 8, 12):
-        l.add(cymbal(rng, .55, 350, 3400, 1.2), bar * 16, .55)
-    ducked(l, .30, 8, .35)
-    return l.send(echo_ir(STEP * 3, .45, 5), .20).send(room(1.9, rng, 5500), .03)
+    notes = [(i * 32 + s, m, d) for i, p in enumerate(UNDERTOW_LEAD) for s, m, d in p]
+    f, g, age = glide(notes, 16, .040, .007, .20, .006, .4, .8, .05)
+    talk = 1.7 + 1.5 * np.exp(-age / .22)
+    x = vco(f, l.n, rng, 3, 10, .4, 0, .6) + pan(sync(f, talk, l.n), 0) * .55         # half string machine, half throat
+    l.x += high(ladder(x, 2000 + 7000 * np.exp(-age / .45), .28, 1.2) * g[:, None], 240) * .9
+    for at, root, chord in held(UNDERTOW):
+        for s, d in ((3, 1.5), (6, 2.5), (14, 1.5), (19, 1.5), (22, 2.5), (30, 1.5)):
+            n = int(d * STEP)
+            y = sum(vco(hz(m), n, rng, 2, 10, .3, 0, .9) for m in chord + [chord[0] + 12]) / 2.2
+            y = ladder(y, 500 + 7500 * np.minimum(1, clock(n) / .010) * decay(n, .13), .25, 1.0)
+            l.add(fade(high(y, 200) * adsr(n, .003, .2, .5, .04)[:, None]), at + s, .60)
+    for bar in (0, 8):
+        l.add(cymbal(rng, .55, 420, 4200), bar * 16, .7)
+    ducked(l, .22, 8, .4)
+    return l.send(echo_ir(STEP * 3, .5, 5), .26).send(room(2.4, rng, 6000), .035)
 
 
-# Kernel: the machine room.
+# Kernel: the chase. The sequencer never lifts its foot.
 
 def kernel_atmos(rng):
     l = Loop(16)
-    for at, root, up in held(KERNEL):
-        n = 2 * BAR + frames(.4)
-        for m in (root + 12, root + 19, root + 24):
-            x = np.tanh(vco(hz(m), n, rng, 3, 15, .4, 0, 1, 5) * 1.5)
-            l.add(high(low(x, 620, 1.2), 110) * adsr(n, .15, 1, 1, .4)[:, None], at, .4)
-        x = band(noise(n, rng), 1400, 1.5)                 # steam, cut into eighths
-        chop = np.where((np.arange(n) // (STEP * 2)) % 2 == 1, 1.0, .12)
-        l.add(x * np.convolve(chop, np.ones(300) / 300, "same")[:, None] * adsr(n, .02, 1, 1, .4)[:, None], at, .30)
-    for k in range(7):                                    # doors, far away
-        l.add(pan(low(clank(rng, 110 + 24 * (k % 3), .35).mean(1), 1500), rng.uniform(-.9, .9)), k * 37 + 5, .55)
-    ducked(l, .5)
-    return l.send(room(3.6, rng, 3400), .06)
+    for at, root, chord in held(KERNEL):
+        n = 2 * BAR + frames(.5)
+        for m in chord:
+            x = vco(hz(m), n, rng, 3, 14, .4, 0, 1, 4)
+            x = low(x, 1200 + 900 * np.sin(2 * np.pi * np.arange(n) / (BAR / 2)), 1.0)      # the filter breathes with the beat
+            l.add(high(x, 180) * adsr(n, .06, 1, 1, .5)[:, None], at, .45)
+    for k in range(4):                                    # sirens in the mirror
+        n = frames(4.0)
+        t = clock(n)
+        x = ladder(vco(hz(76) * 2 ** (.22 * np.sin(2 * np.pi * .5 * t)), n, rng, 2, 10, .4), 1700, .4) * (np.sin(np.pi * t / 4) ** 2)[:, None]
+        l.add(x, 40 + k * 64, .16)
+    l.x = chorus(l.x, .6, 1.1, 1.0)
+    ducked(l, .45)
+    return l.send(room(2.6, rng, 4500), .045)
 
 
-HAMMER = [0, 0, 12, 0, 0, 0, 12, 0, 0, 0, 12, 0, 0, 10, 12, 0]
+CHASE = [0, 0, 12, 0, 0, 12, 0, 0, 12, 0, 0, 12, 0, 10, 12, 7]
 
 
 def kernel_bass(rng):
     l = Loop(16)
     for at, root, _ in held(KERNEL):
         for s in range(32):
-            if s % 4 == 0:
-                continue
-            up = HAMMER[s % 16] if s < 28 else [0, 1, 3, 1][s % 4]
-            n = int(.82 * STEP)
-            f = hz(root + up)
-            x = vco(f, n, rng, 2, 9, .8, 0, .3).mean(1) + sine(f, n, 0, 3.5 * decay(n, .03) * sine(f * 2, n)) * .8
-            x = ladder(x, 420 + (7000 if up == 12 else 3600) * decay(n, .05), .5, 3.0)
-            x = np.tanh(high(x, 100) * 3.6) * .62
-            x = low(x, 8500) + np.tanh(sine(f if up != 12 else f / 2, n) * 1.8) * .62
-            l.add(fade(x * adsr(n, .002, .10, .55, .012), r=.008), at + s, [0, .85, 1.0, .9][s % 4])
-    return ducked(l, .6, 4, .45)
+            up = CHASE[s % 16]
+            for half, g in ((0, 1.0), (.5, .55)):           # every sixteenth is struck twice
+                n = int(.44 * STEP)
+                f = hz(root + up)
+                x = vco(f, n, rng, 2, 7, .5, 0, 0).mean(1)
+                sweep = .5 - .5 * np.cos(2 * np.pi * (at + s) / 128)
+                x = ladder(x, 320 + (2600 + 4800 * sweep) * (1.25 if up else 1) * decay(n, .045), .48, 1.9)
+                x = np.tanh(x * 1.9) * .8 + sine(hz(root), n) * .45
+                l.add(fade(x * adsr(n, .002, .10, .6, .010), r=.006), at + s + half, g * (.85 + .15 * (s % 4 == 2)))
+    return ducked(l, .60, 4, .5)
 
 
 def kernel_beat(rng):
-    l, hall = Loop(8), Loop(8)
-    k = thud(260, 46, .017, .10, .05, 1.6, 6.0)
-    c = np.tanh(smack(rng, 205, .08, .35, 12000, 4) * 1.3)
-    plate = clank(rng, 260, .14)
+    l, plate = Loop(8), Loop(8)
+    k, s1 = thud(180, 50, .018, .10, .04, .9, 2.6), smack(rng, 204, .11, .9, 10500, 2.4)
     for bar in range(8):
         a = bar * 16
-        for s in (0, 4, 8, 12):
-            l.add(k, a + s)
-            hall.add(k, a + s, .30)
+        for s in [0, 4, 8, 12] + ([7] if bar % 2 else []) + ([14] if bar % 4 == 2 else []):
+            l.add(k, a + s, 1.0 if s % 4 == 0 else .7)
         for s in (4, 12):
-            l.add(c, a + s, 1.0)
-        l.add(plate, a + (7 if bar % 2 else 11), .30)
+            l.add(s1, a + s, .8)
+            plate.add(s1, a + s, 1)
+        if bar % 2:
+            for s, m in ((10, 55), (11, 50)):
+                plate.add(drumtom(m, rng, .12), a + s, .5)
         if bar % 4 == 3:
-            for s in (13, 14, 15):
-                l.add(k, a + s, .7)
-    rumble = hall.send(room(.9, rng, 700, .02, 38), .09).x
-    l.x = np.tanh((l.x + rumble * pump(l.n, .85)) * 1.2)
+            for i in range(8):                             # snare roll into the next four
+                l.add(s1[:frames(.10)], a + 12 + i / 2, .25 + .06 * i)
+    l.x += convolve(plate.x, gated(.20, rng, 7500), circular=True) * .11
     return l
 
 
@@ -412,176 +391,168 @@ def kernel_tops(rng):
     l = Loop(8)
     for s in range(128):
         if s % 4 == 2:
-            l.add(cymbal(rng, .11, 640, 6000, 2.5), s, .85)
-        l.add(cymbal(rng, .010, 700, 7500, 2), s, [.5, .4, .3, .45][s % 4])
-        if s % 16 in (3, 6, 9, 14):
-            l.add(pan(clank(rng, 740 if s % 32 < 16 else 880, .03).mean(1), .6 * (-1) ** (s // 3)), s, .30)
-        if s % 32 in (15, 31):
-            m = STEP
-            z = crushed(noise(m, rng), 5, 3) * np.where((np.arange(m) // (m // 4)) % 2, 0, 1)[:, None]
-            l.add(fade(high(z, 1800)), s, .35)
-    return l.send(room(.4, rng, 8000), .02)
-
-
-ACID = [(0, 1), (12, 0), (0, 0), (3, 1), (0, 0), (12, 1), (10, 0), (0, 0), (1, 1), (0, 0), (15, 1), (12, 0), (0, 0), (13, 1), (12, 0), (3, 0)]
+            l.add(cymbal(rng, .085, 540), s, .75)
+        l.add(pan(cymbal(rng, .013).mean(1), .25 * (-1) ** s), s, [.6, .42, .3, .46][s % 4] * rng.uniform(.9, 1.1))
+        l.add(pan(high(noise(frames(.05), rng, False), 6500) * decay(frames(.05), .012), -.4), s + .5, .22)
+        if s % 32 in (6, 14, 22, 27, 30):
+            l.add(pan(drumtom(72 - (s % 32) // 6, rng, .05).mean(1), .6 * (-1) ** (s // 4)), s, .24)
+    return l.send(room(.4, rng, 8500), .02)
 
 
 def kernel_arp(rng):
-    """The acid line, one voice from start to end, through a filter close to screaming."""
     l = Loop(16)
-    n = l.n
-    f, c, g = np.empty(n), np.empty(n), np.empty(n)
-    last = hz(57.0)
-    for s in range(256):
-        a = s * STEP
-        t = clock(STEP)
-        up, accent = ACID[(s * 3) % 16 if s % 64 >= 48 else s % 16]
-        to = hz(57 + up)
-        slide = s % 16 in (6, 11, 14)
-        f[a:a + STEP] = to + (last - to) * np.exp(-t / (.03 if slide else .001))
-        sweep = .5 - .5 * np.cos(2 * np.pi * s / 128)
-        c[a:a + STEP] = 420 + 1300 * sweep + (2200 + 4200 * accent) * (.4 + .6 * sweep) * np.exp(-t / (.10 if accent else .05))
-        g[a:a + STEP] = (.7 + .3 * accent) * adsr(STEP, .002, .15, .55, .001 if slide else .02)
-        last = to
-    raw = saw(f, n) * .8 + pulse(f, n, .5) * .4
-    pad = SR // 2
-    x = ladder(np.concatenate([raw[-pad:], raw]), np.concatenate([c[-pad:], c]), .86, 1.6)[pad:]
-    x = np.tanh(x * 4.5) * g
-    l.x = circular(stereo(x), lambda y: high(y, 200)) * pump(n, .35)
-    return l.send(echo_ir(STEP * 3, .5, 5), .24).send(room(1.3, rng, 5000), .02)
+    order = [0, 2, 4, 5, 4, 2, 1, 3, 5, 3, 1, 2, 4, 5, 3, 1]
+    for at, _, chord in held(KERNEL):
+        keys = chord + [chord[0] + 12, chord[1] + 12]
+        for s in range(32):
+            n = int(.95 * STEP)
+            sweep = .5 - .5 * np.cos(2 * np.pi * (at + s) / 128)
+            m = hz(keys[order[s % 16]] + 12)
+            x = vco(m, n, rng, 1, 0, .7, 0, 0, 2).mean(1) + sync(m, 1.4 + 1.6 * sweep + .8 * decay(n, .04), n) * .6
+            x = ladder(x, 900 + (2400 + 6000 * sweep) * decay(n, .09), .5, 1.2)
+            l.add(pan(fade(x * decay(n, .09), r=.012), .4 * (-1) ** (s // 2)), at + s, 1.0 if s % 3 == 0 else .7)
+    l.x = chorus(l.x, .8, .7, .6)
+    ducked(l, .35)
+    return l.send(echo_ir(STEP * 3, .5, 5), .32).send(room(1.5, rng, 6500), .022)
+
+
+KERNEL_LEAD = [
+    [(0, 81, 2), (2, 81, 2), (4, 84, 2), (6, 81, 2), (8, 88, 6), (14, 86, 2), (16, 84, 4), (20, 83, 4), (24, 81, 7)],
+    [(0, 81, 2), (2, 81, 2), (4, 84, 2), (6, 81, 2), (8, 91, 6), (14, 88, 2), (16, 86, 4), (20, 84, 4), (24, 88, 7)],
+    [(0, 81, 2), (2, 84, 2), (4, 89, 4), (8, 88, 4), (12, 84, 4), (16, 81, 6), (22, 84, 2), (24, 77, 7)],
+    [(0, 79, 2), (2, 83, 2), (4, 86, 4), (8, 91, 4), (12, 86, 4), (16, 83, 6), (22, 86, 2), (24, 79, 7)],
+    [(0, 93, 6), (6, 91, 2), (8, 88, 4), (12, 84, 4), (16, 88, 4), (20, 84, 4), (24, 81, 7)],
+    [(0, 91, 6), (6, 88, 2), (8, 84, 4), (12, 79, 4), (16, 84, 4), (20, 88, 4), (24, 91, 7)],
+    [(0, 89, 6), (6, 86, 2), (8, 81, 4), (12, 77, 4), (16, 81, 4), (20, 86, 4), (24, 89, 7)],
+    [(0, 88, 4), (4, 83, 4), (8, 86, 4), (12, 83, 4), (16, 88, 2), (18, 86, 2), (20, 88, 2), (22, 91, 2), (24, 91, 7)],
+]
 
 
 def kernel_hype(rng):
     l = Loop(16)
-    riffs = [[(0, 69, 3), (3, 69, 3), (6, 72, 2), (8, 69, 6), (16, 70, 3), (19, 69, 3), (22, 67, 2), (24, 69, 7)],
-             [(0, 69, 3), (3, 69, 3), (6, 76, 2), (8, 75, 6), (16, 74, 3), (19, 72, 3), (22, 70, 2), (24, 69, 7)]]
-    for i, (at, root, up) in enumerate(held(KERNEL)):
-        for s, note, length in riffs[i % 2]:
-            n = int(length * STEP * .95)
-            bend = hz(note + (up if up in (1, 3) else 0) - 9 * decay(n, .04))        # the hoover falls into its note
-            x = vco(bend, n, rng, 5, 22, .6, .4, 1) + pan(sync(bend, 1.5 + 1.2 * decay(n, .15), n), 0) * .7
-            x = np.tanh(ladder(np.tanh(x), 1400 + 7500 * decay(n, .25), .3, 1.8) * 2.4)
-            l.add(fade(high(x, 220) * adsr(n, .004, .4, .75, .04)[:, None]), at + s, .55)
-        n = 2 * BAR                                       # the alarm of the building itself
-        t = np.arange(n) / n
-        x = ladder(vco(hz(81 + 7 * np.abs(2 * ((t * 4) % 1) - 1)), n, rng, 2, 10, .5), 2600, .4, 1.6)
-        l.add(fade(high(x, 500), a=.01, r=.01), at, .10 if i % 2 else .05)
-    for s in range(2, 256, 4):
-        l.add(cymbal(rng, .16, 420, 4500, 2), s, .28)
+    notes = [(i * 32 + s, m - 12, d) for i, p in enumerate(KERNEL_LEAD) for s, m, d in p]
+    f, g, age = glide(notes, 16, .020, .007, .16, .004, .35, .8, .03)
+    x = vco(f, l.n, rng, 3, 12, .5, 0, .8) + vco(f * 2, l.n, rng, 2, 9, 0, 0, .8) * .45
+    l.x += high(np.tanh(ladder(x, 2600 + 8000 * np.exp(-age / .35), .22, 1.4) * 1.5) * g[:, None], 240) * .8
+    for at, root, chord in held(KERNEL):
+        for s in (0, 3, 6, 8, 11, 14, 16, 19, 22, 24, 27, 30):
+            n = int(1.6 * STEP)
+            y = sum(vco(hz(m), n, rng, 2, 11, .3, 0, .9) for m in chord + [chord[0] + 12]) / 2.2
+            y = ladder(y, 500 + 8000 * np.minimum(1, clock(n) / .008) * decay(n, .10), .2, 1.1)
+            l.add(fade(high(y, 220) * adsr(n, .003, .15, .4, .03)[:, None]), at + s, .50)
     for bar in (0, 4, 8, 12):
-        l.add(cymbal(rng, .5, 370, 3600, 1.4), bar * 16, .6)
-    ducked(l, .5)
-    return l.send(echo_ir(STEP * 3, .4, 4), .15).send(room(1.5, rng, 6000), .03)
+        l.add(cymbal(rng, .5, 420, 4200), bar * 16, .6)
+    ducked(l, .35)
+    return l.send(echo_ir(STEP * 3, .45, 4), .22).send(room(2.0, rng, 6500), .03)
 
 
 # Warden: half time and huge. For bosses.
 
 def warden_atmos(rng):
     l = Loop(16)
-    for at, root, up in held(WARDEN):
-        n = 2 * BAR + frames(1.0)
-        top = 72 if up not in (1, -5) else 74 if up == 1 else 71
-        for m in (root + 12, root + 19, root + 24, top):       # men's voices, too many of them
-            x = vco(hz(m), n, rng, 4, 17, 0, 0, 1, 7)
-            sung = sum(band(x, h, 5) * g for h, g in ((330, 1), (700, .9), (2450, .4)))
-            l.add(sung * adsr(n, .35, 1, 1, 1.0)[:, None], at, .55)
-        x = np.tanh(vco(hz(root), n, rng, 3, 14, .4, 0, .6) * 1.8)
-        l.add(low(high(x, 70), 360) * adsr(n, .1, 1, 1, 1.0)[:, None], at, .5)
-    ducked(l, .25, 8, .4)
-    return l.send(room(4.8, rng, 3400), .07)
+    for at, root, chord in held(WARDEN):
+        n = 2 * BAR + frames(1.2)
+        t = clock(n)
+        for m in [root + 12, root + 19] + chord[1:]:           # an organ in an empty stadium
+            x = vco(hz(m), n, rng, 2, 12, .6, .3, .9, 4)
+            x = low(x, 700 + 1400 * np.exp(-t / 1.2), .9)
+            l.add(high(x, 110) * adsr(n, .05, 2, .8, 1.1)[:, None], at, .4)
+        x = np.tanh(vco(hz(root), n, rng, 3, 13, 0, 0, .7) * 1.4)
+        l.add(low(high(x, 60), 330) * adsr(n, .2, 1, 1, 1.0)[:, None], at, .5)
+    l.x = chorus(l.x, .35, 1.2, .8)
+    ducked(l, .22, 8, .4)
+    return l.send(room(4.2, rng, 4000), .06)
 
 
-# step, up, length: short ones are choked
-CHUG = [(0, 0, 3), (3, 0, .8), (4, 0, .8), (6, 0, 1.6), (8, 0, 3), (11, 0, .8), (12, 1, 1.8), (14, 0, 1.8),
-        (16, 0, 3), (19, 0, .8), (20, 0, .8), (22, 0, .8), (23, 0, .8), (24, 3, 1.8), (26, 1, 1.8), (28, 0, 3.8)]
+# step, up, length
+STOMP = [(0, 0, 1.6), (2, 0, .9), (3, 12, .9), (5, 0, .9), (6, 0, 1.6), (8, 0, 1.6), (10, 12, .9), (11, 0, .9), (13, 0, .9), (14, 1, 1.8),
+         (16, 0, 1.6), (18, 0, .9), (19, 12, .9), (21, 0, .9), (22, 0, 1.6), (24, 7, 1.6), (26, 5, 1.6), (28, 3, 1.6), (30, 1, 1.6)]
 
 
 def warden_bass(rng):
     l = Loop(16)
     for at, root, _ in held(WARDEN):
-        for s, up, length in CHUG:
-            n = int(length * STEP * .95)
+        for s, up, length in STOMP:
+            n = int(length * STEP * .92)
             f = hz(root + up)
-            x = vco(f, n, rng, 4, 14, .4, 0, .6) + vco(f * 1.4983, n, rng, 2, 9, 0, 0, .9) * .55 + stereo(sync(f, 1.5 + decay(n, .1), n)) * .5
-            short = length < 1
-            x = ladder(np.tanh(x * 1.5), 450 + (3000 if short else 6500) * decay(n, .05 if short else .22), .25, 2.6)
-            x = low(np.tanh(high(x, 95) * 3.4), 8000) * .62 + stereo(np.tanh(sine(f, n) * 1.7)) * .60
-            l.add(fade(x * adsr(n, .002, .5, .8, .02)[:, None], r=.012), at + s)
-    return ducked(l, .30, 8, .25)
+            x = vco(f, n, rng, 3, 10, .6, 0, .3) + stereo(sync(f, 1.4 + 1.4 * decay(n, .08), n)) * .4
+            x = ladder(x, 300 + 5600 * decay(n, .12 if length > 1 else .06), .45, 2.2)
+            x = high(np.tanh(x * 2.4), 90) * .66 + stereo(np.tanh(sine(f if up < 12 else f / 2, n) * 1.4)) * .52
+            l.add(fade(x * adsr(n, .002, .3, .7, .02)[:, None], r=.012), at + s)
+    return ducked(l, .30, 8, .3)
 
 
 def warden_beat(rng):
-    l, hall = Loop(8), Loop(8)
-    k = thud(200, 43, .022, .17, .06, 1.1, 4.5, .6)
-    big = np.tanh(smack(rng, 150, .22, 1.2, 9500, 3.2) * 1.2)
-    plate = clank(rng, 180, .22)
+    l, plate = Loop(8), Loop(8)
+    k, big = thud(170, 45, .024, .19, .05, .9, 2.8, .6), smack(rng, 160, .18, 1.1, 9000, 2.6)
     for bar in range(8):
         a = bar * 16
-        for s in ([0, 3, 6, 11] if bar % 2 == 0 else [0, 4, 6, 14]):
+        for s in ([0, 3, 6] if bar % 2 == 0 else [0, 6, 10, 14]):
             l.add(k, a + s, 1.0 if s == 0 else .85)
-        hall.add(big, a + 8, 1.0)
-        hall.add(plate, a + 8, .30)
-        if bar % 4 == 1:
-            hall.add(plate, a + 14, .35)
-        if bar % 4 == 3:                                   # both feet, then the whole rack
-            for s in range(10, 16):
-                l.add(k, a + s, .62)
-            for i, s in enumerate((12, 13, 14, 15)):
-                hall.add(drumtom(50 - 3 * i, rng, .2), a + s, .8)
-    hall.send(gated(.42, rng, 5500), .10).send(room(1.6, rng, 4500), .03)
-    l.x = np.tanh((l.x + hall.x) * 1.15)
+        l.add(big, a + 8, .85)
+        plate.add(big, a + 8, 1.2)
+        if bar % 2:
+            for s, m in ((12, 50), (13, 47)):
+                plate.add(drumtom(m, rng, .2), a + s, .6)
+        if bar % 4 == 3:                                   # all the way round the kit
+            for i, m in enumerate((57, 57, 53, 53, 50, 50, 45, 45)):
+                x = drumtom(m, rng, .2)
+                l.add(x, a + 12 + i / 2, .7)
+                plate.add(x, a + 12 + i / 2, .6)
+    l.x += convolve(plate.x, gated(.42, rng, 6500), circular=True) * .13
     return l
 
 
 def warden_tops(rng):
     l = Loop(8)
     for s in range(128):
-        l.add(cymbal(rng, .013 if s % 4 else .07, 500, 6000, 2), s, [.75, .28, .42, .3][s % 4])
-        if s % 8 == 0:                                     # the clock on the wall
-            l.add(pan(clank(rng, [980, 735][(s // 8) % 2], .035).mean(1), [-.5, .5][(s // 8) % 2]), s, .42)
-        if s % 32 in (11, 27, 30):
-            l.add(pan(clank(rng, 233, .12).mean(1), rng.uniform(-.8, .8)), s, .30)
-    return l.send(room(1.0, rng, 6500), .035)
+        l.add(cymbal(rng, .015 if s % 4 else .06, 500), s, [.8, .3, .5, .34][s % 4])
+        if s % 4 == 0:                                     # the clock
+            n = frames(.08)
+            x = sine(hz([93, 88][(s // 4) % 2]), n, 0, 1.4 * decay(n, .01) * sine(hz(93) * 1.5, n)) * decay(n, .018)
+            l.add(pan(fade(x), [-.5, .5][(s // 4) % 2]), s, .42)
+        if s % 32 in (15, 31):
+            l.add(cymbal(rng, .18, 460, 5500), s, .5)
+    return l.send(room(.9, rng, 7000), .03)
 
 
 def warden_arp(rng):
     l = Loop(16)
-    cell = [12, 0, 13, 0, 12, 0, 7, 0, 12, 0, 15, 0, 13, 12, 7, 6]
-    for at, root, up in held(WARDEN):
-        for s in range(32):                                # machine strings, sawing
-            n = int(.8 * STEP)
-            m = 57 + cell[s % 16] + (up if up in (1, -2) and cell[s % 16] in (0, 12) else 0)
-            x = vco(hz(m), n, rng, 4, 13, .3, 0, .9) + stereo(sync(hz(m), 2 + decay(n, .04), n, rng.random())) * .4
-            x = np.tanh(ladder(x, 1000 + 6500 * decay(n, .06), .3, 1.6) * 1.8) * adsr(n, .003, .07, .4, .02)[:, None]
-            l.add(fade(high(x, 230)), at + s, 1.0 if s % 16 in (0, 2, 6, 10, 12) else .55)
-    return l.send(echo_ir(STEP * 2, .4, 4), .18).send(room(1.8, rng, 5000), .035)
+    for at, root, chord in held(WARDEN):
+        cell = [chord[0], chord[0] + 12, chord[1], chord[0] + 12, chord[2], chord[0] + 12, chord[1], chord[3]]
+        for s in range(32):                                # machine strings
+            n = int(.85 * STEP)
+            x = vco(hz(cell[s % 8] + 12), n, rng, 3, 12, .5, 0, .9)
+            x = ladder(x, 900 + 6200 * decay(n, .07), .35, 1.3) * adsr(n, .003, .08, .4, .02)[:, None]
+            l.add(fade(high(x, 230)), at + s, 1.0 if s % 8 in (0, 3, 6) else .6)
+    l.x = chorus(l.x, .6, .9, .7)
+    return l.send(echo_ir(STEP * 2, .4, 4), .20).send(room(2.0, rng, 5500), .035)
 
 
 WARDEN_LEAD = [
-    [(0, 81, 11), (12, 82, 4), (16, 81, 8), (24, 76, 7)], [(0, 84, 11), (12, 82, 4), (16, 81, 15)],
-    [(0, 81, 11), (12, 84, 4), (16, 89, 8), (24, 84, 7)], [(0, 86, 11), (12, 89, 4), (16, 86, 8), (24, 82, 7)],
-    [(0, 88, 11), (12, 89, 4), (16, 88, 8), (24, 81, 7)], [(0, 86, 11), (12, 83, 4), (16, 79, 8), (24, 86, 7)],
-    [(0, 84, 7), (8, 81, 7), (16, 89, 8), (24, 88, 7)], [(0, 88, 7), (8, 83, 7), (16, 80, 7), (24, 76, 4), (28, 80, 4)],
+    [(0, 81, 11), (12, 83, 4), (16, 84, 8), (24, 76, 7)], [(0, 81, 11), (12, 84, 4), (16, 89, 8), (24, 84, 7)],
+    [(0, 86, 11), (12, 84, 4), (16, 82, 8), (24, 77, 7)], [(0, 79, 11), (12, 83, 4), (16, 88, 15)],
+    [(0, 88, 11), (12, 86, 4), (16, 84, 8), (24, 81, 7)], [(0, 89, 11), (12, 88, 4), (16, 84, 8), (24, 81, 7)],
+    [(0, 86, 7), (8, 89, 7), (16, 94, 8), (24, 89, 7)], [(0, 91, 7), (8, 88, 7), (16, 83, 7), (24, 79, 4), (28, 83, 4)],
 ]
 
 
 def warden_hype(rng):
     l = Loop(16)
     notes = [(i * 32 + s, m - 12, d) for i, p in enumerate(WARDEN_LEAD) for s, m, d in p]
-    f, g, age = glide(notes, 16, .045, .012, .22, .006, .6, .85, .06)
-    x = vco(f, l.n, rng, 4, 15, .5, 0, .9) + vco(f / 2, l.n, rng, 3, 15, 0, 0, .9) * .8 + pan(sync(f, 1.5 + 1.8 * np.exp(-age / .3), l.n), 0) * .7
-    x = np.tanh(ladder(x, 2000 + 7500 * np.exp(-age / .6), .22, 1.8) * 2.2) * g[:, None]
-    l.x += high(x, 200) * .62
-    for at, root, _ in held(WARDEN):
-        for s, d in ((0, 7), (8, 4), (12, 4), (16, 7), (24, 2), (26, 2), (28, 4)):
+    f, g, age = glide(notes, 16, .055, .009, .25, .008, .6, .85, .06)
+    x = vco(f, l.n, rng, 3, 12, .5, 0, .8) + vco(f / 2, l.n, rng, 2, 11, .4, 0, .8) * .6 + vco(f * 2, l.n, rng, 2, 9, 0, 0, .8) * .4
+    l.x += high(np.tanh(ladder(x, 2200 + 7600 * np.exp(-age / .6), .22, 1.4) * 1.5) * g[:, None], 200) * .85
+    for at, root, chord in held(WARDEN):                  # brass, both hands
+        for s, d in ((0, 5), (6, 2), (8, 6), (16, 5), (22, 2), (24, 2), (26, 2), (28, 4)):
             n = int(d * .92 * STEP)
-            y = np.tanh(sum(vco(hz(root + 12 + m), n, rng, 3, 16, 0, 0, 1) for m in (0, 7, 12)))
-            y = np.tanh(ladder(y, 900 + 7500 * decay(n, .28), .2, 1.6) * 2.4)
-            l.add(fade(high(y, 130) * adsr(n, .003, .6, .75, .04)[:, None]), at + s, .45)
-    for bar in range(0, 16, 2):
-        l.add(cymbal(rng, .7, 330, 3200, 1.3), bar * 16, .6)
+            y = sum(vco(hz(m), n, rng, 2, 12, .3, 0, .9) for m in [root + 12, root + 19] + chord) / 2.4
+            y = np.tanh(ladder(y, 450 + 7500 * np.minimum(1, clock(n) / .014) * decay(n, .26), .2, 1.3) * 1.4)
+            l.add(fade(high(y, 130) * adsr(n, .004, .5, .65, .05)[:, None]), at + s, .55)
+    for bar in range(0, 16, 4):
+        l.add(cymbal(rng, .7, 380, 3800), bar * 16, .7)
     ducked(l, .22, 8, .35)
-    return l.send(echo_ir(STEP * 3, .4, 4), .16).send(room(2.4, rng, 5000), .04)
+    return l.send(echo_ir(STEP * 3, .45, 4), .20).send(room(2.8, rng, 5500), .045)
 
 
 def common_danger(rng):
@@ -604,7 +575,7 @@ def common_danger(rng):
 
 
 # Loudness of every layer, in dB RMS, for a full mix with the weight of a mastered track.
-LEVELS = {"atmos": -28.0, "bass": -18.5, "beat": -18.0, "tops": -30.0, "arp": -27.0, "hype": -22.5, "danger": -25.0}
+LEVELS = {"atmos": -26.5, "bass": -19.5, "beat": -19.0, "tops": -31.0, "arp": -27.0, "hype": -22.5, "danger": -25.0}
 SECTORS = ["skyline", "undertow", "kernel", "warden"]
 LAYERS = ["atmos", "bass", "beat", "tops", "arp", "hype"]
 ALL = [f"{s}_{l}" for s in SECTORS for l in LAYERS] + ["common_danger"]

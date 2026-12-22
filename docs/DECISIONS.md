@@ -392,14 +392,14 @@ the first BREACH run shows the verb with a ghost finger, the lessons are in Sett
 - **Made in code, not with Gemini.** A generated track is one finished mix; the documentation mentions no
   stems and warns that results vary per call. Layers that open and close need the same tempo, key and
   length to the sample. `scripts/sound` (Python) renders 4 tracks of 6 loops and 35 effects.
-- **One tempo, one key.** 126 BPM makes a bar exactly 84 000 frames. Everything is in A minor and the
+- **One tempo, one key.** 108 BPM makes a bar exactly 98 000 frames. Everything is in A minor and the
   effects are pentatonic, so a line you draw is always in tune with the music.
 - **`MusicScore` is a pure function of the snapshot**: track, energy, danger. The view cannot invent drama.
 - **One mixer, one position** (`LoopMixer`, an `AVAudioSourceNode`) instead of a player node per layer:
   layers cannot drift, a track changes on the bar line, and slow motion bends the music itself.
 - **MP3 with a margin**: files repeat past both ends, so decoder delay never makes a gap.
-- Tracks are decoded when needed (about 25 MB in memory each), effects at launch, both off the main thread.
-- **Style: darksynth** (same day). The first set leaned on trance: glassy plucks, major-leaning chords. The
-  maintainer found it not cyberpunk enough and picked "Chrome" out of three directions on the listening page
-  (outrun, darksynth, noir): distorted bass, industrial drums, hard sync, a flat second. Effects are built from the
-  same voices as the music. Tempo, key, file names and mixer stayed, so no Swift changed.
+- Tracks are decoded when needed (about 29 MB in memory each), effects at launch, both off the main thread.
+- **Style: outrun** (same day). The first set leaned on trance: glassy plucks, major-leaning chords. The maintainer
+  found it not cyberpunk enough and, after hearing three directions on the listening page (outrun, darksynth,
+  noir), liked "Nightdrive" (outrun) best: pulsing octave bass, gated snare, string machine, gliding lead.
+  Effects are built from the same voices as the music. The darksynth set is in commit 01e8a89.

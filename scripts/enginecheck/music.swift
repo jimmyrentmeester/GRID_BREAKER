@@ -60,13 +60,13 @@ play(3)
 check(mixer.collect() == .skyline, "the first track starts at once")
 let steady = roughest(88_200, out.count)
 let t0 = Date()
-play(31)
+play(34)
 check(roughest(88_200, out.count) < steady * 1.05, "sixteen bars go round without a click")
-print(String(format: "       34 s of music in %.2f s", Date().timeIntervalSince(t0)))
+print(String(format: "       37 s of music in %.2f s", Date().timeIntervalSince(t0)))
 
 let before = out.count
 mixer.queue(tone(.warden, unit * 420))
-play(2.2)
+play(2.6)
 check(mixer.collect() == .warden, "the next track is in within a bar")
 check(roughest(before, out.count) < steady * 1.6, "tracks change without a click")
 var mark = out.count

@@ -16,7 +16,7 @@ import numpy as np
 import soundfile as sf
 
 from analog import *
-from music import clank, cymbal, smack, thud
+from music import clank, cymbal, drumtom, thud
 
 PENTA = [0, 3, 5, 7, 10, 12, 15, 17, 19, 22, 24, 27]
 
@@ -42,55 +42,51 @@ def space(x, rng, wet, sec=0.8, echo=0.0):
     if echo:
         x = np.concatenate([x, blank(STEP * 9 / SR)])
         x = x + echo * convolve(x, echo_ir(STEP * 3, .42, 3))[:len(x)]
-    sec *= .8
     x = np.concatenate([x, blank(sec * .5)])
-    return x + wet * .8 * convolve(x, room(sec, rng, 5000, .008))[:len(x)]
+    return x + wet * convolve(x, room(sec, rng, 6500, .008))[:len(x)]
 
 
 # Voices -----------------------------------------------------------------------
 
 def tone(m, sec, bright, tau, rng):
-    """The voice of the grid: hard sync, distortion, a filter that snaps shut."""
+    """The voice of the grid: pulse waves through a filter that snaps shut."""
     n = frames(sec)
-    x = sync(hz(m), 1.4 + bright / 2200 * decay(n, tau * .7), n)
-    x = np.tanh(ladder(x, 500 + bright * 1.6 * decay(n, tau), .4, 2.2) * 2.2) * decay(n, tau)
-    return fade(pan(x, 0) + vco(hz(m), n, rng, 2, 14) * decay(n, tau * .7)[:, None] * .35, r=.02)
+    x = vco(hz(m), n, rng, 2, 9, .8, 0, .7, 2)
+    return fade(ladder(x, 450 + 1.9 * bright * decay(n, tau * .9), .58, 1.1) * decay(n, tau)[:, None] * 1.3, r=.02)
 
 
 def hit(size, rng):
-    """Distorted kick, snare and steel at once. `size` 0..1."""
+    """A synth tom and a gated burst of noise. `size` 0..1."""
     x = blank(.35 + .5 * size)
-    put(x, thud(260, 44 + 14 * (1 - size), .016, .05 + .12 * size, .02, 1.2, 4.0, .3 + .5 * size), 0, .8)
-    put(x, smack(rng, 190 - 60 * size, .03 + .12 * size, .7, 10000, 4), 0, .5)
-    return put(x, clank(rng, 520 - 260 * size, .04 + .08 * size), 0, .4)
+    put(x, drumtom(38 + 10 * (1 - size), rng, .07 + .12 * size), 0, .9)
+    burst = high(low(noise(frames(.05 + .16 * size), rng), 8500), 500)
+    return put(x, fade(burst, r=.012), .004, .55)
 
 
 def bits(sec, count, rng, top=1.0):
-    """Broken data: `count` crushed blips scattered over `sec`."""
+    """`count` tiny lasers scattered over `sec`."""
     x = blank(sec)
     for _ in range(count):
-        n = frames(rng.choice([.012, .02, .035, .05]))
-        f = rng.choice([880, 1320, 1760, 2640, 3520]) * top
-        y = crushed(sine(f, n, 0, 3 * sine(f * 1.41, n)), int(rng.integers(3, 11)), 3)
-        put(x, pan(fade(y, r=.002), rng.uniform(-1, 1)), rng.exponential(sec / 7), rng.uniform(.06, .20))
-    return x
+        n = frames(rng.uniform(.03, .10))
+        f = rng.uniform(900, 3400) * top
+        y = pulse(f * (.25 + .75 * decay(n, .018)), n, .3) * decay(n, .02)
+        put(x, pan(fade(y), rng.uniform(-1, 1)), rng.exponential(sec / 7), rng.uniform(.05, .16))
+    return low(x, 9000)
 
 
 def stab(notes, sec, bright, tau, rng):
-    """A power chord through too much gain."""
+    """Brass on a polysynth."""
     n = frames(sec)
-    x = sum(vco(hz(m), n, rng, 3, 15, 0, 0, 1) for m in notes) / len(notes) ** .5
-    x = ladder(np.tanh(x * 1.5), 300 + bright * 1.3 * decay(n, tau), .25, 2.0)
-    return high(np.tanh(x * 2.6), 90) * decay(n, tau)[:, None] * .8
+    x = sum(vco(hz(m), n, rng, 2, 11, .4, 0, .9) for m in notes) / len(notes) ** .5
+    return ladder(x, 400 + 1.7 * bright * np.minimum(1, clock(n) / .008) * decay(n, tau * .9), .25, 1.1) * decay(n, tau)[:, None]
 
 
 def sweep(a, b, sec, rng, bend=1.0):
-    """From `a` to `b` Hz, tearing on the way."""
+    """From `a` to `b` Hz with the filter following."""
     n = frames(sec)
     p = (np.arange(n) / n) ** bend
-    x = pan(sync(np.minimum(a, b) * 1.0, 1.0 + np.maximum(a, b) / np.minimum(a, b) * ((1 - p) if a > b else p), n), 0)
-    x = x + vco(a * (b / a) ** p, n, rng, 3, 20) * .6
-    return np.tanh(ladder(x, 6500, .3, 1.8) * 2)
+    x = vco(a * (b / a) ** p, n, rng, 2, 12, .7)
+    return ladder(x, np.clip(a * (b / a) ** p * 5, 300, 9000), .55, 1.2)
 
 
 def air(sec, rng, lo, hi, peak=.5, res=.45):

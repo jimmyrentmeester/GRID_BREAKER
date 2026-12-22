@@ -33,8 +33,8 @@ final class LoopDeck: Sendable {
 /// render it without a device.
 final class LoopMixer: @unchecked Sendable {
     static let sampleRate = 44_100.0
-    /// 126 BPM: one bar is exactly this many frames.
-    static let barFrames = 84_000
+    /// 108 BPM: one bar is exactly this many frames.
+    static let barFrames = 98_000
     private static let count = MusicLayer.allCases.count
     private static let block = 64
 

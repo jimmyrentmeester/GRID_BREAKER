@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="nl"><head><meta charset="utf-8"><title>Sound van GRID_BREAKER</title>
-<meta name="claude:search" content="A listening room for the new GRID_BREAKER sound. Pick one of four darksynth tracks, drag the intensity and hear layers join in, switch on fever, low RAM or slow motion, tap thirty-odd sound effects, or play the BREACH game with the same sound. Dark neon mixer with glowing waveforms, like a small DAW or soundboard.">
+<meta name="claude:search" content="A listening room for the new GRID_BREAKER sound. Pick one of four outrun synthwave tracks, drag the intensity and hear layers join in, switch on fever, low RAM or slow motion, tap thirty-odd sound effects, or play the BREACH game with the same sound. Dark neon mixer with glowing waveforms, like a small DAW or soundboard.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,500;0,600;1,700&display=swap">
 <style>
@@ -35,7 +35,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--a);margin:0}
 footer{padding:44px 0 50px}
 </style></head><body>
 <header><h1>Zo klinkt BREACH straks</h1>
-<p>De muziek bestaat uit lagen die precies gelijk lopen. Hoe dieper en feller je speelt, hoe meer lagen er meedoen. De effecten komen uit dezelfde vervormde synths en staan in dezelfde toonsoort.</p></header>
+<p>De muziek bestaat uit lagen die precies gelijk lopen. Hoe dieper en feller je speelt, hoe meer lagen er meedoen. De effecten komen uit dezelfde synths en staan in dezelfde toonsoort.</p></header>
 <main>
 <div class="row"><button class="main" id="run">Luister naar een run</button><button class="main" id="play" style="background:var(--b)">Speel BREACH met dit geluid</button></div>
 <div id="deck"><canvas id="cv" role="img" aria-label="De zeven muzieklagen met hun golfvorm; heldere lagen klinken nu"></canvas><div id="cover"><button class="main" id="on">Zet geluid aan</button></div></div>
@@ -54,8 +54,8 @@ footer{padding:44px 0 50px}
 import { Sound, LAYERS, SECTORS, SR, BAR, MARGIN, mix, breachScore } from './sound.js';
 const $ = id => document.getElementById(id), S = new Sound();
 const TRACKS = {
-  skyline: ['Skyline', 'Laag 1 tot 3 en het menu, bas in galop', [255, 90, 64]], undertow: ['Undertow', 'Laag 5 tot 7, gebroken beat en een bas die praat', [170, 110, 255]],
-  kernel: ['Kernel', 'Laag 9 en dieper, machinekamer met acid', [255, 51, 204]], warden: ['Warden', 'De baas, half tempo en loodzwaar', [255, 180, 60]] };
+  skyline: ['Skyline', 'Laag 1 tot 3 en het menu, de Nightdrive die je koos', [255, 51, 204]], undertow: ['Undertow', 'Laag 5 tot 7, zijstraten met een electrobeat', [140, 120, 255]],
+  kernel: ['Kernel', 'Laag 9 en dieper, de achtervolging', [51, 242, 255]], warden: ['Warden', 'De baas, half tempo en groots', [255, 90, 64]] };
 const NL = { atmos: 'Sfeer', bass: 'Bas', beat: 'Beat', tops: 'Hi-hats', arp: 'Arpeggio', hype: 'Fever', danger: 'Alarm' };
 const st = { sector: 'skyline', energy: .55, fever: false, danger: false, slow: false, quiet: false }; let demo = null;
 $('tracks').innerHTML = SECTORS.map(s => `<button data-s="${s}" style="--k:rgb(${TRACKS[s][2]})">${TRACKS[s][0]}</button>`).join('');
@@ -102,7 +102,7 @@ function script() {
   next(4, true, 'Laag 4, de Warden: andere track, half tempo.'); line(4);
   at(t, set({ ramFraction: .1 })); at(t, p('ram_low')); at(t, say('RAM bijna leeg: hartslag en een klok die versnelt.')); t += 4.5; at(t, p('sweep_warn')); t += 1; at(t, set({ slow: 1 })); at(t, p('slow_down')); t += .35; at(t, p('clutch')); at(t, set({ slow: 0, ramFraction: .7 })); at(t, say('Clutch! De tijd en de muziek remmen even af.')); t += 1.5; line(7);
   next(5, false, 'Laag 5: Undertow.'); line(4); line(6); at(t, set({ heat: .9 })); line(8);
-  next(11, false, 'Laag 11: Kernel, de machinekamer.'); line(5); line(7); at(t, set({ fever: true })); at(t, p('fever')); t += 1.2; line(8); line(9); t += 2;
+  next(11, false, 'Laag 11: Kernel, de achtervolging.'); line(5); line(7); at(t, set({ fever: true })); at(t, p('fever')); t += 1.2; line(8); line(9); t += 2;
   at(t, p('cut')); at(t, set({ fever: false, ramFraction: .05 })); t += 2; at(t, p('game_over')); at(t, set({ over: true })); at(t, say('Game over: alles zakt weg en je bent terug bij de sfeer van het menu.')); t += 5; at(t, 'end');
   return { ev, run, t0: performance.now(), i: 0 };
 }
