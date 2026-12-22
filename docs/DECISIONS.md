@@ -425,3 +425,15 @@ the first BREACH run shows the verb with a ghost finger, the lessons are in Sett
   Effects are built from the same voices as the music. The darksynth set is in commit 01e8a89.
 - **Own music wins** (same day). The session mixes with other apps, so two songs could play at once. While another app
   plays, ours is silent, and Settings says so (the maintainer took it for a bug with YouTube open). The three takes of a frequent effect are played in turn, not at random: never the same twice.
+
+## D35 — Android is a native Kotlin app, fed by the same files
+- **Why not Skip** (the June port in `GridBreakerSkip/`): it has no Metal and only part of Canvas, and 2.0 is a Metal game.
+  Why not one shared engine: the iPhone app is finished and stays as it is.
+- **Core** is `Core/` rewritten line by line, and proven by replaying the same recorded games. A rule changes in Swift
+  first, then in `Android/app/.../core`, then `check` says whether they still agree.
+- **Stage** is the Metal shaders in GLSL ES 3, with the same names and order. **Screens** are Compose, without Material.
+- **Sound** is the same mixer in Kotlin. Sounds, music and the played examples are copied from the iPhone app at build time,
+  so there is one set.
+- `core`, `ui` and `sound` know nothing of Android, so `Android/desk` can run and draw them on any computer.
+- **Left out**: Game Center, the choice of app icon, the old tap campaign. Scores stay on the phone.
+- The signing key is never in this repository, which is public. A lost key means nobody can update.

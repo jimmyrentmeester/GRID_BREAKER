@@ -155,7 +155,7 @@ shoot("campaign")
 tap("HALCYON")
 shoot("corp")
 seen = words()
-job = next((w for w in seen if w[0].isupper() and w[2] > height * .45 and not w[0].startswith("ARGUS")), None)
+job = next((w for w in seen if ". Takes away" in w[0]), None)
 if check("the corp lists its jobs", job is not None, [w[0] for w in seen]):
     shell(f"input tap {job[1]} {job[2]}")
     time.sleep(6)

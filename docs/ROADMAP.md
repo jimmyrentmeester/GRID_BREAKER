@@ -10,6 +10,10 @@ The campaign is TAKEDOWN (Run #125, `docs/TAKEDOWN.md`): sixteen jobs with a rul
 Next: TestFlight build from the branch, feel pass on a real iPhone, balance, store screenshots, release.
 Later ideas: a Game Center leaderboard for BREACH, a daily BREACH seed.
 
+## ⏳ Android for friends (2026-12-22)
+The whole of 2.0 as an APK (Run #126, D35, `docs/ANDROID.md`). Next: a first real phone, then what that turns up.
+Later ideas: Google Play, online scores.
+
 ## ⏳ v1.3.3 — ASO-ronde (2026-10-04)
 Store-only release: en-GB + nl-NL listings en nieuwe screenshotvolgorde (`docs/ASO-audit-2026-10.md`).
 Versie staat in App Store Connect op `MANUAL`; wacht op Xcode Cloud-build → koppelen → indienen.

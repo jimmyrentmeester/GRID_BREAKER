@@ -12,7 +12,7 @@ import kotlin.math.max
 /// the finish. The same five steps as BreachRenderer.swift. Lives on one graphics thread.
 class StageRenderer(assets: AssetManager) {
     private class Program(val id: Int) {
-        val uniforms = StageFrame.names.map { glGetUniformLocation(id, it) }
+        val uniforms = glGetUniformLocation(id, "uAll")
         val step = glGetUniformLocation(id, "uStep")
         val bloom = glGetUniformLocation(id, "uBloom")
     }
@@ -117,13 +117,7 @@ class StageRenderer(assets: AssetManager) {
 
     private fun use(program: Program, frame: StageFrame) {
         glUseProgram(program.id)
-        var at = 0
-        for ((i, name) in StageFrame.names.withIndex()) {
-            val n = if (name == "uWaves") 4 else 1
-            val place = program.uniforms[i]
-            if (place >= 0) { glUniform4fv(place, n, frame.uniforms, at * 4) }
-            at += n
-        }
+        glUniform4fv(program.uniforms, frame.uniforms.size / 4, frame.uniforms, 0)
     }
 
     private fun into(target: Target) {

@@ -11,6 +11,7 @@ import android.view.Surface
 import nl.gridbreaker.ui.StageFrame
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
+import kotlin.math.sqrt
 
 /// The graphics chip works on a thread of its own, so a heavy picture never holds up a finger.
 /// The game hands over pictures; if they come faster than they can be drawn, only the newest
@@ -154,11 +155,14 @@ class StageThread(private val assets: AssetManager) {
     /// sixty beats a stuttering hundred and twenty.
     private fun measure(took: Double) {
         load += took
-        if (++samples < 40) return
+        if (++samples < 30) return
         val share = load / samples * refresh / every
         val before = quality
         if (share > 0.8) {
-            if (quality <= 0.72f && refresh / every > 80) { every *= 2; quality = 1f } else { quality = maxOf(0.5f, quality * 0.85f) }
+            if (quality <= 0.72f && refresh / every > 80) { every *= 2; quality = 1f } else {
+                // The work goes with the square of the quality, so this lands near the goal at once.
+                quality = maxOf(0.5f, quality * minOf(0.85f, sqrt(0.65 / share).toFloat()))
+            }
         } else if (share < 0.4 && quality < 1f) { quality = minOf(1f, quality / 0.85f) }
         if (quality != before) { Log.i(TAG, "quality %.2f, %.1f ms a picture, every %d".format(quality, load / samples * 1000, every)) }
         load = 0.0; samples = 0

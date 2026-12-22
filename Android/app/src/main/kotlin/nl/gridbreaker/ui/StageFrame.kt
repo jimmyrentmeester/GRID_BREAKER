@@ -3,7 +3,7 @@ package nl.gridbreaker.ui
 /// One picture of the stage, ready for the graphics chip: the uniforms and the quads.
 /// Reused from frame to frame, so drawing leaves no garbage behind.
 class StageFrame {
-    /// Seventeen vectors, in the order of `names`.
+    /// Seventeen vectors, in the order of common.glsl.
     val uniforms = FloatArray(17 * 4)
     /// Sixteen numbers per quad: frame, info, colour, params.
     val quads = FloatArray(maxQuads * 16)
@@ -24,8 +24,5 @@ class StageFrame {
 
     companion object {
         const val maxQuads = 1600
-        /// The names in common.glsl; `uWaves` takes four places.
-        val names = listOf("uRes", "uCA", "uCB", "uCC", "uCBG", "uCoreTint", "uWallTint", "uCore", "uBoard", "uMotion",
-            "uState", "uWaves", "uFx", "uFlash")
     }
 }
