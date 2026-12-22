@@ -15,7 +15,9 @@ final class AudioEngine {
     static let shared = AudioEngine()
 
     /// One-shot SFX, each traced to a real game event (mirrors the juice layer).
-    enum SFX { case decode, decodeWorm, decodeBig, decodeArmored, breach, miss, bomb, fever, gameOver, uiTap, purchase, ramLow }
+    enum SFX { case decode, decodeWorm, decodeBig, decodeArmored, breach, miss, bomb, fever, gameOver, uiTap, purchase, ramLow
+        // BREACH
+        case link, pop, corrupt, coreHit, coreBreach, sweepWarn, sweepFire, clutch }
 
     private let engine = AVAudioEngine()
     private let musicPlayer = MusicPlayer()
@@ -26,6 +28,10 @@ final class AudioEngine {
     /// Decode hit rendered at rising pitches — `play(.decode, step:)` walks up this
     /// as the combo climbs, so chained decodes sound like an ascending arpeggio.
     private var decodeSteps: [AVAudioPCMBuffer] = []
+    /// BREACH: the line climbs a minor scale while you draw it, and the detonation
+    /// answers with the same scale, louder.
+    private var linkSteps: [AVAudioPCMBuffer] = []
+    private var popSteps: [AVAudioPCMBuffer] = []
 
     private(set) var isRunning = false
     /// Master toggle (persisted in settings). Stops/starts SFX and the music.
@@ -67,7 +73,7 @@ final class AudioEngine {
         if !didSetup {
             didSetup = true
             buildBuffers()
-            for _ in 0..<6 {                   // pool so rapid SFX overlap
+            for _ in 0..<12 {                   // pool so rapid SFX overlap
                 let node = AVAudioPlayerNode()
                 engine.attach(node)
                 engine.connect(node, to: engine.mainMixerNode, format: format)
@@ -145,12 +151,14 @@ final class AudioEngine {
     /// every other SFX. Lets a decode chain ascend musically with the combo.
     func play(_ sfx: SFX, step: Int = 0) {
         guard isRunning, enabled else { return }
-        let buffer: AVAudioPCMBuffer?
-        if sfx == .decode, !decodeSteps.isEmpty {
-            buffer = decodeSteps[min(max(0, step), decodeSteps.count - 1)]
-        } else {
-            buffer = buffers[sfx]
+        let steps: [AVAudioPCMBuffer]
+        switch sfx {
+        case .decode: steps = decodeSteps
+        case .link:   steps = linkSteps
+        case .pop:    steps = popSteps
+        default:      steps = []
         }
+        let buffer = steps.isEmpty ? buffers[sfx] : steps[min(max(0, step), steps.count - 1)]
         guard let buffer else { return }
         let node = sfxPool[sfxIndex]
         sfxIndex = (sfxIndex + 1) % sfxPool.count
@@ -361,6 +369,78 @@ final class AudioEngine {
                 return Float(self.softClip(lp.step(out, cutoff: cut) * 1.4) * 0.5)
             }
         }()
+        buildBreachBuffers()
+    }
+
+    /// The BREACH family: same dark plucks, tuned so drawing and detonating a line is
+    /// one musical phrase, call and answer.
+    private func buildBreachBuffers() {
+        let scale: [Double] = [0, 3, 5, 7, 10, 12, 15, 17, 19, 22, 24, 27].map { 220 * pow(2, $0 / 12) }
+        linkSteps = scale.enumerated().map { step, f in
+            let lp = LowPass(sampleRate: sampleRate)
+            let open = 1100.0 + 330 * Double(step)
+            return buffer(seconds: 0.18) { _, t in
+                let x = self.detSaw(f, t) * self.decayEnv(t, 0.05) * 0.45
+                      + self.sine(f * 2, t) * self.decayEnv(t, 0.03) * 0.25
+                let cut = open * (0.3 + 0.7 * self.decayEnv(t, 0.04))
+                return Float(self.softClip(lp.step(x, cutoff: cut) * 1.6) * 0.42)
+            }
+        }
+        popSteps = scale.enumerated().map { step, f in
+            let lp = LowPass(sampleRate: sampleRate)
+            let open = 2200.0 + 350 * Double(step)
+            return buffer(seconds: 0.30) { _, t in
+                let kick = self.sine(46 + 60 * self.decayEnv(t, 0.03), t) * self.decayEnv(t, 0.07) * 0.6
+                let stab = self.detSaw(f * 1.5, t) * self.decayEnv(t, 0.09) * 0.5
+                         + self.noise() * self.decayEnv(t, 0.012) * 0.35
+                let cut = open * (0.25 + 0.75 * self.decayEnv(t, 0.05))
+                return Float(self.softClip((lp.step(stab, cutoff: cut) + kick) * 1.4) * 0.55)
+            }
+        }
+        // Falling square: a daemon you ignored has turned.
+        buffers[.corrupt] = {
+            let lp = LowPass(sampleRate: sampleRate)
+            return buffer(seconds: 0.20) { _, t in
+                let x = self.square(110 * pow(2, -t * 3), t) * self.decayEnv(t, 0.06) * 0.3
+                return Float(self.softClip(lp.step(x, cutoff: 600) * 1.4) * 0.30)
+            }
+        }()
+        buffers[.coreHit] = buffer(seconds: 0.14) { _, t in
+            Float(self.softClip(self.sine(42 + 30 * self.decayEnv(t, 0.03), t) * self.decayEnv(t, 0.05)) * 0.55)
+        }
+        // The core gives way: a sub drop under a minor chord that stays hanging.
+        buffers[.coreBreach] = {
+            let lp = LowPass(sampleRate: sampleRate)
+            let chord: [Double] = [220, 261.63, 329.63, 440]
+            return buffer(seconds: 1.3) { _, t in
+                let sub = self.sine(28 + 44 * self.decayEnv(t, 0.25), t) * self.decayEnv(t, 0.45) * 0.75
+                let blast = self.noise() * self.decayEnv(t, 0.22) * 0.5
+                let pad = chord.reduce(0.0) { $0 + self.detSaw($1, t) } * 0.13 * self.decayEnv(t, 0.55)
+                let cut = 200 + 7000 * self.decayEnv(t, 0.20)
+                return Float(self.softClip((sub + lp.step(blast, cutoff: cut) + pad) * 1.3) * 0.62)
+            }
+        }()
+        buffers[.sweepWarn] = {
+            let lp = LowPass(sampleRate: sampleRate)
+            return buffer(seconds: 0.26) { _, t in
+                let local = t < 0.14 ? t : t - 0.14
+                let x = self.square(660, t) * self.decayEnv(local, 0.03) * 0.35
+                return Float(self.softClip(lp.step(x, cutoff: 1900)) * 0.34)
+            }
+        }()
+        buffers[.sweepFire] = {
+            let lp = LowPass(sampleRate: sampleRate)
+            return buffer(seconds: 0.34) { _, t in
+                let x = self.noise() * self.decayEnv(t, 0.09) * 0.5
+                      + self.detSaw(240 * pow(2, -t * 6), t) * self.decayEnv(t, 0.10) * 0.35
+                return Float(self.softClip(lp.step(x, cutoff: 300 + 6000 * self.decayEnv(t, 0.08)) * 1.4) * 0.5)
+            }
+        }()
+        buffers[.clutch] = buffer(seconds: 0.45) { _, t in
+            let ping = self.fmBlip(880, t, glide: 0.04, index: 2, ratio: 1.5, decay: 0.14) * 0.5
+                     + (t > 0.05 ? self.fmBlip(1320, t - 0.05, glide: 0.04, index: 2, ratio: 1.5, decay: 0.16) * 0.4 : 0)
+            return Float(self.softClip(ping) * 0.42)
+        }
     }
 }
 

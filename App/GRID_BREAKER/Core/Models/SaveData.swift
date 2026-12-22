@@ -61,6 +61,10 @@ struct SaveData: Codable, Sendable {
     /// so the choice carries between runs.
     var enabledModifierIDs: [String] = []
 
+    /// Best BREACH run: its score, and the deepest layer ever reached.
+    var breachBestScore: Int = 0
+    var breachBestLayer: Int = 0
+
     enum CodingKeys: String, CodingKey {
         case version, cyberdeck, highScores, soundEnabled, hapticsEnabled, campaignProgress, tutorialSeen
         case musicVolume, sfxVolume, dailyBestScore, dailyBestDay, dailyStreak, dailyStreakDay
@@ -68,6 +72,7 @@ struct SaveData: Codable, Sendable {
         case ownedGlyphIDs, equippedGlyphID, ownedIconIDs
         case starterCreditsGranted, campaignBests, campaignStars
         case enabledModifierIDs
+        case breachBestScore, breachBestLayer
     }
 
     static let empty = SaveData()
@@ -151,5 +156,7 @@ extension SaveData {
         ownedIconIDs = try c.decodeIfPresent([String].self, forKey: .ownedIconIDs) ?? ownedIconIDs
         if !ownedIconIDs.contains("classic") { ownedIconIDs.append("classic") }
         enabledModifierIDs = try c.decodeIfPresent([String].self, forKey: .enabledModifierIDs) ?? enabledModifierIDs
+        breachBestScore = try c.decodeIfPresent(Int.self, forKey: .breachBestScore) ?? breachBestScore
+        breachBestLayer = try c.decodeIfPresent(Int.self, forKey: .breachBestLayer) ?? breachBestLayer
     }
 }

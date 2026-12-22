@@ -27,6 +27,17 @@
 		GB0000000000000000000202 /* RunModifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = GB0000000000000000000201 /* RunModifier.swift */; };
 		GB0000000000000000000105 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = GB0000000000000000000104 /* LaunchScreen.storyboard */; };
 		GB0000000000000000000108 /* GameCenterService.swift in Sources */ = {isa = PBXBuildFile; fileRef = GB0000000000000000000106 /* GameCenterService.swift */; };
+		GBB100000000000000000002 /* BreachConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBB100000000000000000001 /* BreachConfig.swift */; };
+		GBB100000000000000000004 /* BreachTraining.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBB100000000000000000003 /* BreachTraining.swift */; };
+		GBB100000000000000000006 /* BreachEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBB100000000000000000005 /* BreachEngine.swift */; };
+		GBB100000000000000000008 /* NeonKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBB100000000000000000007 /* NeonKit.swift */; };
+		GBB100000000000000000011 /* BreachLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBB100000000000000000010 /* BreachLayout.swift */; };
+		GBB100000000000000000013 /* BreachModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBB100000000000000000012 /* BreachModel.swift */; };
+		GBB100000000000000000015 /* BreachScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBB100000000000000000014 /* BreachScene.swift */; };
+		GBB100000000000000000017 /* BreachShaders.metal in Sources */ = {isa = PBXBuildFile; fileRef = GBB100000000000000000016 /* BreachShaders.metal */; };
+		GBB100000000000000000019 /* BreachStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBB100000000000000000018 /* BreachStage.swift */; };
+		GBB100000000000000000021 /* BreachView.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBB100000000000000000020 /* BreachView.swift */; };
+		GBB100000000000000000023 /* NeonRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBB100000000000000000022 /* NeonRenderer.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -52,6 +63,17 @@
 		GB0000000000000000000104 /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
 		GB0000000000000000000106 /* GameCenterService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameCenterService.swift; sourceTree = "<group>"; };
 		GB0000000000000000000107 /* GRID_BREAKER.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = GRID_BREAKER.entitlements; sourceTree = "<group>"; };
+		GBB100000000000000000001 /* BreachConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BreachConfig.swift; sourceTree = "<group>"; };
+		GBB100000000000000000003 /* BreachTraining.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BreachTraining.swift; sourceTree = "<group>"; };
+		GBB100000000000000000005 /* BreachEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BreachEngine.swift; sourceTree = "<group>"; };
+		GBB100000000000000000007 /* NeonKit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NeonKit.swift; sourceTree = "<group>"; };
+		GBB100000000000000000010 /* BreachLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BreachLayout.swift; sourceTree = "<group>"; };
+		GBB100000000000000000012 /* BreachModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BreachModel.swift; sourceTree = "<group>"; };
+		GBB100000000000000000014 /* BreachScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BreachScene.swift; sourceTree = "<group>"; };
+		GBB100000000000000000016 /* BreachShaders.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = BreachShaders.metal; sourceTree = "<group>"; };
+		GBB100000000000000000018 /* BreachStage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BreachStage.swift; sourceTree = "<group>"; };
+		GBB100000000000000000020 /* BreachView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BreachView.swift; sourceTree = "<group>"; };
+		GBB100000000000000000022 /* NeonRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NeonRenderer.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -110,6 +132,8 @@
 		GB0000000000000000000024 /* Models */ = {
 			isa = PBXGroup;
 			children = (
+				GBB100000000000000000001 /* BreachConfig.swift */,
+				GBB100000000000000000003 /* BreachTraining.swift */,
 				GB0000000000000000000006 /* NodeType.swift */,
 				GB0000000000000000000007 /* GridNode.swift */,
 				GB0000000000000000000008 /* Cyberdeck.swift */,
@@ -124,6 +148,7 @@
 		GB0000000000000000000025 /* Engine */ = {
 			isa = PBXGroup;
 			children = (
+				GBB100000000000000000005 /* BreachEngine.swift */,
 				GB0000000000000000000005 /* GridEngine.swift */,
 			);
 			path = Engine;
@@ -132,6 +157,8 @@
 		GB0000000000000000000026 /* UI */ = {
 			isa = PBXGroup;
 			children = (
+				GBB100000000000000000024 /* Breach */,
+				GBB100000000000000000009 /* Kit */,
 				GB0000000000000000000003 /* RootView.swift */,
 				GB0000000000000000000004 /* NeonTheme.swift */,
 				GB000000000000000000000B /* GameView.swift */,
@@ -163,6 +190,28 @@
 				GB0000000000000000000106 /* GameCenterService.swift */,
 			);
 			path = Services;
+			sourceTree = "<group>";
+		};
+		GBB100000000000000000009 /* Kit */ = {
+			isa = PBXGroup;
+			children = (
+				GBB100000000000000000007 /* NeonKit.swift */,
+			);
+			path = Kit;
+			sourceTree = "<group>";
+		};
+		GBB100000000000000000024 /* Breach */ = {
+			isa = PBXGroup;
+			children = (
+				GBB100000000000000000010 /* BreachLayout.swift */,
+				GBB100000000000000000012 /* BreachModel.swift */,
+				GBB100000000000000000014 /* BreachScene.swift */,
+				GBB100000000000000000016 /* BreachShaders.metal */,
+				GBB100000000000000000018 /* BreachStage.swift */,
+				GBB100000000000000000020 /* BreachView.swift */,
+				GBB100000000000000000022 /* NeonRenderer.swift */,
+			);
+			path = Breach;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -236,6 +285,17 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				GBB100000000000000000023 /* NeonRenderer.swift in Sources */,
+				GBB100000000000000000021 /* BreachView.swift in Sources */,
+				GBB100000000000000000019 /* BreachStage.swift in Sources */,
+				GBB100000000000000000017 /* BreachShaders.metal in Sources */,
+				GBB100000000000000000015 /* BreachScene.swift in Sources */,
+				GBB100000000000000000013 /* BreachModel.swift in Sources */,
+				GBB100000000000000000011 /* BreachLayout.swift in Sources */,
+				GBB100000000000000000008 /* NeonKit.swift in Sources */,
+				GBB100000000000000000006 /* BreachEngine.swift in Sources */,
+				GBB100000000000000000004 /* BreachTraining.swift in Sources */,
+				GBB100000000000000000002 /* BreachConfig.swift in Sources */,
 				GB0000000000000000000010 /* GridBreakerApp.swift in Sources */,
 				GB0000000000000000000011 /* RootView.swift in Sources */,
 				GB0000000000000000000012 /* NeonTheme.swift in Sources */,
@@ -346,6 +406,7 @@
 				CURRENT_PROJECT_VERSION = 9;
 				DEVELOPMENT_TEAM = A652HSR4S9;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "GRID_BREAKER-Info.plist";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
@@ -374,6 +435,7 @@
 				CURRENT_PROJECT_VERSION = 9;
 				DEVELOPMENT_TEAM = A652HSR4S9;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "GRID_BREAKER-Info.plist";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;

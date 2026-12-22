@@ -1,0 +1,856 @@
+import SwiftUI
+import simd
+
+/// Screen points and colours in the only number type the GPU cares about.
+typealias Vec = SIMD2<Float>
+typealias Tint = SIMD3<Float>
+
+/// Turns engine events into light and motion. It decides nothing: every spark, ring,
+/// shake and slow-down below starts from a `BreachEvent`, and nothing here is ever
+/// read back by the engine.
+@MainActor
+final class BreachScene {
+    /// The equipped Cyberdeck palette as linear shader input. Firewalls stay red in all of them.
+    struct Colors {
+        var background, primary, secondary, accent, dim, wire: Tint
+        static let danger = Tint(1.0, 0.12, 0.20)
+        static let worm = Tint(0.45, 1.0, 0.30)
+        static let white = Tint(repeating: 1)
+
+        @MainActor static func equipped() -> Colors {
+            let trail = TrailSkins.equipped
+            return Colors(background: NeonTheme.background.tint, primary: NeonTheme.cyan.tint,
+                          secondary: NeonTheme.magenta.tint, accent: NeonTheme.gold.tint,
+                          dim: NeonTheme.gridLineDim.tint,
+                          wire: (trail.isOff ? NeonTheme.cyan : trail.color()).tint)
+        }
+    }
+
+    /// Moments inside an animation that need a sound or a tap on the hand.
+    enum Cue { case pop(index: Int, count: Int), coreHit, coreBreached, overkill }
+    var onCue: (Cue) -> Void = { _ in }
+    var onText: (FloatingText) -> Void = { _ in }
+
+    var layout = BreachLayout()
+    var colors: Colors
+    var calm = false
+    /// Menus only: where the core should drift to, and whether it is on show.
+    var idle: (core: CGPoint, showsCore: Bool)?
+    private var idleScale: Float = 0
+    /// Where the finger is, in points; nil when nothing touches the board.
+    var finger: Vec?
+    var showsHint = false
+    /// Frozen time in seconds: the hit-pause that gives a cut or a breach its weight.
+    private(set) var hitPause: Float = 0
+    /// True while damage is still flying toward the core.
+    var isSettled: Bool { bolts.isEmpty && later.isEmpty }
+
+    private struct Spark { var p, v: Vec; var age: Float = 0; var life: Float; var tint: Tint; var size: Float; var gravity: Float = 90 }
+    private struct Bolt { var from: Vec; var t: Float = 0; var tint: Tint; var share: Float; var bend: Float; var size: Float }
+    private struct Pop { var cell: Int; var p: Vec; var kind: BreachKind; var age: Float = 0; var delay: Float; var tint: Tint }
+    private struct Ring { var p: Vec; var tint: Tint; var radius: Float; var life: Float; var t: Float = 0 }
+    private struct Wave { var p: Vec; var strength, speed, life: Float; var age: Float = 0 }
+    private struct Fuse { var points: [Vec]; var step: Float; var loop: Bool; var age: Float = 0 }
+    private struct Body { var p: Vec; var appear: Float = 0; var kind: BreachKind; var seen = 0 }
+    private struct Later { var delay: Float; var run: () -> Void }
+
+    private var instances: [NeonInstance] = []
+    private var sparks: [Spark] = []
+    private var bolts: [Bolt] = []
+    private var pops: [Pop] = []
+    private var rings: [Ring] = []
+    private var waves: [Wave] = []
+    private var fuse: Fuse?
+    private var bodies: [Int: Body] = [:]
+    private var later: [Later] = []
+    private var pulse = [Float](repeating: 0, count: 25)
+
+    private var time: Float = 0
+    private var frameIndex = 0
+    private var cameraZ: Float = 0
+    private var warp: Float = 0
+    private var warpDrive: Float = 0
+    private var flash: Float = 0
+    private var flashTint = Colors.white
+    private var aberration: Float = 0
+    private var shake: Float = 0
+    private var recoil: Float = 0
+    private var recoilSpeed: Float = 0
+    private var fever: Float = 0
+    private var danger: Float = 0
+    private var coreShown: Float = 1
+    private var coreHit: Float = 0
+    private var coreAppear: Float = 0
+    private var shatterAge: Float = 9
+    /// Fraction of the core one point of damage takes off, for the flying bolts.
+    private var perDamage: Float = 0
+    private var columns = 4
+
+    /// The breath before the bang: the line tightens, then it goes.
+    private static let breath: Float = 0.075
+
+    init(colors: Colors) { self.colors = colors }
+
+    // MARK: Lifecycle
+
+    func beginRun() {
+        sparks = []; bolts = []; pops = []; rings = []; waves = []; later = []
+        fuse = nil
+        shatterAge = 9
+        flash = 0; shake = 0; recoil = 0; recoilSpeed = 0; hitPause = 0
+        beginLayer(coreDelay: 0.12, warp: 0.8)
+    }
+
+    func beginLayer(coreDelay: Float = 0.22, warp: Float = 0.95) {
+        bodies = [:]
+        finger = nil
+        coreShown = 1
+        coreAppear = -coreDelay * 1.6
+        warpDrive = warp
+    }
+
+    /// Leftover damage lands on the fresh core the moment it has materialised.
+    func announceOverkill(_ fraction: Double) {
+        schedule(0.75) { [weak self] in
+            guard let self else { return }
+            coreHit = 1
+            aberration = 1
+            onCue(.overkill)
+            say("OVERKILL −\(Int((fraction * 100).rounded()))%", at: core + Vec(0, 34), colors.accent, 20, 1.1, rise: -14)
+        }
+    }
+
+    func announce(_ text: String, danger: Bool) {
+        say(text, at: core, danger ? Colors.danger : Colors.white, 38, 1.2, rise: 8)
+    }
+
+    // MARK: Events
+
+    func handle(_ events: [BreachEvent], _ state: BreachSnapshot) {
+        columns = state.columns
+        perDamage = state.coreMax > 0 ? 1 / Float(state.coreMax) : 0
+        for event in events { handle(event, state) }
+    }
+
+    private func handle(_ event: BreachEvent, _ state: BreachSnapshot) {
+        switch event {
+        case .spawned, .faded, .sweepWarning, .feverEnded, .breached, .draftReady, .layerStarted:
+            break
+        case let .linked(cell, kind, count):
+            let p = center(cell)
+            pulse[cell] = 1
+            burst(p, tint(kind), 7, 170, 0.7)
+            ring(p, tint(kind), radius: cellSize * 0.62 + Float(count) * 3)
+            if count >= 3 { aberration = max(aberration, 0.12 * Float(min(6, count))) }
+        case let .cracked(cell):
+            burst(center(cell), colors.secondary, 16, 260)
+            shake = max(shake, 3)
+        case let .ghosted(cell):
+            let p = center(cell)
+            burst(p, Tint(0.8, 0.9, 1), 26, 320)
+            wave(p, 0.7)
+            say("GHOSTED", at: p - Vec(0, 20), Tint(0.85, 0.95, 1), 17)
+        case let .corrupted(cell):
+            burst(center(cell), Colors.danger, 9, 150, 0.8)
+        case let .hopped(_, from, to):
+            let a = center(from), b = center(to)
+            for i in 0..<5 {
+                sparks.append(Spark(p: a + (b - a) * Float(i) / 5, v: .zero, life: 0.25, tint: Colors.worm, size: 0.9))
+            }
+        case .sweepFired:
+            shake = max(shake, 5)
+        case let .cut(reason, cell, cells):
+            shatter(cells)
+            for c in cells { burst(center(c), Colors.danger, 10, 260) }
+            let at = cell.map(center) ?? boardCenter
+            if cell != nil {
+                burst(at, Colors.danger, 34, 480, 1.3)
+                wave(at, 1.3)
+            }
+            flash = 0.32
+            flashTint = Colors.danger
+            aberration = 1.5
+            shake = 14
+            hitPause = 0.09
+            say(reason == .sweep ? "TRACED" : "CUT", at: at - Vec(0, 24), Colors.danger, 30)
+        case let .detonated(blast):
+            detonate(blast, breached: state.phase == .breach)
+        case .feverStarted:
+            flash = 0.5
+            flashTint = colors.accent
+            wave(boardCenter, 1.6, speed: 900, life: 0.9)
+            say("FEVER", at: headline, colors.accent, 46, 1.3, rise: 14)
+        case .rebooted:
+            flash = 0.7
+            flashTint = Colors.white
+            wave(boardCenter, 2, speed: 900, life: 1)
+            say("REBOOTED", at: headline, Colors.white, 34, 1.3, rise: 14)
+        case .gameOver:
+            flash = 0.6
+            flashTint = Colors.danger
+            shake = 20
+            aberration = 2.5
+        }
+    }
+
+    private func detonate(_ blast: BreachDetonation, breached: Bool) {
+        let step: Float = blast.count > 7 ? 0.042 : 0.055
+        let cells = blast.cells + blast.arcs
+        let share = Float(blast.damage) / Float(max(1, cells.count))
+        let count = blast.count
+        for (i, cell) in cells.enumerated() {
+            let p = center(cell)
+            let kind = i < blast.kinds.count ? blast.kinds[i] : .daemon
+            let c = fever > 0.5 ? colors.accent : tint(kind)
+            let delay = Self.breath + Float(i) * step
+            pops.append(Pop(cell: cell, p: p, kind: kind, delay: delay, tint: c))
+            schedule(delay) { [weak self] in
+                guard let self else { return }
+                pulse[cell] = 1.6
+                recoilSpeed += 60 + Float(count) * 12
+                ring(p, c, radius: cellSize * (0.8 + min(0.8, Float(i) * 0.1)), life: 0.36)
+                burst(p, c, 10 + min(14, count * 2), 260 + Float(count) * 26)
+                wave(p, 0.25 + 0.07 * Float(min(8, i)), speed: 430, life: 0.35)
+                shake = max(shake, 1.5 + Float(i) * 0.8)
+                bolts.append(Bolt(from: p, tint: c, share: share,
+                                  bend: (p.x - core.x) * 0.9 + .random(in: -45...45),
+                                  size: 1 + min(1.2, Float(count) * 0.12)))
+                onCue(.pop(index: i, count: count))
+            }
+        }
+        for cell in blast.burned {
+            let p = center(cell)
+            pops.append(Pop(cell: cell, p: p, kind: .firewall, delay: Self.breath, tint: Colors.danger))
+            schedule(Self.breath) { [weak self] in self?.burst(p, Colors.danger, 22, 360) }
+        }
+        fuse = Fuse(points: blast.cells.map(center), step: step, loop: blast.circuit)
+
+        let end = Self.breath + Float(cells.count) * step
+        let last = center(blast.cells.last ?? 0)
+        let big = count >= 5 || blast.circuit
+        if blast.clutch {
+            hitPause = 0.16
+            say("CLUTCH ×1.5", at: headline, colors.accent, 30, 1.1, rise: 14)
+        }
+        schedule(end * 0.6) { [weak self] in
+            guard let self else { return }
+            say("+\(blast.damage)", at: last - Vec(0, 26), big ? colors.accent : Tint(0.9, 1, 1),
+                18 + CGFloat(min(26, Double(count) * 3.2)))
+            if big {
+                flash = 0.05 + 0.015 * Float(count)
+                flashTint = blast.circuit ? colors.accent : colors.primary
+                aberration = max(aberration, 0.8)
+                wave(last, 0.6 + 0.08 * Float(count), speed: 760, life: 0.7)
+            }
+            guard !blast.clutch else { return }
+            if blast.circuit {
+                say("CLOSED CIRCUIT", at: headline, colors.accent, 26, 1.1, rise: 12)
+            } else if count >= 7 {
+                say(count >= 10 ? "GOD CHAIN" : "MEGA CHAIN", at: headline, colors.primary, 26, 1, rise: 12)
+            }
+        }
+        if breached { schedule(end + 0.32) { [weak self] in self?.breachCore() } }
+    }
+
+    private func breachCore() {
+        coreShown = 0
+        coreAppear = -99
+        shatterAge = 0
+        flash = 0.5
+        flashTint = Colors.white
+        aberration = 3
+        shake = 24
+        hitPause = calm ? 0 : 0.30
+        warpDrive = 1
+        wave(core, 2.6, speed: 1000, life: 1.1)
+        for c in [colors.primary, colors.secondary, colors.accent] { burst(core, c, 54, 820, 1.9) }
+        say("CORE BREACHED", at: core, Colors.white, 30, 1.4, rise: 10)
+        onCue(.coreBreached)
+    }
+
+    /// A cut line falls apart where it hung.
+    private func shatter(_ cells: [Int]) {
+        var points = cells.map(center)
+        if let finger, !points.isEmpty { points.append(finger) }
+        for (a, b) in zip(points, points.dropFirst()) {
+            for _ in 0..<9 {
+                let k = Float.random(in: 0...1)
+                sparks.append(Spark(p: a + (b - a) * k,
+                                    v: Vec(.random(in: -95...95), .random(in: -210 ... -60)),
+                                    life: .random(in: 0.5...0.9),
+                                    tint: Bool.random() ? Colors.white : Colors.danger,
+                                    size: 1.5, gravity: 900))
+            }
+        }
+    }
+
+    // MARK: Building blocks
+
+    private var cellSize: Float { Float(layout.cellSize(columns)) }
+    private var core: Vec { Vec(layout.core) }
+    private var boardCenter: Vec { Vec(CGPoint(x: layout.board.midX, y: layout.board.midY)) }
+    private var headline: Vec { Vec(CGPoint(x: layout.board.midX, y: layout.board.minY - 84)) }
+    private func center(_ cell: Int) -> Vec { Vec(layout.center(of: cell, columns: columns)) }
+
+    private func tint(_ kind: BreachKind) -> Tint {
+        switch kind {
+        case .daemon:   return colors.primary
+        case .armored:  return colors.secondary
+        case .cache:    return colors.accent
+        case .worm:     return Colors.worm
+        case .firewall: return Colors.danger
+        }
+    }
+
+    private func schedule(_ delay: Float, _ run: @escaping () -> Void) {
+        later.append(Later(delay: delay, run: run))
+    }
+
+    private func say(_ text: String, at p: Vec, _ tint: Tint, _ size: CGFloat, _ life: Double = 0.9,
+                     rise: CGFloat = 60) {
+        onText(FloatingText(text: text, x: CGFloat(p.x), y: CGFloat(p.y), color: Color(tint),
+                            size: size, life: life, rise: rise))
+    }
+
+    private func burst(_ p: Vec, _ tint: Tint, _ count: Int, _ speed: Float, _ size: Float = 1) {
+        for _ in 0..<(calm ? (count + 2) / 3 : count) {
+            let a = Float.random(in: 0...(2 * .pi)), s = speed * .random(in: 0.25...1.15)
+            sparks.append(Spark(p: p, v: Vec(cos(a), sin(a)) * s, life: .random(in: 0.28...0.78),
+                                tint: Int.random(in: 0..<4) == 0 ? Colors.white : tint,
+                                size: size * .random(in: 0.6...1.4)))
+        }
+        if sparks.count > 520 { sparks.removeFirst(sparks.count - 520) }
+    }
+
+    private func ring(_ p: Vec, _ tint: Tint, radius: Float, life: Float = 0.32) {
+        rings.append(Ring(p: p, tint: tint, radius: radius, life: life))
+        if rings.count > 24 { rings.removeFirst() }
+    }
+
+    private func wave(_ p: Vec, _ strength: Float, speed: Float = 620, life: Float = 0.6) {
+        waves.append(Wave(p: p, strength: strength, speed: speed, life: life))
+        if waves.count > 4 { waves.removeFirst() }
+    }
+
+    private enum Shape: Int { case socket, node, glow, spark, ring, wire, core, sweep, dial }
+
+    private func put(_ shape: Shape, _ p: Vec, _ half: Vec, _ tint: Tint, alpha: Float = 1,
+                     rotation: Float = 0, seed: Float = 0,
+                     _ p0: Float = 0, _ p1: Float = 0, _ p2: Float = 0, _ p3: Float = 0) {
+        guard instances.count < NeonRenderer.maxInstances else { return }
+        instances.append(NeonInstance(frame: SIMD4(p.x, p.y, half.x, half.y),
+                                      info: SIMD4(rotation, Float(shape.rawValue), seed, 0),
+                                      color: SIMD4(tint, alpha), params: SIMD4(p0, p1, p2, p3)))
+    }
+
+    private func putSegment(_ shape: Shape, _ a: Vec, _ b: Vec, width: Float, pad: Float, _ tint: Tint,
+                            alpha: Float = 1, seed: Float = 0, _ p0: Float = 0, _ p1: Float = 0) {
+        let d = b - a, length = simd_length(d)
+        guard length > 2 || shape == .spark else { return }
+        put(shape, (a + b) / 2, Vec(length / 2 + pad, width), tint, alpha: alpha,
+            rotation: atan2(d.y, d.x), seed: seed, p0, p1)
+    }
+
+    // MARK: Frame
+
+    /// Consume hit-pause: returns the slice of `dt` that game time may advance.
+    func warpTime(_ dt: Float) -> Float {
+        guard hitPause > 0 else { return dt }
+        hitPause -= dt
+        return dt * 0.12
+    }
+
+    /// What the tunnel, the core and the light need to know, whatever the mode.
+    private struct Mood {
+        var layer = 0
+        var boss = false
+        var over = false
+        var fever = false
+        var ram: Double = 1
+        var pull: Float = 0
+        var hasBoard = true
+    }
+
+    /// A BREACH run, or with nil the idling world behind the menus.
+    func frame(_ dt: Float, _ state: BreachSnapshot?) -> (NeonUniforms, [NeonInstance]) {
+        guard let state else {
+            moveIdle(dt)
+            return frame(dt, Mood(layer: 1, hasBoard: false)) { drawIdleCore($0) }
+        }
+        let mood = Mood(layer: state.layer, boss: state.isBoss, over: state.phase == .over, fever: state.fever > 0,
+                        ram: state.phase == .play ? state.ramFraction : 1,
+                        pull: state.holding ? 0.06 * Float(state.chain.count) : 0)
+        return frame(dt, mood) { tint in
+            drawCore(state, tint, dt)
+            drawBoard(state, dt)
+        }
+    }
+
+    /// Endless, Daily, Protocol and Campaign: the same stage, fed by the tap engine.
+    func frame(_ dt: Float, classic state: SessionSnapshot, progress: Double, boss: Bool) -> (NeonUniforms, [NeonInstance]) {
+        columns = state.gridSize.columns
+        let mood = Mood(layer: 1, boss: boss, over: state.isGameOver && !state.didWin, fever: state.feverActive,
+                        ram: state.isGameOver ? 1 : state.ramFraction)
+        return frame(dt, mood) { tint in
+            drawClassic(state, progress, boss, tint, dt)
+        }
+    }
+
+    private func frame(_ dt: Float, _ mood: Mood, draw: (Tint) -> Void) -> (NeonUniforms, [NeonInstance]) {
+        time += dt
+        frameIndex += 1
+        instances.removeAll(keepingCapacity: true)
+        advance(dt, mood)
+        // Work on a copy: running a step may schedule another one.
+        for i in later.indices { later[i].delay -= dt }
+        let due = later.filter { $0.delay <= 0 }
+        later.removeAll { $0.delay <= 0 }
+        due.forEach { $0.run() }
+
+        let accent = simd_mix(colors.primary, colors.accent, Tint(repeating: fever))
+        let hue = Float((mood.layer - 1) % 3) * 0.28
+        let coreTint = mood.boss ? Colors.danger : simd_mix(accent, colors.secondary, Tint(repeating: hue))
+
+        draw(coreTint)
+        drawEffects(dt)
+        return (uniforms(mood, accent: accent, coreTint: coreTint), instances)
+    }
+
+    private func advance(_ dt: Float, _ mood: Mood) {
+        func decay(_ v: inout Float, _ rate: Float) { v *= exp(-dt * rate) }
+        fever += (mood.fever ? 1 - fever : -fever) * min(1, dt * 7)
+        let low = max(0, 1 - Float(mood.ram) / 0.3)
+        danger += (low - danger) * min(1, dt * 4)
+        warpDrive = max(0, warpDrive - dt * 0.62)
+        warp += (warpDrive * (calm ? 0.3 : 1) - warp) * min(1, dt * 7)
+        cameraZ += dt * (0.35 + fever * 1.6 + warp * 26 + mood.pull)
+        decay(&flash, 7)
+        decay(&aberration, 5)
+        decay(&shake, 9)
+        decay(&coreHit, 9)
+        for i in pulse.indices { decay(&pulse[i], 6) }
+        recoilSpeed += (-recoil * 900 - recoilSpeed * 26) * dt
+        recoil = max(-14, min(14, recoil + recoilSpeed * dt))
+        coreAppear = min(1, coreAppear + dt * 1.6)
+        shatterAge += dt
+    }
+
+    private func drawCore(_ state: BreachSnapshot, _ tint: Tint, _ dt: Float) {
+        guard coreAppear > 0 else { return }
+        let radius = Float(layout.coreRadius)
+        let ease = 1 - pow(1 - coreAppear, 3)
+        let real = state.phase == .breach ? 0 : Float(state.coreFraction)
+        if isSettled && state.phase == .play { coreShown += (real - coreShown) * min(1, dt * 10) }
+        coreShown = max(real, coreShown)
+        let jitter = Vec(.random(in: -3.5...3.5), .random(in: -3.5...3.5)) * coreHit
+        let half = Vec(repeating: radius * ease * (1 + coreHit * 0.07) * 1.4)
+        put(.core, core + jitter, half, tint, alpha: ease, seed: 1,
+            state.isBoss ? 0 : Float((state.layer - 1) % 4), 1 - coreShown, coreHit, state.isBoss ? 1 : 0)
+        let pending = min(coreShown, Float(state.pendingDamage) * perDamage)
+        put(.dial, core, Vec(repeating: radius * 1.5 + 8), tint, coreShown, pending)
+    }
+
+    /// Menu screens move the camera: the core glides to its new place, or out of the way.
+    private func moveIdle(_ dt: Float) {
+        guard let idle else { return }
+        let k = 1 - exp(-dt * 6)
+        layout.core.x += (idle.core.x - layout.core.x) * CGFloat(k)
+        layout.core.y += (idle.core.y - layout.core.y) * CGFloat(k)
+        idleScale += ((idle.showsCore ? 1 : 0) - idleScale) * k
+    }
+
+    /// A short burst of speed between menu screens.
+    func surge(_ strength: Float) { warpDrive = max(warpDrive, strength) }
+
+    /// The menu: a core that slowly changes shape, with nothing at stake.
+    private func drawIdleCore(_ tint: Tint) {
+        guard idleScale > 0.02 else { return }
+        let radius = min(Float(layout.coreRadius), 170) * idleScale
+        let cycle = time.truncatingRemainder(dividingBy: 6)
+        put(.core, core, Vec(repeating: radius * 1.4), tint, alpha: idleScale, seed: 1,
+            floor(time / 6).truncatingRemainder(dividingBy: 4), 0.35 + 0.2 * sin(time * 0.7),
+            exp(-cycle * 4) * 0.7)
+    }
+
+    private func drawBoard(_ state: BreachSnapshot, _ dt: Float) {
+        let side = cellSize
+        for cell in 0..<(state.columns * state.columns) {
+            let node = state.node(at: cell)
+            let base = node.map { $0.kind == .firewall ? Colors.danger : heated(tint($0.kind)) }
+                ?? simd_mix(colors.dim, colors.accent, Tint(repeating: fever * 0.6))
+            put(.socket, center(cell), Vec(repeating: side / 2 - 2), base,
+                node == nil ? 0 : 1, node?.linked == true ? 1 : 0, pulse[cell])
+        }
+        for sweep in state.sweeps {
+            let lane = (Float(sweep.index) + 0.5) * side
+            let origin = Vec(layout.board.origin), mid = Float(layout.board.width) / 2
+            let p = sweep.axis == .row ? origin + Vec(mid, lane) : origin + Vec(lane, mid)
+            let progress = min(1, Float(sweep.time / state.sweepWarn))
+            let after = max(0, 1 - Float((sweep.time - state.sweepWarn) / state.sweepLive))
+            put(.sweep, p, Vec(mid, side / 2), Colors.danger,
+                rotation: sweep.axis == .row ? 0 : .pi / 2, progress, sweep.fired ? 1 : 0, after)
+        }
+        if !state.chain.isEmpty { drawLine(state, side) }
+        for node in state.nodes {
+            // An armored node without its shell is an ordinary crystal inside.
+            let shape = node.kind == .armored && !node.shell ? .daemon : node.kind
+            drawNode(id: node.id, cell: node.cell, shape: shape, tint: tint(node.kind),
+                     life: Float(node.lifeFraction), linked: node.linked, pulls: state.holding, dt)
+        }
+        bodies = bodies.filter { $0.value.seen == frameIndex }
+        if showsHint && state.phase == .play && !state.holding { drawHint(state) }
+    }
+
+    private func heated(_ tint: Tint) -> Tint { simd_mix(tint, colors.accent, Tint(repeating: fever)) }
+
+    private func drawLine(_ state: BreachSnapshot, _ side: Float) {
+        var points = state.chain.map(center)
+        let heat = min(1, Float(points.count) / 8)
+        // Gold strobe: this very instant is the clutch.
+        let wire = state.clutchOpen
+            ? simd_mix(colors.accent, Colors.white, Tint(repeating: 0.5 + 0.5 * sin(time * 60)))
+            : simd_mix(simd_mix(colors.wire, Colors.white, Tint(repeating: 0.15)), colors.accent,
+                       Tint(repeating: max(heat * 0.8, fever)))
+        if let finger, state.holding { points.append(finger) }
+        for i in points.indices.dropFirst() {
+            let loose = finger != nil && state.holding && i == points.count - 1
+            putSegment(.wire, points[i - 1], points[i], width: 22, pad: 3, wire, alpha: loose ? 0.6 : 1,
+                       seed: Float(i), 1.6 + heat * 1.6, 0.6 + heat)
+        }
+        if let finger {
+            put(.glow, finger, Vec(repeating: 70 + heat * 50), wire, alpha: 0.45 + heat * 0.35)
+        }
+        if state.chain.count >= state.circuitMin {
+            put(.ring, points[0], Vec(repeating: side * 0.62), colors.accent,
+                alpha: 0.6 + 0.4 * sin(time * 12), 0.80 + 0.08 * sin(time * 8), 0.05)
+        }
+    }
+
+    private func drawNode(id: Int, cell: Int, shape: BreachKind, tint: Tint, life: Float, linked: Bool,
+                          pulls: Bool, _ dt: Float) {
+        let home = center(cell), side = cellSize
+        var body = bodies[id] ?? Body(p: home, kind: shape)
+        if body.kind != shape {
+            body.kind = shape
+            body.appear = 0.4
+        }
+        // Daemons lean toward the finger, so the line feels magnetic.
+        var target = home, near: Float = 0
+        if let finger, pulls, shape != .firewall {
+            let d = finger - home, reach = side * 1.75, distance = simd_length(d)
+            if distance < reach {
+                near = pow(1 - distance / reach, 2)
+                if !calm { target += d * near * (linked ? 0.10 : 0.24) }
+            }
+        }
+        body.appear = min(1, body.appear + dt * 5.5)
+        body.p += (target - body.p) * (1 - exp(-dt * 22))
+        body.seen = frameIndex
+        bodies[id] = body
+
+        let t = body.appear - 1
+        let scale = body.appear < 1 ? 1 + 2.2 * t * t * t + 1.2 * t * t : 1
+        let base = shape == .firewall ? Colors.danger : heated(tint)
+        put(.node, body.p, Vec(repeating: side * (0.56 + 0.07 * near)),
+            simd_mix(base, Colors.white, Tint(repeating: near * 0.25)), seed: Float(abs(id % 512)) * 1.7,
+            Float(shape.rawValue), life, linked ? 1 : 0, max(0.01, scale))
+    }
+
+    // MARK: Classic modes
+
+    private func drawClassic(_ state: SessionSnapshot, _ progress: Double, _ boss: Bool, _ tint: Tint, _ dt: Float) {
+        if coreAppear > 0 {
+            let radius = Float(layout.coreRadius), ease = 1 - pow(1 - coreAppear, 3)
+            coreShown += (1 - Float(progress) - coreShown) * min(1, dt * 8)
+            let jitter = Vec(.random(in: -3.5...3.5), .random(in: -3.5...3.5)) * coreHit
+            put(.core, core + jitter, Vec(repeating: radius * ease * (1 + coreHit * 0.07) * 1.4), tint, alpha: ease,
+                seed: 1, boss ? 0 : 1, 1 - coreShown, coreHit, boss ? 1 : 0)
+            put(.dial, core, Vec(repeating: radius * 1.5 + 8), tint, 1 - coreShown, 0)
+        }
+        let half = cellSize / 2 - 2
+        for cell in 0..<state.gridSize.cellCount {
+            let node = state.nodes.first { $0.cellIndex == cell }
+            let base = node.map { $0.type == .firewallBomb ? Colors.danger : heated(look($0).tint) }
+                ?? (state.dmzZone.contains(cell) ? Colors.danger : simd_mix(colors.dim, colors.accent, Tint(repeating: fever * 0.6)))
+            put(.socket, center(cell), Vec(repeating: half), base, node == nil ? 0 : 1,
+                state.dmzZone.contains(cell) ? 0.7 : 0, pulse[cell])
+        }
+        for node in state.nodes {
+            let (shape, tint) = look(node)
+            let life = node.isPersistent ? 1 : Float(max(0, min(1, (node.expiresAt - state.elapsed) / node.lifespan)))
+            drawNode(id: node.id.hashValue, cell: node.cellIndex, shape: shape, tint: tint, life: life,
+                     linked: false, pulls: false, dt)
+        }
+        bodies = bodies.filter { $0.value.seen == frameIndex }
+    }
+
+    private func look(_ node: GridNode) -> (shape: BreachKind, tint: Tint) {
+        switch node.type {
+        case .standardDaemon: return (.daemon, colors.primary)
+        case .armoredDaemon:  return node.isBreached ? (.daemon, colors.accent) : (.armored, colors.secondary)
+        case .dataCache:      return (.cache, colors.accent)
+        case .wormDaemon:     return (.worm, Colors.worm)
+        case .firewallBomb:   return (.firewall, Colors.danger)
+        case .powerUp:        return (.cache, Colors.white)
+        case .intrusion:      return (.armored, Colors.danger)
+        }
+    }
+
+    /// A tapped daemon goes up in one blast; the longer the clean streak, the harder.
+    func strike(cell: Int, type: NodeType, streak: Double, points: Int) {
+        let p = center(cell), heat = Float(streak)
+        let kind: BreachKind = type == .dataCache ? .cache : type == .wormDaemon ? .worm : type == .armoredDaemon ? .armored : .daemon
+        let c = simd_mix(tint(kind), colors.accent, Tint(repeating: max(heat, fever)))
+        pops.append(Pop(cell: cell, p: p, kind: kind == .armored ? .daemon : kind, delay: 0.02, tint: c))
+        pulse[cell] = 1.6
+        ring(p, c, radius: cellSize * (0.75 + 0.35 * heat), life: 0.36)
+        burst(p, c, 14 + Int(heat * 16), 300 + 180 * heat)
+        wave(p, 0.25 + 0.3 * heat, speed: 430, life: 0.35)
+        shake = max(shake, 1.5 + 3 * heat)
+        recoilSpeed += 60 + 90 * heat
+        bolts.append(Bolt(from: p, tint: c, share: 0, bend: (p.x - core.x) * 0.9 + .random(in: -45...45), size: 1.1 + heat * 0.8))
+        say("+\(points)", at: p - Vec(0, cellSize * 0.3), c, 22 + CGFloat(streak) * 12, 0.7, rise: 40)
+    }
+
+    func crack(cell: Int, tint: Tint? = nil) {
+        burst(center(cell), tint ?? colors.secondary, 16, 260)
+        pulse[cell] = 1
+        shake = max(shake, 3)
+    }
+
+    /// A mistap or a daemon that got away.
+    func miss(cell: Int) {
+        burst(center(cell), Colors.danger, 10, 200)
+        ring(center(cell), Colors.danger, radius: cellSize * 0.6)
+        aberration = max(aberration, 0.5)
+        shake = max(shake, 4)
+    }
+
+    /// The shield took the hit.
+    func ward(cell: Int) {
+        let p = center(cell)
+        burst(p, colors.accent, 22, 300)
+        ring(p, colors.accent, radius: cellSize * 1.1, life: 0.45)
+        say("SHIELDED", at: p - Vec(0, 20), colors.accent, 17)
+    }
+
+    func explode(cell: Int) {
+        let p = center(cell)
+        burst(p, Colors.danger, 60, 620, 1.5)
+        wave(p, 2, speed: 900, life: 0.9)
+        flash = 0.5
+        flashTint = Colors.danger
+        aberration = 2
+        shake = 20
+    }
+
+    /// A good thing for the whole board: fever, a power-up, a cleared objective.
+    func rally(_ text: String, size: CGFloat = 24, strength: Float = 1.2, life: Double = 1.3) {
+        flash = max(flash, 0.12 * strength)
+        flashTint = colors.accent
+        wave(boardCenter, strength, speed: 900, life: 0.9)
+        say(text, at: core, colors.accent, size, life, rise: 12)
+    }
+
+    func note(_ text: String, danger: Bool = false) {
+        say(text, at: core, danger ? Colors.danger : Colors.white, 17, 1.5, rise: 8)
+    }
+
+    func win() { breachCore() }
+
+    // MARK: First run
+
+    /// A ghost finger draws the verb on real daemons, on a path that misses every firewall.
+    private func drawHint(_ state: BreachSnapshot) {
+        guard let path = hintPath(state) else { return }
+        let cycle = (time * 0.55).truncatingRemainder(dividingBy: 1.35)
+        let along = min(1.999, cycle * 2), leg = Int(along), f = along - Float(leg)
+        let fade: Float = cycle > 1 ? max(0, 1 - (cycle - 1) * 4) : 0.85
+        let tip = path[leg] + (path[leg + 1] - path[leg]) * f
+        for i in 0...leg {
+            let a = path[i], b = i == leg ? tip : path[i + 1]
+            let dots = Int(simd_length(b - a) / 11)
+            for k in 0..<max(1, dots) {
+                put(.glow, a + (b - a) * Float(k) / Float(max(1, dots)), Vec(repeating: 4), Colors.white, alpha: fade * 1.6)
+            }
+        }
+        put(.glow, tip, Vec(repeating: 30), Colors.white, alpha: fade * 0.5)
+        put(.ring, tip, Vec(repeating: 20), Colors.white, alpha: fade, 0.80, 0.09)
+    }
+
+    private func hintPath(_ state: BreachSnapshot) -> [Vec]? {
+        let walls = state.nodes.filter { $0.kind == .firewall }.map { center($0.cell) }
+        let goals = state.nodes.filter { $0.kind != .firewall && !$0.shell }.map { center($0.cell) }
+        let radius = cellSize * 0.45
+        func clear(_ a: Vec, _ b: Vec) -> Bool {
+            let d = b - a
+            return walls.allSatisfy { w in
+                let t = max(0, min(1, simd_dot(w - a, d) / max(1, simd_length_squared(d))))
+                return simd_length(a + d * t - w) > radius
+            }
+        }
+        for i in goals.indices {
+            for j in goals.indices where j != i && clear(goals[i], goals[j]) {
+                for k in goals.indices where k != i && k != j && clear(goals[j], goals[k]) {
+                    return [goals[i], goals[j], goals[k]]
+                }
+            }
+        }
+        return nil
+    }
+
+    // MARK: Effects
+
+    private func drawEffects(_ dt: Float) {
+        if shatterAge < 1.2 {
+            let k = shatterAge / 1.2, r = Float(layout.coreRadius)
+            put(.ring, core, Vec(repeating: r * 5), colors.primary, alpha: (1 - k) * 1.6, k, 0.05)
+            put(.glow, core, Vec(repeating: r * 6 * (0.4 + k)), Colors.white, alpha: (1 - k) * (1 - k) * 1.3)
+        }
+        drawFuse(dt)
+
+        for i in rings.indices { rings[i].t += dt / rings[i].life }
+        rings.removeAll { $0.t >= 1 }
+        for r in rings {
+            let k = 1 - pow(1 - r.t, 3), left = 1 - r.t
+            put(.ring, r.p, Vec(repeating: r.radius * (0.35 + 0.65 * k) * 1.1), r.tint,
+                alpha: left * left * 1.3, 0.9, 0.03 + 0.05 * left)
+        }
+
+        let side = cellSize
+        for i in pops.indices { pops[i].age += dt }
+        pops.removeAll { $0.age > $0.delay + 0.10 }
+        for pop in pops {
+            let k = max(0, (pop.age - pop.delay) / 0.10), tension = min(1, pop.age / Self.breath)
+            if k > 0 {
+                put(.glow, pop.p, Vec(repeating: side * (0.5 + k * 0.5)), Colors.white, alpha: 1.8 * (1 - k))
+            }
+            if k < 0.6 {
+                put(.node, pop.p, Vec(repeating: side * 0.56),
+                    simd_mix(pop.tint, Colors.white, Tint(repeating: 0.35 * tension)), seed: Float(pop.cell) * 2.3,
+                    Float(pop.kind.rawValue), 1, 1, 1 - 0.22 * tension + k)
+            }
+        }
+
+        drawBolts(dt)
+
+        for i in sparks.indices {
+            let drag = exp(-dt * 3.4)
+            sparks[i].age += dt
+            sparks[i].v *= drag
+            sparks[i].v.y += dt * sparks[i].gravity
+            sparks[i].p += sparks[i].v * dt
+        }
+        sparks.removeAll { $0.age >= $0.life }
+        for s in sparks {
+            put(.spark, s.p, Vec((5 + simd_length(s.v) * 0.045) * s.size, 3.4 * s.size), s.tint,
+                alpha: (1 - s.age / s.life) * 1.8, rotation: atan2(s.v.y, s.v.x))
+        }
+
+        for i in waves.indices { waves[i].age += dt }
+        waves.removeAll { $0.age > $0.life }
+        for w in waves {
+            let k = 1 - w.age / w.life, r = w.age * w.speed
+            guard r > 4 else { continue }
+            put(.ring, w.p, Vec(repeating: r * 1.05), w.strength > 1 ? Colors.white : colors.primary,
+                alpha: k * k * 0.5 * min(1, w.strength), 0.95, min(0.4, 7 / r))
+        }
+    }
+
+    /// The line burns up link by link, in the order it was drawn.
+    private func drawFuse(_ dt: Float) {
+        guard var fuse else { return }
+        fuse.age += dt
+        let points = fuse.points, k = min(1, fuse.age / Self.breath)
+        var alive = false
+        for i in 1..<max(1, points.count + (fuse.loop ? 1 : 0)) where fuse.age <= Self.breath + Float(i) * fuse.step {
+            alive = true
+            putSegment(.wire, points[i - 1], points[i % points.count], width: 22, pad: 3,
+                       simd_mix(colors.accent, Colors.white, Tint(repeating: k)), alpha: 1 + k * 0.6,
+                       seed: Float(i), 2 + k * 3, 1.8 * (1 - k))
+        }
+        self.fuse = alive ? fuse : nil
+    }
+
+    private func drawBolts(_ dt: Float) {
+        for i in bolts.indices { bolts[i].t += dt / 0.30 }
+        let radius = Float(layout.coreRadius)
+        for bolt in bolts where bolt.t >= 1 && coreAppear > 0 {
+            coreHit = min(1, coreHit + 0.3)
+            coreShown = max(0, coreShown - bolt.share * perDamage)
+            burst(core + Vec(.random(in: -0.5...0.5), .random(in: -0.5...0.5)) * radius, bolt.tint, 5, 300, 0.9)
+            onCue(.coreHit)
+        }
+        bolts.removeAll { $0.t >= 1 }
+        for bolt in bolts {
+            func position(_ t: Float) -> Vec {
+                let u = t * t * (1.6 - 0.6 * t)
+                let p = bolt.from + (core - bolt.from) * u
+                return Vec(p.x + bolt.bend * sin(u * .pi) * 0.6, p.y)
+            }
+            for j in 0..<5 {
+                let t0 = max(0, bolt.t - Float(j) * 0.055)
+                putSegment(.spark, position(max(0, t0 - 0.06)), position(t0),
+                           width: 5 * bolt.size * (1 - Float(j) * 0.15), pad: 8, bolt.tint,
+                           alpha: 2.4 - Float(j) * 0.4)
+            }
+            put(.glow, position(bolt.t), Vec(repeating: 30 * bolt.size), bolt.tint, alpha: 1.2)
+        }
+    }
+
+    private func uniforms(_ mood: Mood, accent: Tint, coreTint: Tint) -> NeonUniforms {
+        let still: Float = calm ? 0 : 1
+        let shakeX = Float.random(in: -0.5...0.5) * shake * still
+        let shakeY = (Float.random(in: -0.5...0.5) * shake + recoil) * still
+        var u = NeonUniforms()
+        u.res = SIMD4(Float(layout.size.width), Float(layout.size.height), time, 0)
+        u.primary = SIMD4(accent, 1)
+        u.secondary = SIMD4(colors.secondary, 1)
+        u.accent = SIMD4(colors.accent, 1)
+        u.background = SIMD4(colors.background, 1)
+        u.coreTint = SIMD4(coreTint, 1)
+        let wall = 0.25 + 0.25 * Float(mood.layer % 3)
+        u.wallTint = SIMD4(simd_mix(mood.boss ? Colors.danger : colors.dim, colors.secondary, Tint(repeating: wall)), 1)
+        u.core = SIMD4(core.x + shakeX * 0.4, core.y + shakeY * 0.4, Float(layout.coreRadius) * 1.5, 0)
+        let half = Float(layout.board.width) / 2
+        u.board = SIMD4(boardCenter.x, mood.hasBoard ? boardCenter.y : Float(layout.size.height) * 3, half, half)
+        u.motion = SIMD4(time, cameraZ, warp, fever)
+        u.state = SIMD4(danger * (0.75 + 0.25 * sin(time * 7)), Float(mood.layer), shakeX, shakeY)
+        func packed(_ i: Int) -> SIMD4<Float> {
+            guard waves.indices.contains(i) else { return .zero }
+            let w = waves[i]
+            return SIMD4(w.p.x, w.p.y, w.age * w.speed, w.strength * (1 - w.age / w.life) * (calm ? 0.2 : 1))
+        }
+        u.waves = (packed(0), packed(1), packed(2), packed(3))
+        u.fx = SIMD4(aberration * (calm ? 0.2 : 1), flash * (calm ? 0.3 : 1), time,
+                     mood.over ? 0.55 : 0)
+        u.flash = SIMD4(flashTint, 1)
+        return u
+    }
+}
+
+/// A word that pops up over the stage. SwiftUI animates it once and drops it.
+struct FloatingText: Identifiable {
+    let id = UUID()
+    let text: String
+    let x, y: CGFloat
+    let color: Color
+    let size: CGFloat
+    let life: Double
+    let rise: CGFloat
+}
+
+extension SIMD2 where Scalar == Float {
+    init(_ point: CGPoint) { self.init(Float(point.x), Float(point.y)) }
+}
+
+extension Color {
+    /// RGB as shader input.
+    var tint: Tint {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        UIColor(self).getRed(&r, green: &g, blue: &b, alpha: &a)
+        return Tint(Float(r), Float(g), Float(b))
+    }
+
+    init(_ tint: Tint) { self.init(red: Double(tint.x), green: Double(tint.y), blue: Double(tint.z)) }
+}

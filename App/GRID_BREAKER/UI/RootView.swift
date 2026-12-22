@@ -7,12 +7,10 @@ struct RootView: View {
     @State private var store = GameStore()
     @State private var screen: Screen = .menu
     @State private var activeCore: DataCore?
-    @State private var pulse = false
-    @State private var onboardingPayday = false  // starter CR is now granted at first launch, not in the tutorial; the practice tutorial (Settings ▸ How to Play) never re-pays
     @State private var guidedTour: GuidedStep = .none   // meta-loop guided shop tour
     @State private var showBoot = true            // animated boot splash on cold launch
 
-    private enum Screen { case menu, endless, daily, protocolMode, campaign, core, cyberdeck, cosmetics, scores, tutorial, codex, settings, modifiers }
+    private enum Screen { case menu, breach, endlessSetup, endless, daily, protocolMode, campaign, core, cyberdeck, cosmetics, scores, tutorial, codex, settings }
     /// The guided onboarding tour through the shops (Phase C): buy → equip → done.
     private enum GuidedStep { case none, cyberdeck, cosmetics }
 
@@ -22,6 +20,18 @@ struct RootView: View {
     /// Palette being live-previewed in the shop (transient, never persisted). Owned
     /// here so the full-screen backdrop below re-renders when the preview changes.
     @State private var shopPreviewPaletteID: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// These screens bring their own stage, so the menu's one stops.
+    private var isPlaying: Bool {
+        switch screen {
+        case .breach, .tutorial, .endless, .daily, .protocolMode, .core: return true
+        default: return false
+        }
+    }
+
+    /// Any change makes the camera dive a little.
+    private var placeInMenus: Int { showBoot ? -1 : screen.hashValue }
 
     private func tap() { AudioEngine.shared.play(.uiTap) }
 
@@ -66,11 +76,27 @@ struct RootView: View {
             let _ = store.equippedPaletteID
             let _ = shopPreviewPaletteID
             NeonTheme.background.ignoresSafeArea()
-            GridBackdrop().ignoresSafeArea().accessibilityHidden(true)
+            if !isPlaying {
+                NeonBackdrop(coreHeight: 0.31, showsCore: screen == .menu && !showBoot, place: placeInMenus,
+                             palette: NeonTheme.current.id, calm: reduceMotion)
+                    .ignoresSafeArea()
+                    .accessibilityHidden(true)
+            }
 
             switch screen {
             case .menu:
-                titleScreen.playColumn().transition(.opacity)
+                titleScreen.playColumn().opacity(showBoot ? 0 : 1).transition(.opacity)
+            case .breach:
+                BreachView(deck: store.cyberdeck, teaching: store.breachBestScore == 0,
+                           onExit: { screen = .menu }) { run in
+                    let isBest = run.score > store.breachBestScore
+                    let earned = store.recordBreach(score: run.score, layer: run.layer)
+                    return BreachOutcome(creditsEarned: earned, isBest: isBest, best: store.breachBestScore)
+                }
+                .transition(.opacity)
+            case .endlessSetup:
+                EndlessView(store: store, onPlay: { tap(); screen = .endless },
+                            onBack: { screen = .menu }).playColumn().transition(.opacity)
             case .endless:
                 GameView(deck: store.cyberdeck,
                          modifiers: store.enabledModifiers,
@@ -147,32 +173,29 @@ struct RootView: View {
                               onGuidedDone: { guidedTour = .none; screen = .menu },
                               onBack: { guidedTour = .none; screen = .menu }).playColumn().transition(.opacity)
             case .scores:
-                HighScoresView(scores: store.highScores,
+                HighScoresView(breachBest: store.breachBestScore,
+                               breachLayer: store.breachBestLayer,
+                               scores: store.highScores,
                                dailyBest: store.dailyBest(forDay: Self.today().key),
                                campaignProgress: store.campaignProgress,
                                campaignTotal: Campaign.count,
                                onBack: { screen = .menu }).playColumn().transition(.opacity)
             case .tutorial:
-                OnboardingView(showPayday: onboardingPayday,
-                               credits: store.cyberdeck.credits,
-                               onPayday: { store.grantStarterCredits() },
-                               onOpenCyberdeck: { store.markTutorialSeen(); tap(); guidedTour = .cyberdeck; screen = .cyberdeck },
-                               onOpenCosmetics: { store.markTutorialSeen(); tap(); guidedTour = .cosmetics; screen = .cosmetics },
-                               onDone: { store.markTutorialSeen(); screen = .menu })
-                    .playColumn()
+                BreachView(training: store.cyberdeck,
+                           onPlay: { tap(); screen = .breach },
+                           onCyberdeck: { tap(); guidedTour = .cyberdeck; screen = .cyberdeck },
+                           onCosmetics: { tap(); guidedTour = .cosmetics; screen = .cosmetics },
+                           onExit: { screen = .menu })
                     .transition(.opacity)
             case .codex:
                 CodexView(onBack: { screen = .menu }).playColumn().transition(.opacity)
             case .settings:
                 SettingsView(store: store,
-                             onTutorial: { tap(); onboardingPayday = false; screen = .tutorial },
+                             onTutorial: { tap(); screen = .tutorial },
                              onCodex: { tap(); screen = .codex },
                              onBack: { screen = .menu }).playColumn().transition(.opacity)
-            case .modifiers:
-                ModifiersView(store: store, onBack: { screen = .menu }).playColumn().transition(.opacity)
             }
 
-            // Animated neon boot splash on cold launch (covers the menu until done).
             if !prestigeToast.isEmpty {
                 PrestigeUnlockToast(names: prestigeToast)
                     .transition(.opacity)
@@ -204,11 +227,9 @@ struct RootView: View {
             if ProcessInfo.processInfo.environment["GB_SKIP_AUDIO_INIT"] != "1" {
                 AudioEngine.shared.start()
             }
-            // First launch: grant the starter Credits up front and leave the player on
-            // the menu (Campaign is flagged START HERE — the learn-by-doing route). The
-            // hands-on practice tutorial is no longer forced before real play; it stays
-            // available from Settings ▸ How to Play. `starterCreditsGranted` is the
-            // reliable "new player" flag (idempotent; existing players are untouched).
+            // First launch: grant the starter Credits up front and leave the player on the
+            // menu. The first BREACH run shows the verb by itself; the full tutorial stays
+            // in Settings. `starterCreditsGranted` is the reliable "new player" flag.
             if !store.starterCreditsGranted {
                 _ = store.grantStarterCredits()
                 store.markTutorialSeen()   // never auto-launch the practice tutorial
@@ -242,279 +263,151 @@ struct RootView: View {
     }
 
     private var titleScreen: some View {
-        VStack(spacing: 18) {
-            VStack(spacing: 6) {
-                Text("GRID_BREAKER")
-                    .font(.system(size: 38, weight: .heavy, design: .monospaced))
-                    .foregroundStyle(NeonTheme.cyan)
-                    .neonGlow(NeonTheme.cyan, radius: pulse ? 16 : 9)
-                Text("// netrunner reflex hack")
-                    .font(.system(size: 13, weight: .medium, design: .monospaced))
-                    .foregroundStyle(NeonTheme.magenta)
-                    .neonGlow(NeonTheme.magenta, radius: 5)
+        let streak = store.dailyStreak(today: Self.today().key, yesterday: Self.dayKey(daysAgo: 1))
+        return VStack(spacing: 10) {
+            HStack(alignment: .top) {
+                Wordmark(size: 32)
+                Spacer(minLength: 8)
+                CreditsLabel(credits: store.cyberdeck.credits).padding(.top, 8)
             }
 
-            // Stat chips (at-a-glance progress).
+            Spacer(minLength: 120)       // the core lives here
+
+            NeonCTA(title: "Jack in",
+                    detail: store.breachBestScore > 0 ? "Best \(store.breachBestScore.formatted())" : "Breach") {
+                tap(); screen = .breach
+            }
+            .padding(.bottom, 4)
+
             HStack(spacing: 10) {
-                if let best = store.highScores.first { statChip("BEST", "\(best.score)", NeonTheme.cyan) }
-                let streak = store.dailyStreak(today: Self.today().key, yesterday: Self.dayKey(daysAgo: 1))
-                let db = store.dailyBest(forDay: Self.today().key)
-                if streak > 0 { statChip("STREAK", "\(streak)🔥", NeonTheme.gold) }
-                else if db > 0 { statChip("DAILY", "\(db)", NeonTheme.magenta) }
-                statChip("CREDITS", "\(store.cyberdeck.credits)", NeonTheme.gold)
+                MenuTile(label: "Campaign", detail: "\(store.campaignProgress)/\(Campaign.count)",
+                         systemImage: "flag.fill", color: NeonTheme.cyan) { tap(); screen = .campaign }
+                MenuTile(label: "Endless", detail: store.highScores.first.map { "\($0.score)" } ?? "Tap mode",
+                         systemImage: "infinity", color: NeonTheme.cyan) { tap(); screen = .endlessSetup }
             }
-
-            // Primary call-to-action.
-            Button { tap(); screen = .endless } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: "play.fill").font(.system(size: 17, weight: .bold))
-                    Text("JACK IN").font(.system(size: 20, weight: .heavy, design: .monospaced))
-                    Spacer()
-                    Text("ENDLESS").font(.system(size: 11, weight: .semibold, design: .monospaced)).opacity(0.65)
-                }
-                .foregroundStyle(NeonTheme.cyan)
-                .padding(.horizontal, 20).padding(.vertical, 18)
-                .frame(maxWidth: .infinity)
-                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(NeonTheme.cyan.opacity(0.16))
-                    .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(NeonTheme.cyan, lineWidth: 2)))
-                .neonGlow(NeonTheme.cyan, radius: 8)
+            HStack(spacing: 10) {
+                MenuTile(label: "Daily hack", detail: streak > 0 ? "\(streak) days" : "Today",
+                         systemImage: "calendar", color: NeonTheme.magenta) { tap(); screen = .daily }
+                MenuTile(label: "Protocol", detail: "Orders",
+                         systemImage: "scope", color: NeonTheme.magenta) { tap(); screen = .protocolMode }
             }
-            .buttonStyle(TerminalButtonStyle())
-
-            // Endless run modifiers (harder run → more Credits). Shows the active boost.
-            Button { tap(); screen = .modifiers } label: {
-                let mult = store.runCreditMultiplier
-                let count = store.enabledModifiers.count
-                HStack(spacing: 8) {
-                    Image(systemName: "slider.horizontal.3").font(.system(size: 12, weight: .bold))
-                    Text("MODIFIERS").font(.system(size: 12, weight: .bold, design: .monospaced))
-                    Spacer()
-                    Text(count == 0 ? "OFF" : String(format: "%d ON · ×%.2f", count, mult))
-                        .font(.system(size: 12, weight: .heavy, design: .monospaced))
-                }
-                .foregroundStyle(count == 0 ? NeonTheme.textDim : NeonTheme.magenta)
-                .padding(.horizontal, 16).padding(.vertical, 10)
-                .frame(maxWidth: .infinity)
-                .background(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .stroke((count == 0 ? NeonTheme.gridLineDim : NeonTheme.magenta).opacity(0.6), lineWidth: 1))
-                .contentShape(Rectangle())   // whole row tappable (stroke-only bg is transparent)
+            HStack(spacing: 10) {
+                MenuTile(label: "Cyberdeck", detail: "Upgrade", systemImage: "cpu.fill",
+                         color: NeonTheme.gold) { tap(); screen = .cyberdeck }
+                MenuTile(label: "Cosmetics", detail: "Restyle", systemImage: "paintpalette.fill",
+                         color: NeonTheme.gold) { tap(); screen = .cosmetics }
             }
-            .buttonStyle(TerminalButtonStyle())
-
-            // Play modes.
-            VStack(spacing: 8) {
-                sectionLabel("MODES")
-                HStack(spacing: 10) {
-                    MenuTile(label: "CAMPAIGN", systemImage: "flag.fill", color: NeonTheme.cyan,
-                             highlight: store.campaignProgress == 0) { tap(); screen = .campaign }
-                    MenuTile(label: "PROTOCOL", systemImage: "scope", color: NeonTheme.cyan) { tap(); screen = .protocolMode }
-                    MenuTile(label: "DAILY", systemImage: "calendar", color: NeonTheme.cyan) { tap(); screen = .daily }
-                }
+            HStack(spacing: 0) {
+                utilityButton("Top runs", "trophy.fill") { tap(); screen = .scores }
+                utilityButton("Codex", "book.closed.fill") { tap(); screen = .codex }
+                utilityButton("Settings", "gearshape.fill") { tap(); screen = .settings }
             }
-
-            // Spend Credits.
-            VStack(spacing: 8) {
-                sectionLabel("TERMINAL")
-                HStack(spacing: 10) {
-                    MenuTile(label: "CYBERDECK", systemImage: "cpu.fill", color: NeonTheme.gold) { tap(); screen = .cyberdeck }
-                    MenuTile(label: "COSMETICS", systemImage: "paintpalette.fill", color: NeonTheme.gold) { tap(); screen = .cosmetics }
-                }
-            }
-
-            // Utility.
-            HStack(spacing: 22) {
-                utilityButton("TOP RUNS", "trophy.fill") { tap(); screen = .scores }
-                utilityButton("CODEX", "book.closed.fill") { tap(); screen = .codex }
-                utilityButton("SETTINGS", "gearshape.fill") { tap(); screen = .settings }
-            }
-            .padding(.top, 2)
         }
-        .frame(maxWidth: 360)
-        .padding(.horizontal, 24)
-        .onAppear {
-            withAnimation(.easeInOut(duration: 1.6).repeatForever(autoreverses: true)) { pulse = true }
-        }
-    }
-
-    private func sectionLabel(_ s: String) -> some View {
-        Text(s)
-            .font(.system(size: 10, weight: .semibold, design: .monospaced))
-            .foregroundStyle(NeonTheme.textDim).tracking(2)
-            .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func statChip(_ label: String, _ value: String, _ color: Color) -> some View {
-        VStack(spacing: 1) {
-            Text(value).font(.system(size: 15, weight: .heavy, design: .monospaced)).foregroundStyle(color)
-            Text(label).font(.system(size: 8, weight: .semibold, design: .monospaced)).foregroundStyle(NeonTheme.textDim)
-        }
-        .frame(minWidth: 54)
-        .padding(.vertical, 6).padding(.horizontal, 10)
-        .background(RoundedRectangle(cornerRadius: 8, style: .continuous).fill(Color.white.opacity(0.04))
-            .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).stroke(color.opacity(0.4), lineWidth: 1)))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(label)
-        .accessibilityValue(value)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 10)
     }
 
     private func utilityButton(_ label: String, _ symbol: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            VStack(spacing: 4) {
-                Image(systemName: symbol).font(.system(size: 18, weight: .bold))
-                Text(label).font(.system(size: 10, weight: .semibold, design: .monospaced))
-            }
-            .foregroundStyle(NeonTheme.textDim)
-            .frame(minWidth: 72, minHeight: 44)   // ≥44pt tap target (Apple HIG)
-            .contentShape(Rectangle())
+            Label(label, systemImage: symbol)
+                .font(.neonBody(13, .semibold))
+                .foregroundStyle(NeonTheme.textPrimary.opacity(0.8))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(TerminalButtonStyle())
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(label)
-        .accessibilityAddTraits(.isButton)
     }
 }
 
-/// A play-mode / shop tile: icon over a short label, color-coded by group. When
-/// `highlight` is set it wears a gold "START HERE" badge + stronger border — used to
-/// softly steer a brand-new player to Campaign (the learn-by-doing route) without
-/// locking anything else (maintainer choice: soft-steer, no gating).
+private struct Wordmark: View {
+    let size: CGFloat
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: -size * 0.12) {
+            Text("GRID_").foregroundStyle(NeonTheme.textPrimary)
+            Text("BREAKER").foregroundStyle(NeonTheme.cyan)
+        }
+        .font(.neonTitle(size))
+        .shadow(color: NeonTheme.cyan.opacity(0.8), radius: size * 0.35)
+        .fixedSize()
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("GRID_BREAKER")
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// One way into a mode or shop: icon, name, and the one fact worth knowing about it.
 private struct MenuTile: View {
     let label: String
+    let detail: String
     let systemImage: String
     let color: Color
-    var highlight: Bool = false
     let action: () -> Void
-
-    private var stroke: Color { highlight ? NeonTheme.gold : color.opacity(0.7) }
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 7) {
-                // Fixed icon box so glyphs of different heights (e.g. ∞ vs the flag)
-                // don't shift the label — keeps all tile labels on the same line.
-                Image(systemName: systemImage).font(.system(size: 20, weight: .bold))
-                    .frame(height: 24)
-                Text(label).font(.system(size: 11, weight: .bold, design: .monospaced))
-            }
-            .foregroundStyle(color)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 14)
-            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(color.opacity(0.10))
-                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(stroke, lineWidth: highlight ? 2 : 1.5)))
-            .neonGlow(highlight ? NeonTheme.gold : color, radius: highlight ? 6 : 3)
-            .overlay(alignment: .top) {
-                if highlight {
-                    Text("START HERE")
-                        .font(.system(size: 8, weight: .heavy, design: .monospaced))
-                        .foregroundStyle(Color.black)
-                        .padding(.horizontal, 7).padding(.vertical, 3)
-                        .background(Capsule().fill(NeonTheme.gold))
-                        .offset(y: -8)
+            HStack(spacing: 10) {
+                Image(systemName: systemImage)
+                    .font(.system(size: 17, weight: .bold))
+                    .foregroundStyle(color)
+                    .frame(width: 24)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(label).font(.neonBody(15, .bold)).foregroundStyle(NeonTheme.textPrimary)
+                    Text(detail).font(.neonBody(12)).foregroundStyle(NeonTheme.textDim)
                 }
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                Spacer(minLength: 0)
             }
+            .padding(.leading, 12).padding(.trailing, 8).padding(.vertical, 10)
+            .neonPanel(color)
+            .contentShape(Rectangle())
         }
         .buttonStyle(TerminalButtonStyle())
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(highlight ? "\(label). Start here — recommended for new players." : label)
+        .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isButton)
     }
 }
 
-/// Animated neon "boot sequence" splash on cold launch: the wordmark resolves out of an
-/// RGB-split glitch, a scanline sweeps, a sync bar fills to ONLINE, then a flash hands off
-/// to the menu. Tap to skip. Static under Reduce Motion.
+/// Cold launch: the camera falls down the tunnel while the wordmark locks together,
+/// then the menu takes over the same picture. Tap to skip.
 private struct BootSplash: View {
     let onDone: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.horizontalSizeClass) private var hSize
-    private var isPad: Bool { hSize == .regular }   // portrait-locked, so .regular ⇒ iPad
-    @State private var split: CGFloat = 10     // RGB-split that converges (decrypt resolve)
-    @State private var glow: CGFloat = 6
-    @State private var subIn = false
-    @State private var boot: CGFloat = 0
-    @State private var online = false
-    @State private var flash = false
-    @State private var scan = false
-    @State private var started = false
+    @State private var split: CGFloat = 26
+    @State private var progress = 0.0
     @State private var done = false
-
-    private var title: some View {
-        Text("GRID_BREAKER").font(.system(size: isPad ? 66 : 38, weight: .heavy, design: .monospaced))
-    }
 
     var body: some View {
         ZStack {
-            NeonTheme.background.ignoresSafeArea()
-            GridBackdrop().ignoresSafeArea().opacity(0.55)
-            GeometryReader { geo in
-                Rectangle()
-                    .fill(LinearGradient(colors: [.clear, NeonTheme.cyan.opacity(0.30), .clear],
-                                         startPoint: .top, endPoint: .bottom))
-                    .frame(height: 150)
-                    .offset(y: scan ? geo.size.height : -170)
-                    .blendMode(.screen)
-            }
-            .allowsHitTesting(false)
-
-            VStack(spacing: 14) {
-                Spacer()
+            NeonTheme.background.opacity(0.35).ignoresSafeArea()
+            VStack(alignment: .leading, spacing: 22) {
+                ZStack(alignment: .leading) {
+                    Wordmark(size: 54).colorMultiply(NeonTheme.magenta).offset(x: split).opacity(split > 0.5 ? 0.7 : 0)
+                    Wordmark(size: 54).offset(x: -split * 0.4)
+                }
                 ZStack {
-                    title.foregroundStyle(NeonTheme.cyan).offset(x: -split).opacity(0.85)
-                    title.foregroundStyle(NeonTheme.magenta).offset(x: split).opacity(0.85)
-                    title.foregroundStyle(.white)
+                    SlantBar().fill(.white.opacity(0.1))
+                    SlantBar(fraction: progress).fill(NeonTheme.cyan).shadow(color: NeonTheme.cyan, radius: 8)
                 }
-                .neonGlow(NeonTheme.cyan, radius: glow)
-                Text("// netrunner reflex hack")
-                    .font(.system(size: isPad ? 20 : 13, weight: .medium, design: .monospaced))
-                    .foregroundStyle(NeonTheme.magenta)
-                    .opacity(subIn ? 1 : 0)
-                Spacer()
-                VStack(spacing: 6) {
-                    GeometryReader { geo in
-                        ZStack(alignment: .leading) {
-                            Capsule().fill(Color.white.opacity(0.08))
-                            Capsule().fill(NeonTheme.cyan).frame(width: geo.size.width * boot)
-                                .neonGlow(NeonTheme.cyan, radius: 5)
-                        }
-                    }
-                    .frame(height: 4)
-                    Text(online ? "▸ SYSTEM ONLINE" : "▸ SYNCING GRID…")
-                        .font(.system(size: isPad ? 13 : 10, weight: .semibold, design: .monospaced))
-                        .foregroundStyle(online ? NeonTheme.cyan : NeonTheme.textDim)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .frame(maxWidth: isPad ? 420 : 280)
-                .padding(.bottom, 44)
+                .frame(width: 240, height: 8)
+                .accessibilityHidden(true)
             }
-            .padding(.horizontal, 32)
-
-            if flash { Color.white.opacity(0.4).ignoresSafeArea().allowsHitTesting(false) }
         }
         .contentShape(Rectangle())
-        .onTapGesture { finish() }
-        .onAppear { run() }
-    }
-
-    private func run() {
-        guard !started else { return }
-        started = true
-        guard !reduceMotion else {
-            split = 0; subIn = true; boot = 1; online = true
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.9) { finish() }
-            return
-        }
-        withAnimation(.easeOut(duration: 0.55)) { split = 0; glow = 18 }   // resolve glitch
-        withAnimation(.easeInOut(duration: 1.7)) { scan = true }
-        withAnimation(.easeOut(duration: 0.4).delay(0.5)) { subIn = true }
-        withAnimation(.easeInOut(duration: 1.1).delay(0.35)) { boot = 1 }
-        AudioEngine.shared.play(.uiTap)
-        Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 1_550_000_000)
-            online = true
-            AudioEngine.shared.play(.fever)
-            withAnimation(.easeOut(duration: 0.12)) { flash = true }
-            withAnimation(.easeOut(duration: 0.35)) { flash = false }
-            try? await Task.sleep(nanoseconds: 380_000_000)
+        .onTapGesture(perform: finish)
+        .task {
+            if reduceMotion {
+                split = 0
+                progress = 1
+            } else {
+                withAnimation(.spring(response: 0.5, dampingFraction: 0.6)) { split = 0 }
+                withAnimation(.easeInOut(duration: 1.1)) { progress = 1 }
+            }
+            AudioEngine.shared.play(.uiTap)
+            try? await Task.sleep(for: .seconds(1.25))
             finish()
         }
     }
@@ -534,40 +427,21 @@ private struct PrestigeUnlockToast: View {
 
     var body: some View {
         VStack(spacing: 4) {
-            Label("PRESTIGE UNLOCKED", systemImage: "star.fill")
-                .font(.system(size: 13, weight: .heavy, design: .monospaced))
+            Label("Prestige unlocked", systemImage: "star.fill")
+                .font(.neonTitle(17))
                 .foregroundStyle(NeonTheme.gold)
                 .neonGlow(NeonTheme.gold, radius: 8)
             Text(names.joined(separator: " · "))
-                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                .font(.neonBody(13, .semibold))
                 .foregroundStyle(NeonTheme.textPrimary)
                 .multilineTextAlignment(.center)
         }
         .padding(.horizontal, 18).padding(.vertical, 12)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous)
-            .fill(NeonTheme.background.opacity(0.92))
-            .overlay(RoundedRectangle(cornerRadius: 12)
-                .stroke(NeonTheme.gold.opacity(0.7), lineWidth: 1.5)))
+        .neonPanel(NeonTheme.gold, lit: true)
         .padding(.top, 10).padding(.horizontal, 24)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .allowsHitTesting(false)
         .accessibilityElement(children: .combine)
-    }
-}
-
-/// Static cyan/purple terminal grid behind the UI (decorative).
-private struct GridBackdrop: View {
-    var body: some View {
-        GeometryReader { geo in
-            let step: CGFloat = 44
-            Path { p in
-                var x: CGFloat = 0
-                while x <= geo.size.width { p.move(to: .init(x: x, y: 0)); p.addLine(to: .init(x: x, y: geo.size.height)); x += step }
-                var y: CGFloat = 0
-                while y <= geo.size.height { p.move(to: .init(x: 0, y: y)); p.addLine(to: .init(x: geo.size.width, y: y)); y += step }
-            }
-            .stroke(NeonTheme.gridLineDim.opacity(0.18), lineWidth: 1)
-        }
     }
 }
 

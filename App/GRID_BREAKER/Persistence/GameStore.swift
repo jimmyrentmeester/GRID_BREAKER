@@ -280,6 +280,24 @@ final class GameStore {
         return earned
     }
 
+    // MARK: BREACH
+
+    var breachBestScore: Int { save.breachBestScore }
+    var breachBestLayer: Int { save.breachBestLayer }
+
+    /// Record a finished BREACH run. Its scores run far higher than Endless, so they pay
+    /// on their own curve and stay off the Endless leaderboard. Returns Credits earned.
+    @discardableResult
+    func recordBreach(score: Int, layer: Int) -> Int {
+        let bonus = GameConfig().salvageBonusPerLevel * Double(save.cyberdeck.salvageLevel)
+        let earned = Int((BreachConfig().credits(forScore: score) * (1 + bonus)).rounded())
+        save.cyberdeck.credits += earned
+        save.breachBestScore = max(save.breachBestScore, score)
+        save.breachBestLayer = max(save.breachBestLayer, layer)
+        persist()
+        return earned
+    }
+
     // MARK: Daily challenge
 
     /// Today's best on the daily challenge (0 if the stored best is from another day).

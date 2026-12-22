@@ -1,0 +1,493 @@
+import SwiftUI
+
+/// The BREACH screen: the Metal stage with a thin SwiftUI layer of words on top.
+struct BreachView: View {
+    @State private var model: BreachModel
+    @State private var showCodex = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+    private static let layerNames = ["OUTER MESH", "COLD STORAGE", "ORACLE", "WARDEN"]
+    let onExit: () -> Void
+    /// Training only: what the closing screen offers.
+    var onCyberdeck: () -> Void = {}
+    var onCosmetics: () -> Void = {}
+    var onPlay: () -> Void = {}
+
+    init(deck: Cyberdeck, teaching: Bool, onExit: @escaping () -> Void,
+         record: @escaping (BreachSnapshot) -> BreachOutcome) {
+        _model = State(initialValue: BreachModel(deck: deck, teaching: teaching, record: record))
+        self.onExit = onExit
+    }
+
+    init(training deck: Cyberdeck, onPlay: @escaping () -> Void, onCyberdeck: @escaping () -> Void,
+         onCosmetics: @escaping () -> Void, onExit: @escaping () -> Void) {
+        _model = State(initialValue: BreachModel(training: deck))
+        self.onPlay = onPlay
+        self.onCyberdeck = onCyberdeck
+        self.onCosmetics = onCosmetics
+        self.onExit = onExit
+    }
+
+    var body: some View {
+        GeometryReader { geo in
+            let safe = geo.safeAreaInsets
+            let full = CGSize(width: geo.size.width + safe.leading + safe.trailing,
+                              height: geo.size.height + safe.top + safe.bottom)
+            // The lesson text needs room above the core.
+            let layout = BreachLayout(size: full, safeTop: safe.top + (model.lesson == nil ? 0 : 78),
+                                      safeBottom: safe.bottom)
+            ZStack(alignment: .topLeading) {
+                BreachStage(model: model, layout: layout, calm: reduceMotion,
+                            paused: model.paused || scenePhase == .background)
+                FloatingTexts(texts: model.texts, width: full.width, calm: reduceMotion)
+                if model.stage == .playing {
+                    if let lesson = model.lesson {
+                        LessonBanner(model: model, lesson: lesson, onSkip: onExit)
+                            .padding(.horizontal, 16)
+                            .padding(.top, max(12, safe.top + 2))
+                    } else {
+                        RunHeader(overline: "LAYER \(model.layer)",
+                                  title: Self.layerNames[(model.layer - 1) % Self.layerNames.count],
+                                  tint: model.isBoss ? NeonTheme.danger : NeonTheme.cyan,
+                                  score: model.score, onPause: { model.paused = true }) {
+                            ExploitRow(exploits: model.exploits)
+                        }
+                            .padding(.leading, layout.board.minX + 4)
+                            .padding(.trailing, layout.board.minX)
+                            .padding(.top, layout.top)
+                    }
+                    RunMeters(ram: model.ram, seconds: model.ramSeconds, heat: model.heat, hot: model.feverOn, tip: model.tip)
+                        .frame(width: layout.board.width - 8, height: 28)
+                        .offset(x: layout.board.minX + 4, y: layout.barY - 24)
+                }
+                overlays
+                    .padding(.top, max(20, safe.top))
+                    .padding(.bottom, max(20, safe.bottom))
+                    .frame(width: full.width, height: full.height)
+            }
+            .frame(width: full.width, height: full.height, alignment: .topLeading)
+            .offset(x: -safe.leading, y: -safe.top)
+        }
+        .background(NeonTheme.background.ignoresSafeArea())
+        .statusBarHidden()
+        .persistentSystemOverlays(.hidden)
+        .defersSystemGestures(on: .bottom)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: model.stage)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: model.paused)
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active, model.stage == .playing { model.paused = true }
+        }
+    }
+
+    private func restart() {
+        model.paused = false
+        model.restart()
+    }
+
+    @ViewBuilder private var overlays: some View {
+        if model.paused {
+            if showCodex {
+                CodexView(onBack: { showCodex = false })
+                    .background(NeonTheme.background.opacity(0.94).padding(-80))
+                    .transition(.opacity)
+            } else {
+                RunPause(onResume: { model.paused = false }, onRestart: model.lesson == nil ? restart : nil,
+                         onCodex: { showCodex = true }, onExit: onExit) {
+                    ForEach(model.exploits, id: \.exploit) { item in
+                        HStack(spacing: 12) {
+                            ExploitChip(exploit: item.exploit, level: item.level)
+                            Text(item.exploit.detail).font(.neonBody(13)).foregroundStyle(NeonTheme.textPrimary.opacity(0.8))
+                        }
+                    }
+                }
+                .transition(.opacity)
+            }
+        } else {
+            switch model.stage {
+            case .playing: EmptyView()
+            case .draft:   BreachDraft(model: model).transition(.opacity)
+            case .over:    BreachRecap(model: model, onExit: onExit).transition(.opacity)
+            case .trained:
+                TrainingDone(onPlay: onPlay, onCyberdeck: onCyberdeck, onCosmetics: onCosmetics, onExit: onExit)
+                    .transition(.opacity)
+            }
+        }
+    }
+}
+
+// MARK: - While playing
+
+/// Title, score and pause, the same in every mode. `extra` sits under the title.
+struct RunHeader<Extra: View>: View {
+    let overline: String
+    let title: String
+    let tint: Color
+    let score: Int
+    let onPause: () -> Void
+    @ViewBuilder let extra: Extra
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(alignment: .top, spacing: 14) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(overline)
+                        .font(.neonBody(13, .semibold))
+                        .foregroundStyle(NeonTheme.textDim)
+                    Text(title)
+                        .font(.neonTitle(18))
+                        .foregroundStyle(tint)
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .accessibilityElement(children: .combine)
+                Spacer(minLength: 0)
+                Text(score, format: .number)
+                    .font(.neonTitle(31))
+                    .monospacedDigit()
+                    .foregroundStyle(NeonTheme.textPrimary)
+                    .fixedSize()
+                    .accessibilityLabel("Score \(score)")
+                Button(action: onPause) {
+                    Image(systemName: "pause.fill")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundStyle(NeonTheme.textPrimary)
+                        .frame(width: 40, height: 40)
+                        .background(CutCorner(8).fill(NeonTheme.background.opacity(0.6)))
+                        .contentShape(Rectangle().inset(by: -4))
+                }
+                .buttonStyle(TerminalButtonStyle())
+                .accessibilityLabel("Pause")
+            }
+            extra
+        }
+    }
+}
+
+private struct ExploitRow: View {
+    let exploits: [(exploit: BreachExploit, level: Int)]
+
+    var body: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.fixed(27), spacing: 5), count: 3), alignment: .leading, spacing: 5) {
+            ForEach(exploits, id: \.exploit) { ExploitChip(exploit: $0.exploit, level: $0.level) }
+        }
+        .frame(width: 92, alignment: .leading)
+        .allowsHitTesting(false)
+    }
+}
+
+private struct ExploitChip: View {
+    let exploit: BreachExploit
+    let level: Int
+
+    var body: some View {
+        Image(systemName: exploit.symbol)
+            .font(.system(size: 12, weight: .bold))
+            .foregroundStyle(NeonTheme.cyan)
+            .frame(width: 27, height: 27)
+            .background(CutCorner(6).fill(NeonTheme.cyan.opacity(0.14)))
+            .overlay(alignment: .bottomTrailing) {
+                if level > 1 {
+                    Text("\(level)").font(.neonBody(10, .heavy)).foregroundStyle(NeonTheme.gold).padding(.trailing, 2)
+                }
+            }
+            .accessibilityLabel("\(exploit.title), level \(level)")
+    }
+}
+
+/// RAM and heat, right above the grid where the eye already is.
+struct RunMeters: View {
+    let ram: Double
+    let seconds: Int
+    let heat: Double
+    /// Fever is running, so the thin bar counts down instead of up.
+    let hot: Bool
+    let tip: String
+
+    private var tint: Color { ram < 0.25 ? NeonTheme.danger : ram < 0.5 ? NeonTheme.gold : NeonTheme.cyan }
+
+    var body: some View {
+        VStack(spacing: 4) {
+            HStack(alignment: .lastTextBaseline) {
+                Text(tip)
+                    .font(.neonBody(13, .semibold))
+                    .foregroundStyle(NeonTheme.textPrimary)
+                    .minimumScaleFactor(0.8)
+                Spacer(minLength: 8)
+                Text("\(seconds)s")
+                    .font(.neonTitle(16))
+                    .monospacedDigit()
+                    .foregroundStyle(tint)
+            }
+            .lineLimit(1)
+            .frame(height: 18)
+            ZStack {
+                SlantBar().fill(.white.opacity(0.09))
+                SlantBar(fraction: ram).fill(tint).shadow(color: tint.opacity(0.8), radius: 7)
+            }
+            .frame(height: 10)
+            ZStack {
+                SlantBar().fill(.white.opacity(0.07))
+                SlantBar(fraction: heat).fill(NeonTheme.gold)
+                    .shadow(color: NeonTheme.gold.opacity(hot ? 1 : 0), radius: 6)
+            }
+            .frame(height: 4)
+        }
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("RAM \(seconds) seconds")
+    }
+}
+
+/// Words that burst out of the action. Each animates once on its own and is dropped.
+struct FloatingTexts: View {
+    let texts: [FloatingText]
+    let width: CGFloat
+    let calm: Bool
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            Color.clear
+            ForEach(texts) { text in
+                FloatingWord(text: text, calm: calm)
+                    .position(x: min(max(70, text.x), width - 70), y: text.y)
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+private struct FloatingWord: View {
+    let text: FloatingText
+    let calm: Bool
+    @State private var landed = false
+    @State private var gone = false
+
+    var body: some View {
+        Text(text.text)
+            .font(.neonTitle(text.size))
+            .foregroundStyle(Color.blend(text.color, .white, 0.4))
+            .shadow(color: .black.opacity(0.9), radius: 1)
+            .shadow(color: .black.opacity(0.7), radius: 3)
+            .shadow(color: text.color, radius: 12)
+            .fixedSize()
+            .scaleEffect(landed || calm ? 1 : 1.55)
+            .opacity(gone ? 0 : 1)
+            .offset(y: gone && !calm ? -text.rise : 0)
+            .onAppear {
+                withAnimation(.spring(response: 0.22, dampingFraction: 0.55)) { landed = true }
+                withAnimation(.easeIn(duration: text.life * 0.55).delay(text.life * 0.42)) { gone = true }
+            }
+    }
+}
+
+// MARK: - Training
+
+private struct LessonBanner: View {
+    let model: BreachModel
+    let lesson: Int
+    let onSkip: () -> Void
+
+    private var info: BreachLesson { BreachLesson.all[lesson] }
+    private var tint: Color { model.lessonDone ? NeonTheme.gold : NeonTheme.cyan }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                Text(model.lessonDone ? "Got it" : info.title)
+                    .font(.neonTitle(22))
+                    .foregroundStyle(model.lessonDone ? NeonTheme.gold : NeonTheme.textPrimary)
+                Spacer()
+                Button("Skip", action: onSkip)
+                    .font(.neonBody(14, .semibold))
+                    .foregroundStyle(NeonTheme.textDim)
+                    .frame(minWidth: 44, minHeight: 32)
+                    .contentShape(Rectangle())
+            }
+            Text(model.lessonNote.isEmpty ? info.prompt : model.lessonNote)
+                .font(.neonBody(14))
+                .foregroundStyle(model.lessonNote.isEmpty ? NeonTheme.textPrimary : NeonTheme.gold)
+                .lineLimit(3)
+                .minimumScaleFactor(0.85)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 5) {
+                ForEach(BreachLesson.all.indices, id: \.self) { i in
+                    SlantBar().fill(i < lesson || (i == lesson && model.lessonDone) ? NeonTheme.gold
+                                    : i == lesson ? NeonTheme.cyan : .white.opacity(0.14))
+                        .frame(height: 5)
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Lesson \(lesson + 1) of \(BreachLesson.all.count)")
+        }
+        .padding(.horizontal, 16).padding(.vertical, 12)
+        .neonPanel(tint, lit: model.lessonDone)
+        .animation(.easeOut(duration: 0.2), value: model.lessonDone)
+    }
+}
+
+private struct TrainingDone: View {
+    let onPlay: () -> Void
+    let onCyberdeck: () -> Void
+    let onCosmetics: () -> Void
+    let onExit: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Spacer()
+            Text("You're in").font(.neonTitle(44)).foregroundStyle(NeonTheme.textPrimary)
+                .shadow(color: NeonTheme.cyan, radius: 18)
+            Text("Every core you breach gives you a new exploit. Runs pay Credits, which buy permanent upgrades.")
+                .font(.neonBody(15)).foregroundStyle(NeonTheme.textPrimary.opacity(0.85))
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.bottom, 6)
+            NeonCTA(title: "Jack in", action: onPlay)
+            HStack(spacing: 10) {
+                TerminalButton(title: "Cyberdeck", color: NeonTheme.gold, wide: true, action: onCyberdeck)
+                TerminalButton(title: "Cosmetics", color: NeonTheme.gold, wide: true, action: onCosmetics)
+            }
+            TerminalButton(title: "Menu", color: NeonTheme.textDim, wide: true, action: onExit)
+        }
+        .padding(.horizontal, 24)
+        .frame(maxWidth: 520)
+        .frame(maxWidth: .infinity)
+        .background(Scrim())
+    }
+}
+
+// MARK: - Draft
+
+private struct BreachDraft: View {
+    let model: BreachModel
+    @State private var shown = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Spacer()
+            Text("Layer \(model.layer) breached").font(.neonTitle(30)).foregroundStyle(NeonTheme.textPrimary)
+            Text("Install one exploit").font(.neonBody(15)).foregroundStyle(NeonTheme.textDim).padding(.bottom, 6)
+            ForEach(Array(model.draft.enumerated()), id: \.element) { index, exploit in
+                Button { model.pick(index) } label: { ExploitCard(exploit: exploit, owned: model.level(of: exploit)) }
+                    .buttonStyle(TerminalButtonStyle())
+                    .offset(y: shown ? 0 : 46)
+                    .opacity(shown ? 1 : 0)
+                    .animation(.spring(response: 0.38, dampingFraction: 0.72).delay(Double(index) * 0.07), value: shown)
+            }
+        }
+        .padding(.horizontal, 20)
+        .frame(maxWidth: 560)
+        .frame(maxWidth: .infinity)
+        .background(Scrim())
+        .onAppear { shown = true }
+    }
+}
+
+private struct ExploitCard: View {
+    let exploit: BreachExploit
+    let owned: Int
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: exploit.symbol)
+                .font(.system(size: 25, weight: .bold))
+                .foregroundStyle(NeonTheme.cyan)
+                .shadow(color: NeonTheme.cyan, radius: 8)
+                .frame(width: 42)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(exploit.title).font(.neonTitle(19)).foregroundStyle(NeonTheme.textPrimary)
+                Text(exploit.detail).font(.neonBody(14)).foregroundStyle(NeonTheme.textPrimary.opacity(0.75))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+            VStack(spacing: 4) {
+                ForEach(0..<exploit.maxLevel, id: \.self) { i in
+                    Rectangle()
+                        .fill(i < owned ? NeonTheme.gold : i == owned ? NeonTheme.cyan : .white.opacity(0.16))
+                        .frame(width: 9, height: 9)
+                }
+            }
+        }
+        .multilineTextAlignment(.leading)
+        .padding(16)
+        .frame(maxWidth: .infinity)
+        .neonPanel(cut: 14)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(exploit.title). \(exploit.detail) Level \(owned + 1) of \(exploit.maxLevel).")
+        .accessibilityAddTraits(.isButton)
+    }
+}
+
+// MARK: - Pause and recap
+
+struct RunPause<Details: View>: View {
+    let onResume: () -> Void
+    var onRestart: (() -> Void)?
+    let onCodex: () -> Void
+    let onExit: () -> Void
+    @ViewBuilder let details: Details
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Spacer()
+            Text("Paused").font(.neonTitle(44)).foregroundStyle(NeonTheme.textPrimary)
+                .shadow(color: NeonTheme.cyan, radius: 16)
+            details
+            NeonCTA(title: "Resume", action: onResume).padding(.top, 8)
+            HStack(spacing: 10) {
+                if let onRestart {
+                    TerminalButton(title: "Restart", color: NeonTheme.cyan, wide: true, action: onRestart)
+                }
+                TerminalButton(title: "Codex", color: NeonTheme.cyan, wide: true, action: onCodex)
+                TerminalButton(title: "Quit", color: NeonTheme.magenta, wide: true, action: onExit)
+            }
+            Spacer()
+        }
+        .padding(.horizontal, 24)
+        .frame(maxWidth: 520)
+        .frame(maxWidth: .infinity)
+        .background(NeonTheme.background.opacity(0.86).padding(-80))
+    }
+}
+
+private struct BreachRecap: View {
+    let model: BreachModel
+    let onExit: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Spacer()
+            Text("Out of RAM").font(.neonTitle(28)).foregroundStyle(NeonTheme.danger)
+            Text(model.score, format: .number)
+                .font(.neonTitle(74))
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .foregroundStyle(NeonTheme.textPrimary)
+                .shadow(color: NeonTheme.cyan, radius: 20)
+            if let outcome = model.outcome {
+                HStack {
+                    Text(outcome.isBest ? "New best run" : "Best \(outcome.best.formatted())")
+                        .foregroundStyle(outcome.isBest ? NeonTheme.gold : NeonTheme.textDim)
+                    Spacer()
+                    Label("+\(outcome.creditsEarned) CR", systemImage: "bitcoinsign.circle.fill")
+                        .foregroundStyle(NeonTheme.gold)
+                }
+                .font(.neonBody(16, .bold))
+            }
+            HStack(alignment: .top) {
+                RunStat("Layer", model.layer)
+                RunStat("Longest", model.stats.bestChain)
+                RunStat("Circuits", model.stats.circuits)
+                RunStat("Clutches", model.stats.clutches)
+            }
+            .padding(.vertical, 18)
+            NeonCTA(title: "Jack back in") { model.restart() }
+            TerminalButton(title: "Menu", color: NeonTheme.textDim, wide: true, action: onExit).padding(.top, 8)
+        }
+        .padding(.horizontal, 24)
+        .frame(maxWidth: 520)
+        .frame(maxWidth: .infinity)
+        .background(Scrim())
+    }
+}

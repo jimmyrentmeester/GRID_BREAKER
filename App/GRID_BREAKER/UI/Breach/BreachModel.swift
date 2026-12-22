@@ -1,0 +1,333 @@
+import SwiftUI
+
+/// What the save layer gives back after a finished run.
+struct BreachOutcome: Equatable {
+    var creditsEarned: Int
+    var isBest: Bool
+    var best: Int
+}
+
+/// Owns one BREACH session: feeds touches and time to the engine, and passes what
+/// happened on to the scene, the speakers and the hand. Only the few values the HUD
+/// shows are observable, so SwiftUI never re-renders because of a spark.
+@MainActor
+@Observable
+final class BreachModel {
+    enum Stage: Equatable { case playing, draft, over, trained }
+
+    private(set) var stage: Stage = .playing
+    private(set) var score = 0
+    private(set) var layer = 1
+    private(set) var isBoss = false
+    private(set) var ram = 1.0
+    private(set) var ramSeconds = 0
+    private(set) var heat = 0.0
+    private(set) var feverOn = false
+    private(set) var exploits: [(exploit: BreachExploit, level: Int)] = []
+    private(set) var draft: [BreachExploit] = []
+    private(set) var stats = BreachStats()
+    private(set) var outcome: BreachOutcome?
+    private(set) var tip = ""
+    private(set) var texts: [FloatingText] = []
+    /// Training: which lesson is on the board, nil in a real run.
+    private(set) var lesson: Int?
+    private(set) var lessonNote = ""
+    private(set) var lessonDone = false
+    var paused = false { didSet { if paused { dropLine() } } }
+
+    @ObservationIgnored let scene: BreachScene
+    @ObservationIgnored private var engine: BreachEngine
+    /// The state the HUD, the scene and the finger labels all read this frame.
+    @ObservationIgnored private(set) var snapshot: BreachSnapshot
+    @ObservationIgnored private let deck: BreachDeck
+    @ObservationIgnored private let record: (BreachSnapshot) -> BreachOutcome
+    @ObservationIgnored private let haptics = Haptics()
+    @ObservationIgnored private var shownScore = 0.0
+    @ObservationIgnored private var tipTime = 0.0
+    @ObservationIgnored private var overIn: Double?
+    @ObservationIgnored private var warnedLow = false
+    @ObservationIgnored private var teaching: Bool
+    /// Seconds until the next lesson (or the same one again) is laid out.
+    @ObservationIgnored private var lessonIn: Double?
+
+    init(deck: Cyberdeck, teaching: Bool, record: @escaping (BreachSnapshot) -> BreachOutcome) {
+        self.deck = BreachDeck(deck)
+        self.record = record
+        self.teaching = teaching
+        let engine = BreachEngine(seed: .random(in: .min ... .max), deck: self.deck)
+        self.engine = engine
+        snapshot = engine.snapshot
+        scene = BreachScene(colors: .equipped())
+        scene.onCue = { [weak self] in self?.feel($0) }
+        scene.onText = { [weak self] in self?.show($0) }
+        haptics.prepare()
+        begin()
+    }
+
+    /// The tutorial: same stage, same engine, seven fixed boards.
+    init(training deck: Cyberdeck) {
+        self.deck = .starter
+        record = { _ in BreachOutcome(creditsEarned: 0, isBest: false, best: 0) }
+        teaching = false
+        let engine = BreachEngine(seed: 7, config: .training)
+        self.engine = engine
+        snapshot = engine.snapshot
+        scene = BreachScene(colors: .equipped())
+        scene.onCue = { [weak self] in self?.feel($0) }
+        scene.onText = { [weak self] in self?.show($0) }
+        haptics.prepare()
+        begin()
+        startLesson(0)
+    }
+
+    func restart() {
+        engine = BreachEngine(seed: .random(in: .min ... .max), deck: deck)
+        begin()
+    }
+
+    private func begin() {
+        snapshot = engine.snapshot
+        stage = .playing
+        outcome = nil
+        overIn = nil
+        shownScore = 0
+        texts = []
+        warnedLow = false
+        tip = teaching ? "Drag through the crystals, let go" : ""
+        tipTime = teaching ? .infinity : 0
+        scene.showsHint = teaching
+        scene.beginRun()
+        refresh(0)
+        AudioEngine.shared.play(.fever)
+    }
+
+    // MARK: Frame
+
+    /// One display frame. Returns what the renderer should draw.
+    func frame(_ elapsed: Double) -> (NeonUniforms, [NeonInstance]) {
+        let dt = paused ? 0 : Double(scene.warpTime(Float(elapsed)))
+        if dt > 0 {
+            apply(engine.tick(dt))
+            refresh(dt)
+        }
+        return scene.frame(Float(dt), snapshot)
+    }
+
+    private func apply(_ events: [BreachEvent]) {
+        snapshot = engine.snapshot
+        guard !events.isEmpty else { return }
+        scene.handle(events, snapshot)
+        events.forEach(feel)
+        judge(events)
+    }
+
+    private func refresh(_ dt: Double) {
+        let s = snapshot
+        shownScore = Double(s.score) - shownScore < 1 ? Double(s.score)
+            : shownScore + (Double(s.score) - shownScore) * min(1, dt * 13)
+        // Write only what changed: every write is a SwiftUI update.
+        set(\.score, Int(shownScore.rounded()))
+        set(\.layer, s.layer)
+        set(\.isBoss, s.isBoss)
+        set(\.ram, (s.ramFraction * 300).rounded() / 300)
+        set(\.ramSeconds, Int(max(0, s.ram).rounded(.up)))
+        set(\.heat, ((s.fever > 0 ? min(1, s.fever / s.feverMax) : s.heat) * 200).rounded() / 200)
+        set(\.feverOn, s.fever > 0)
+        let owned = BreachExploit.allCases.compactMap { e in s.exploits[e].map { (exploit: e, level: $0) } }
+        if owned.map(\.level) != exploits.map(\.level) || owned.map(\.exploit) != exploits.map(\.exploit) {
+            exploits = owned
+        }
+
+        if s.phase == .play {
+            let low = s.ramFraction < 0.25
+            if low && !warnedLow { AudioEngine.shared.play(.ramLow) }
+            if low != warnedLow && (low || s.ramFraction > 0.35) { warnedLow = low }
+        }
+        if teaching && s.stats.bestChain >= 3 {
+            teaching = false
+            scene.showsHint = false
+            tipTime = 0
+        }
+        if tipTime > 0 { tipTime -= dt } else if !tip.isEmpty { tip = "" }
+        advanceLesson(dt)
+        if let left = overIn {
+            overIn = left - dt
+            if left - dt <= 0 {
+                overIn = nil
+                stats = s.stats
+                outcome = record(s)
+                stage = .over
+            }
+        }
+    }
+
+    private func set<T: Equatable>(_ path: ReferenceWritableKeyPath<BreachModel, T>, _ value: T) {
+        if self[keyPath: path] != value { self[keyPath: path] = value }
+    }
+
+    // MARK: Touch
+
+    func touchBegan(_ point: CGPoint) {
+        guard !paused, stage == .playing else { return }
+        let g = scene.layout.grid(point, columns: snapshot.columns)
+        guard g.y > -0.4 else { return }
+        scene.finger = Vec(point)
+        apply(engine.press(x: g.x, y: g.y))
+    }
+
+    func touchMoved(_ point: CGPoint) {
+        guard !paused, stage == .playing, scene.finger != nil else { return }
+        let g = scene.layout.grid(point, columns: snapshot.columns)
+        scene.finger = Vec(point)
+        apply(engine.move(x: g.x, y: g.y))
+    }
+
+    func touchEnded() {
+        guard scene.finger != nil else { return }
+        if !paused, stage == .playing { apply(engine.release()) }
+        scene.finger = nil
+    }
+
+    /// A system gesture, a call or the pause button took the finger away: no penalty.
+    func dropLine() {
+        engine.cancelTouch()
+        snapshot = engine.snapshot
+        scene.finger = nil
+    }
+
+    // MARK: Training
+
+    private func startLesson(_ index: Int) {
+        lesson = index
+        lessonNote = ""
+        lessonDone = false
+        layOut()
+    }
+
+    private func layOut() {
+        guard let lesson else { return }
+        let l = BreachLesson.all[lesson]
+        engine.setUp(l.nodes, sweepRow: l.sweepRow, ram: l.ram, coreLeft: l.coreLeft)
+        snapshot = engine.snapshot
+    }
+
+    private func judge(_ events: [BreachEvent]) {
+        guard let lesson, !lessonDone, stage == .playing,
+              let passed = BreachLesson.all[lesson].verdict(events) else { return }
+        lessonDone = passed
+        lessonNote = passed ? "" : BreachLesson.all[lesson].retry
+        // The last lesson ends in the draft, which the engine opens by itself.
+        if passed && lesson == BreachLesson.all.count - 1 { return }
+        lessonIn = passed ? 1.5 : 1.0
+    }
+
+    private func advanceLesson(_ dt: Double) {
+        guard let lesson, stage == .playing else { return }
+        if let left = lessonIn {
+            lessonIn = left - dt
+            guard left - dt <= 0 else { return }
+            lessonIn = nil
+            if lessonDone { startLesson(lesson + 1) } else { layOut() }
+        } else if !lessonDone, BreachLesson.all[lesson].sweepRow != nil, snapshot.sweeps.isEmpty {
+            lessonIn = 0.7     // the trace passed without a line in its way: send another
+        }
+    }
+
+    // MARK: Draft
+
+    func level(of exploit: BreachExploit) -> Int { snapshot.exploits[exploit] ?? 0 }
+
+    func pick(_ index: Int) {
+        guard stage == .draft else { return }
+        let events = engine.pick(index)
+        guard !events.isEmpty else { return }
+        AudioEngine.shared.play(.purchase)
+        haptics.success()
+        stage = .playing
+        draft = []
+        scene.beginLayer()
+        apply(events)
+        refresh(0)
+        guard lesson == nil else {
+            stage = .trained
+            return
+        }
+        scene.announce(snapshot.isBoss ? "WARDEN" : "LAYER \(snapshot.layer)", danger: snapshot.isBoss)
+        if snapshot.core < snapshot.coreMax { scene.announceOverkill(1 - snapshot.coreFraction) }
+        switch snapshot.layer {
+        case 2: hint("Pink shells need 2 links first")
+        case 3: hint("Red lane: let go at the last moment")
+        default: break
+        }
+    }
+
+    private func hint(_ text: String) {
+        tip = text
+        tipTime = 5
+    }
+
+    // MARK: Sound and touch feedback, all from events
+
+    private func feel(_ event: BreachEvent) {
+        let audio = AudioEngine.shared
+        switch event {
+        case let .linked(_, _, count):
+            audio.play(.link, step: count - 1)
+            haptics.decodeStreak(count, threshold: 7, fever: snapshot.fever > 0)
+        case .cracked, .ghosted:
+            audio.play(.breach)
+            haptics.impact(.rigid, intensity: 0.7)
+        case .corrupted:
+            audio.play(.corrupt)
+        case .sweepWarning:
+            audio.play(.sweepWarn)
+            haptics.impact(.soft, intensity: 0.6)
+        case .sweepFired:
+            audio.play(.sweepFire)
+        case .cut:
+            audio.play(.bomb)
+            haptics.error()
+        case let .detonated(blast):
+            if blast.clutch {
+                audio.play(.clutch)
+                haptics.success()
+            }
+        case .feverStarted, .rebooted:
+            audio.play(.fever)
+            haptics.success()
+        case .draftReady:
+            draft = snapshot.draft
+            stage = .draft
+        case .gameOver:
+            audio.play(.gameOver)
+            haptics.error()
+            overIn = 1
+        case .spawned, .faded, .hopped, .feverEnded, .breached, .layerStarted:
+            break
+        }
+    }
+
+    private func feel(_ cue: BreachScene.Cue) {
+        switch cue {
+        case let .pop(index, count):
+            AudioEngine.shared.play(.pop, step: index)
+            haptics.impact(index >= 4 ? .rigid : .medium, intensity: 0.55 + 0.45 * Double(index + 1) / Double(max(1, count)))
+        case .coreHit:
+            AudioEngine.shared.play(.coreHit)
+        case .overkill:
+            AudioEngine.shared.play(.coreHit)
+            haptics.impact(.rigid, intensity: 1)
+        case .coreBreached:
+            AudioEngine.shared.play(.coreBreach)
+            haptics.success()
+        }
+    }
+
+    private func show(_ text: FloatingText) {
+        texts.append(text)
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .seconds(text.life))
+            self?.texts.removeAll { $0.id == text.id }
+        }
+    }
+}
