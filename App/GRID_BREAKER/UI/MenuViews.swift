@@ -353,7 +353,7 @@ struct CodexView: View {
                   text: "Tap for as long as your reflexes hold."),
             Entry(icon: "scope", color: NeonTheme.magenta, name: "Protocol",
                   text: "Endless with orders: daemon sets and DMZ purges take turns."),
-            Entry(icon: "calendar", color: NeonTheme.cyan, name: "Daily hack",
+            Entry(icon: "calendar", color: NeonTheme.magenta, name: "Daily hack",
                   text: "One board a day, the same for everyone. Play every day to build a streak."),
         ]
     }

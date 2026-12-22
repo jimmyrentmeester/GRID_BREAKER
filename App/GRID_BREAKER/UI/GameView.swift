@@ -693,11 +693,11 @@ private struct CellView: View {
         switch node.type {
         case .standardDaemon: return "Daemon"
         case .armoredDaemon:  return node.isBreached ? "Armored daemon, breached" : "Armored daemon"
-        case .firewallBomb:   return "Firewall — do not tap"
+        case .firewallBomb:   return "Firewall, do not tap"
         case .dataCache:      return "Data cache, bonus"
         case .wormDaemon:     return "Worm daemon"
         case .powerUp:        return "Power-up pickup"
-        case .intrusion:      return "Intrusion — tap to clear"
+        case .intrusion:      return "Intrusion, tap to clear"
         }
     }
 }
@@ -913,6 +913,7 @@ private struct GameOverOverlay: View {
                 }
             }
             .font(.neonBody(16, .bold))
+            .padding(.bottom, core != nil && !didWin ? 14 : 0)
             if creditMultiplier > 1.001 {
                 Text(String(format: "Modifiers pay ×%.2f", creditMultiplier))
                     .font(.neonBody(13, .bold)).foregroundStyle(NeonTheme.magenta)

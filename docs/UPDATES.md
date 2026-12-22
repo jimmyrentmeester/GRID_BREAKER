@@ -11,6 +11,7 @@ Short, human-readable changelog (newest first).
 - Campaign, Endless, Daily Hack and Protocol play in that same world, with the rules you know.
 - New menus, a new Codex, and a hands-on tutorial in Settings ▸ How to play.
 - A new app icon: a core split by your line, with its own dark and tinted versions.
+- Bug fixes: safer saves, an honest countdown and pause, correct points per tap, and tidier screens on iPhone SE and iPad.
 
 ## 1.2 — PROTOCOL mode, Codex, iPad fullscreen & fixes (2026-06-22)
 

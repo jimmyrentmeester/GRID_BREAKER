@@ -101,7 +101,11 @@ struct BreachView: View {
                     ForEach(model.exploits, id: \.exploit) { item in
                         HStack(spacing: 12) {
                             ExploitChip(exploit: item.exploit, level: item.level)
-                            Text(item.exploit.detail).font(.neonBody(13)).foregroundStyle(NeonTheme.textPrimary.opacity(0.8))
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(item.exploit.title).font(.neonBody(14, .bold)).foregroundStyle(NeonTheme.textPrimary)
+                                Text(item.exploit.detail).font(.neonBody(13))
+                                    .foregroundStyle(NeonTheme.textPrimary.opacity(0.75))
+                            }
                         }
                     }
                 }
