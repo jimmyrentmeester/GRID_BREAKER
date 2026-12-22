@@ -1,10 +1,10 @@
 # TAKEDOWN: the campaign for BREACH (2026-12-22)
 
-Status: all four corps are playable in the web version. Jimmy liked the first two (2026-12-22); the
-app port is next. Nothing in the app has changed yet.
+Status: in the app. The campaign screen opens TAKEDOWN, all four corps are playable, and the tap
+campaign is gone from the screens. The web version stays as the place to try new rules.
 
 ## Why
-The 16 cores all ask the same thing: reach a number before the clock runs out. They also still use
+The 16 cores all asked the same thing: reach a number before the clock runs out. They also used
 the tap rules, while the game now opens with BREACH. A campaign level should ask something new of
 the one verb BREACH has: the line.
 
@@ -32,17 +32,29 @@ the one verb BREACH has: the line.
 | | COLD SNAP: hold still through a freeze and the line doubles → cold snaps | | |
 
 ## Existing players
-Still 4 × 4 = 16 levels with up to 3 stars, so `campaignProgress`, `campaignStars` and every
-`Prestige` goal can keep their meaning. Stars: finish, never cut, under par. To settle for the app:
-whether old stars count as they are, and how `campaignProgress` (a single number) becomes a set,
-now that levels are no longer done in order.
+Still 4 × 4 = 16 levels with up to 3 stars. Stars: finish, never cut, under par.
+- The new map starts empty (`SaveData.takedown`): these are new levels, and each first clear pays an
+  exploit or a weapon that an old star could not have given.
+- Nothing earned is lost. `campaignProgress` and `campaignStars` of the tap campaign stay in the save, and
+  every `Prestige` goal and Game Center achievement counts the higher of old and new.
+- Stars only ever unlock cosmetics.
 
 ## Numbers
 Tuned with `scripts/breach/takedown-sim.mjs` (40 runs per bot). Bots have no trouble aiming, so real
 play decides. Goals and par times are in `JOBS` in `scripts/breach/takedown.mjs`.
 
-## To the app
-The rules are deterministic and separate from drawing, like BREACH itself. A port needs the rules in
-`Core/Engine` with recorded traces as a check, ten new shapes in `BreachShaders.metal`, the corp and
-briefing screens, and the save migration above. The prototype still shows the daemons as they were
-before their redesign on 2026-12-22.
+## In the app
+| Part | Where |
+|---|---|
+| Jobs, bosses, defences, weapons, loot, stars | `Core/Models/Takedown.swift` |
+| The sixteen rules | `Core/Engine/TakedownRules.swift`, called from `BreachEngine` |
+| Bosses and pieces | `UI/Breach/TakedownShapes.h`, `UI/Takedown/TakedownScene.swift` |
+| Map, corp, briefing, result | `UI/Takedown/CampaignView.swift` |
+
+- `takedown.mjs` is the reference. `takedown-golden.mjs` records bot games of every rule and
+  `scripts/enginecheck/run.sh takedown` replays them in Swift, checking the state along the way. Change a
+  rule in both and record again.
+- Menus draw their bosses on one Metal stage: a page leaves room with a `Spot` and reports where it is
+  (`StagePropKey`). A defence that goes from up to down breaks in place.
+- The tap campaign's cores are still in `Core/Models/Campaign.swift`, only because the checks of the tap
+  engine play them.

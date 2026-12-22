@@ -6,6 +6,7 @@ scoped slice per session.
 ## ⏳ v2.0 — BREACH (2026-12-22)
 New flagship mode, Metal world, all screens and the tutorial in one style (Runs #111–115, on a branch).
 Version is 2.0 (the 1.3.3 train is closed, so its builds are refused by App Store Connect).
+The campaign is TAKEDOWN (Run #125, `docs/TAKEDOWN.md`): sixteen jobs with a rule of their own, four bosses.
 Next: TestFlight build from the branch, feel pass on a real iPhone, balance, store screenshots, release.
 Later ideas: a Game Center leaderboard for BREACH, a daily BREACH seed.
 
@@ -25,7 +26,8 @@ PROTOCOL ramp numbers on main (tune in `GameConfig.protocolMode()` if play revea
 - DAEMON SET size: always 2 at score 0; 2–3 at score 15; 2–4 at score 30.
 - DMZ zone size: always 2 at score 0; 2–3 at score 20; 2–4 at score 40.
 
-## ✅ Campaign 2.0 + growth features — BUILT (Runs #101–105, on main, not yet released)
+## ✅ Campaign 2.0 + growth features — BUILT (Runs #101–105)
+Slices 1 to 3 were replaced by TAKEDOWN in 2.0.
 All five slices from `docs/CAMPAIGN_REDESIGN.md` are built + verified (build + deterministic
 `scripts/enginecheck/*`, on-device where visual):
 1. **Chapters + slower pacing** — 16 cores / 4 chapters, one new mechanic per chapter.

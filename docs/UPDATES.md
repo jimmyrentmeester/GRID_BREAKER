@@ -14,7 +14,10 @@ Short, human-readable changelog (newest first).
   place on the board, and the Warden gets an entrance.
 - Listening to your own music or a podcast? The soundtrack steps aside, the effects stay.
 - **A whole new look.** Everything now happens inside a live 3D tunnel, on the full resolution of your screen.
-- Campaign, Endless, Daily Hack and Protocol play in that same world, with the rules you know.
+- **A new campaign: Takedown.** Four megacorps, each with three jobs and a boss. Every job plays by its own rule and
+  takes away one of the boss's defences. Keep an exploit from every job, and a weapon from every boss you beat.
+  Everything you unlocked with the old campaign stays yours.
+- Endless, Daily Hack and Protocol play in that same world, with the rules you know.
 - New menus, a new Codex, and a hands-on tutorial in Settings ▸ How to play.
 - A new app icon: a core split by your line, with its own dark and tinted versions.
 - Bug fixes: safer saves, an honest countdown and pause, correct points per tap, and tidier screens on iPhone SE and iPad.

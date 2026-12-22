@@ -37,7 +37,7 @@ check(Prestige.dailyStreak(7).met(totalStars: 0, campaignProgress: 0, dailyStrea
 // MARK: labels — transparent goals + clamped progress chips
 check(Prestige.stars(24).goal == "Earn 24★ in Campaign", "goal label for .stars")
 check(Prestige.allStars.goal == "Earn all \(maxStars)★", "goal label for .allStars")
-check(Prestige.campaignComplete.goal == "Crack all \(Campaign.count) cores", "goal label for .campaignComplete")
+check(Prestige.campaignComplete.goal == "Finish all \(Campaign.count) campaign jobs", "goal label for .campaignComplete")
 check(Prestige.dailyStreak(7).goal == "7-day Daily streak", "goal label for .dailyStreak")
 
 check(Prestige.stars(24).progressLabel(totalStars: 18, campaignProgress: 0, dailyStreak: 0) == "18/24★", "progress 18/24★")

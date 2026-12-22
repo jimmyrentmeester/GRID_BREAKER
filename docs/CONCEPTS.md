@@ -25,7 +25,13 @@ Numbers live in `Core/Models/BreachConfig.swift`.
   clamps, *cache* a gem with rays, *worm* a crawler that coils before it hops, *firewall* a star on stripes.
 - **Exploit**: one of three after each core, stacks for the rest of the run.
 
-## The tap modes (Endless, Daily, Protocol, Campaign)
+## TAKEDOWN (the campaign)
+BREACH with a goal per level. Design in `docs/TAKEDOWN.md`, numbers in `Core/Models/Takedown.swift`.
+- **Corp**: three jobs and a boss. **Job**: one rule of its own. **Defence**: what a job takes away from the boss.
+- **Loot**: one exploit of three for the first clear, only used in that corp. **Weapon**: from a beaten boss, one goes along.
+- **Full alert**: a beaten boss with every defence back. **Par**: seconds for the third star.
+
+## The tap modes (Endless, Daily, Protocol)
 The sections below describe these.
 
 ## Core loop (~60–120 s sessions)
@@ -55,7 +61,6 @@ The sections below describe these.
   with increased speed / higher pattern complexity.
 
 ## Win / loss
-- **Win (campaign):** reach a target decode score within the time limit.
 - **Loss (instant death):** RAM depleted, or an active firewall bomb is tapped.
 
 ## Touch tolerance

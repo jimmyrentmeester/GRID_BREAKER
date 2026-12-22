@@ -195,7 +195,7 @@ enum Prestige: Sendable, Equatable {
     var goal: String {
         switch self {
         case .stars(let n):       return "Earn \(n)★ in Campaign"
-        case .campaignComplete:   return "Crack all \(Campaign.count) cores"
+        case .campaignComplete:   return "Finish all \(Campaign.count) campaign jobs"
         case .allStars:           return "Earn all \(Campaign.count * 3)★"
         case .dailyStreak(let n): return "\(n)-day Daily streak"
         }

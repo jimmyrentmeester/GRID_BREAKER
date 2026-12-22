@@ -394,6 +394,18 @@ the first BREACH run shows the verb with a ghost finger, the lessons are in Sett
 - Only big lines have a rest period (5 s). The other moments are rare by themselves.
 - The tap modes do not have it; their rules and timing are unchanged.
 
+## D34 — The campaign is TAKEDOWN, on BREACH rules (replaces the 16 tap cores)
+**2026-12-22.** The maintainer wondered whether the campaign could be made interesting, and liked the web version.
+- **A level asks something new of the line**, not a higher number: every job has its own rule.
+- **Jobs weaken the boss.** Order is free and the boss is always open, so a stuck player has somewhere to go and a
+  strong one can skip ahead. No stamina, no locks.
+- **Loot stays in its corp**, weapons travel. That keeps four separate difficulty curves instead of one that breaks.
+- **The Cyberdeck does not count here**: jobs are tuned for everyone, so bought upgrades cannot make them trivial.
+- **The map starts empty; earned cosmetics and achievements stay.** Marking new levels as done would hide them and
+  skip their loot. Progress goals count the higher of the old and the new campaign.
+- **One engine.** The rules hook into `BreachEngine` instead of forking it, so a feel fix reaches both modes. BREACH
+  itself is unchanged: its recorded games still replay exactly.
+
 ## D33 — The soundtrack is an instrument the game plays (amends D12, replaces the set of D24)
 **2026-12-22.** The maintainer asked for more modern effects, and music that moves with level and intensity.
 - **Made in code, not with Gemini.** A generated track is one finished mix; the documentation mentions no
