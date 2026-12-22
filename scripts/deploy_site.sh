@@ -16,7 +16,7 @@ SRC="$REPO_ROOT/docs/site/"
 HUB_DIR="${GRIDBREAKER_HUB:-$HOME/jimmyrentmeester.github.io}"
 HUB_REMOTE="https://github.com/jimmyrentmeester/jimmyrentmeester.github.io.git"
 SUBFOLDER="gridbreaker"
-LIVE_URL="https://jimmyrentmeester.github.io/$SUBFOLDER/"
+LIVE_URL="https://jimmyrentmeester.nl/$SUBFOLDER/"
 MSG="${1:-"gridbreaker: deploy site update from docs/site"}"
 
 say() { printf '\n\033[1;36m==> %s\033[0m\n' "$1"; }
