@@ -285,7 +285,7 @@ struct RootView: View {
             HStack(spacing: 10) {
                 MenuTile(label: "Campaign", detail: "\(store.campaignProgress)/\(Campaign.count)",
                          systemImage: "flag.fill", color: NeonTheme.cyan) { tap(); screen = .campaign }
-                MenuTile(label: "Endless", detail: store.highScores.first.map { "\($0.score)" } ?? "Tap mode",
+                MenuTile(label: "Endless", detail: store.highScores.first.map { $0.score.formatted() } ?? "Tap mode",
                          systemImage: "infinity", color: NeonTheme.cyan) { tap(); screen = .endlessSetup }
             }
             HStack(spacing: 10) {

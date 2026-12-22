@@ -230,7 +230,7 @@ private struct UpgradeRow: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(upgrade.title), level \(level) of \(upgrade.maxLevel). Currently \(upgrade.cumulativeEffect(at: level)). \(upgrade.detail)")
             Button(action: onBuy) {
-                NeonTag(text: maxed ? "Max" : "\(cost) CR", tint: affordable ? NeonTheme.gold : NeonTheme.textDim,
+                NeonTag(text: maxed ? "Max" : "\(cost.formatted()) CR", tint: affordable ? NeonTheme.gold : NeonTheme.textDim,
                         filled: affordable)
                     .frame(minHeight: 44)          // ≥44pt tap target (Apple HIG)
                     .contentShape(Rectangle())
@@ -713,7 +713,7 @@ private struct TrailRow: View {
                 } else if locked {
                     LockChip(progress: lockProgress)
                 } else {
-                    NeonTag(text: "\(skin.cost) CR", tint: affordable ? NeonTheme.gold : NeonTheme.textDim)
+                    NeonTag(text: "\(skin.cost.formatted()) CR", tint: affordable ? NeonTheme.gold : NeonTheme.textDim)
                 }
             }
             .padding(14)
@@ -878,7 +878,7 @@ private struct GlyphRow: View {
                 } else if owned {
                     NeonTag(text: "Equip", tint: NeonTheme.cyan)
                 } else {
-                    NeonTag(text: "\(set.cost) CR", tint: affordable ? NeonTheme.gold : NeonTheme.textDim)
+                    NeonTag(text: "\(set.cost.formatted()) CR", tint: affordable ? NeonTheme.gold : NeonTheme.textDim)
                 }
             }
             .padding(14)
@@ -1040,7 +1040,7 @@ private struct PaletteRow: View {
         } else if locked {
             LockChip(progress: lockProgress)
         } else {
-            NeonTag(text: "\(palette.cost) CR", tint: affordable ? NeonTheme.gold : NeonTheme.textDim)
+            NeonTag(text: "\(palette.cost.formatted()) CR", tint: affordable ? NeonTheme.gold : NeonTheme.textDim)
         }
     }
 
@@ -1171,8 +1171,8 @@ private struct CoreRow: View {
                             .font(.neonBody(15, .bold))
                             .foregroundStyle(unlocked ? NeonTheme.textPrimary : NeonTheme.textDim)
                     }
-                    Text("Target \(core.targetScore) in \(Int(core.timeBudget))s"
-                         + (best > 0 ? ", best \(best)" : ""))
+                    Text("Target \(core.targetScore.formatted()) in \(Int(core.timeBudget))s"
+                         + (best > 0 ? ", best \(best.formatted())" : ""))
                         .font(.neonBody(12))
                         .foregroundStyle(NeonTheme.textDim)
                     if cleared {
@@ -1200,7 +1200,7 @@ private struct CoreRow: View {
         .disabled(!unlocked)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Core \(core.id), \(core.name)")
-        .accessibilityValue(cleared ? "Cleared\(best > 0 ? ", best \(best)" : ""). Target \(core.targetScore), \(Int(core.timeBudget)) seconds. Tap to replay."
+        .accessibilityValue(cleared ? "Cleared\(best > 0 ? ", best \(best.formatted())" : ""). Target \(core.targetScore), \(Int(core.timeBudget)) seconds. Tap to replay."
                             : unlocked ? "Target \(core.targetScore), \(Int(core.timeBudget)) seconds. Tap to play."
                                        : "Locked. Clear the previous core to unlock.")
         .accessibilityAddTraits(cleared ? [.isButton, .isSelected] : .isButton)
@@ -1240,7 +1240,7 @@ struct EndlessView: View {
             }
             .scrollIndicators(.hidden)
 
-            NeonCTA(title: "Jack in", detail: store.highScores.first.map { "Best \($0.score)" }, action: onPlay)
+            NeonCTA(title: "Jack in", detail: store.highScores.first.map { "Best \($0.score.formatted())" }, action: onPlay)
             TerminalButton(title: "Back", color: NeonTheme.textDim, wide: true, action: onBack)
         }
         .padding(24)
@@ -1322,7 +1322,7 @@ struct HighScoresView: View {
                     .accessibilityElement(children: .combine)
 
                     HStack(spacing: 12) {
-                        statBox("Daily hack today", dailyBest > 0 ? "\(dailyBest)" : "None", NeonTheme.magenta)
+                        statBox("Daily hack today", dailyBest > 0 ? dailyBest.formatted() : "None", NeonTheme.magenta)
                         statBox("Campaign cores", "\(campaignProgress)/\(campaignTotal)", NeonTheme.gold)
                     }
 
@@ -1334,7 +1334,7 @@ struct HighScoresView: View {
                     ForEach(Array(scores.enumerated()), id: \.element.id) { index, entry in
                         HStack(alignment: .firstTextBaseline, spacing: 14) {
                             Text("\(index + 1)").foregroundStyle(NeonTheme.textDim)
-                            Text("\(entry.score)").foregroundStyle(index == 0 ? NeonTheme.gold : NeonTheme.textPrimary)
+                            Text(entry.score.formatted()).foregroundStyle(index == 0 ? NeonTheme.gold : NeonTheme.textPrimary)
                             Spacer()
                             Text(entry.date, format: .dateTime.day().month().year())
                                 .font(.neonBody(13)).foregroundStyle(NeonTheme.textDim)

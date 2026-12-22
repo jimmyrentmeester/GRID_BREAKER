@@ -478,7 +478,7 @@ private struct BreachRecap: View {
                     Text(outcome.isBest ? "New best run" : "Best \(outcome.best.formatted())")
                         .foregroundStyle(outcome.isBest ? NeonTheme.gold : NeonTheme.textDim)
                     Spacer()
-                    Label("+\(outcome.creditsEarned) CR", systemImage: "bitcoinsign.circle.fill")
+                    Label("+\(outcome.creditsEarned.formatted()) CR", systemImage: "bitcoinsign.circle.fill")
                         .foregroundStyle(NeonTheme.gold)
                 }
                 .font(.neonBody(16, .bold))

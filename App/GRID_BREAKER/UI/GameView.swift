@@ -887,7 +887,7 @@ private struct GameOverOverlay: View {
                 }
                 Spacer()
                 if let earned = outcome?.creditsEarned, earned > 0 {
-                    Label("+\(earned) CR", systemImage: "bitcoinsign.circle.fill").foregroundStyle(NeonTheme.gold)
+                    Label("+\(earned.formatted()) CR", systemImage: "bitcoinsign.circle.fill").foregroundStyle(NeonTheme.gold)
                 }
             }
             .font(.neonBody(16, .bold))

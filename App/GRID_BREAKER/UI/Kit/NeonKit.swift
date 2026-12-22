@@ -192,7 +192,7 @@ struct CreditsLabel: View {
     let credits: Int
 
     var body: some View {
-        Label("\(credits) CR", systemImage: "bitcoinsign.circle.fill")
+        Label("\(credits.formatted()) CR", systemImage: "bitcoinsign.circle.fill")
             .font(.neonBody(16, .bold))
             .foregroundStyle(NeonTheme.gold)
             .fixedSize()

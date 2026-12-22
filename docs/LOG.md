@@ -11,6 +11,8 @@ prefixes — is the sole record of what's done.
   rails; lesson 2 panel covered the core on iPhone SE; multiplier label sat on the held crystal;
   capture warning in `RootView`.
 - Checked on iPhone 18 Pro and iPhone SE (3rd gen) simulators, iOS 27.3. Engine checks: all 11 pass.
+- After that: launch screen is plain dark so the boot animation starts from nothing; thousands separators
+  are the same everywhere (not built yet).
 - Pending (maintainer): install the Metal Toolchain; sound, feel and frame rate on a real iPhone.
 
 ## Run #111 — BREACH: new flagship mode, Metal world, one style for the whole app (2026-12-22)
