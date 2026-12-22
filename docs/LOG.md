@@ -15,6 +15,7 @@ prefixes — is the sole record of what's done.
 - Checked on iPhone 18 Pro and iPhone SE (3rd gen) simulators, iOS 27.3: menus, Endless run and recap in
   the normal build; BREACH run, draft and recap in a throwaway copy that plays by itself.
   Engine checks: all 11 pass.
+- Version 2.0 (Xcode Cloud run 8, started by hand on the branch) is on TestFlight for internal testing.
 - Pending (maintainer): sound, feel and frame rate on a real iPhone; the dark pause of about 2 s at
   launch, seen on the simulator only.
 
