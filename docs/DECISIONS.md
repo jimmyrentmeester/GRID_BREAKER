@@ -399,3 +399,7 @@ the first BREACH run shows the verb with a ghost finger, the lessons are in Sett
   layers cannot drift, a track changes on the bar line, and slow motion bends the music itself.
 - **MP3 with a margin**: files repeat past both ends, so decoder delay never makes a gap.
 - Tracks are decoded when needed (about 25 MB in memory each), effects at launch, both off the main thread.
+- **Style: darksynth** (same day). The first set leaned on trance: glassy plucks, major-leaning chords. The
+  maintainer found it not cyberpunk enough and picked "Chrome" out of three directions on the listening page
+  (outrun, darksynth, noir): distorted bass, industrial drums, hard sync, a flat second. Effects are built from the
+  same voices as the music. Tempo, key, file names and mixer stayed, so no Swift changed.

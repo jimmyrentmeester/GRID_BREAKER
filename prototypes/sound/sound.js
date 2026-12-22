@@ -3,14 +3,6 @@
 export const SR = 44100, BAR = 84000, MARGIN = 8192;
 export const LAYERS = ['atmos', 'bass', 'beat', 'tops', 'arp', 'hype'];
 export const SECTORS = ['skyline', 'undertow', 'kernel', 'warden'];
-/// The sound as built into the app, and three directions to choose from. A direction has one
-/// track so far, which plays in every sector.
-export const KITS = {
-  now: { bar: BAR, dir: '' },
-  nightdrive: { bar: 98000, dir: 'kits/nightdrive/', single: true },
-  chrome: { bar: 84000, dir: 'kits/chrome/', single: true },
-  raincity: { bar: 112000, dir: 'kits/raincity/', single: true },
-};
 const BARS = { atmos: 16, bass: 16, beat: 8, tops: 8, arp: 16, hype: 16, danger: 4 };
 const HEAVY = { core_breach: .3, win: .3, cut: .4, game_over: .15, fever: .6 };   // how far the music steps back
 
@@ -46,9 +38,8 @@ export function breachScore({ layer, boss, chain, heat, fever, ramFraction }) {
 }
 
 export class Sound {
-  constructor(base = '', kit = 'now') {
-    this.kit = kit; this.effects = {};
-    this.base = base; this.loops = {}; this.playing = null; this.pos = 0; this.rate = 1;
+  constructor(base = '') {
+    this.base = base; this.loops = {}; this.fx = {}; this.playing = null; this.pos = 0; this.rate = 1;
     this.state = { sector: 'skyline', energy: 0, danger: 0, scene: 'menu' }; this.slow = 0; this.muted = false;
     this.gains = {}; this.level = {};
   }
@@ -71,41 +62,31 @@ export class Sound {
     if (!r.ok) throw new Error(path + ' ' + r.status);
     return this.ac.decodeAudioData(await r.arrayBuffer());
   }
-  /// Effects of the chosen kit.
-  get fx() { return this.effects[this.kit]?.done || {}; }
-  key(sector = this.state.sector, kit = this.kit) { return kit + '/' + (KITS[kit].single ? 'single' : sector); }
   async load() {
-    await this.loadKit(this.kit);
-    if (!this.playing) await this.begin(this.key(), this.ac.currentTime + .05);
-    if (this.kit === 'now') for (const s of SECTORS) this.loadTrack('now/' + s);
-  }
-  loadKit(kit) { return Promise.all([this.loadEffects(kit), this.loadTrack(this.key(this.state.sector, kit))]); }
-  /// Switch to another kit; the music follows on the next bar.
-  async use(kit) { await this.unlock(); await this.loadKit(kit); this.kit = kit; if (kit === 'now') for (const s of SECTORS) this.loadTrack('now/' + s); }
-  loadEffects(kit) {
-    const dir = KITS[kit].dir;
-    return this.effects[kit] ||= Promise.all([this.get(dir + 'sfx.flac'), fetch(this.base + dir + 'sfx.json').then(r => r.json())]).then(([all, index]) => {
-      const fx = {};
+    const effects = Promise.all([this.get('sfx.flac'), fetch(this.base + 'sfx.json').then(r => r.json())]).then(([all, index]) => {
       for (const [name, [at, n]] of Object.entries(index)) {
         const b = this.ac.createBuffer(2, n, SR), [, family, step] = name.match(/^(.*?)(?:_(\d\d))?$/);
         for (const ch of [0, 1]) b.copyToChannel(all.getChannelData(ch).subarray(at, at + n), ch);
-        (fx[family] ||= [])[+(step || 0)] = b;
+        (this.fx[family] ||= [])[+(step || 0)] = b;
       }
-      this.effects[kit].done = fx;
     });
+    const first = this.loadSector(this.state.sector);
+    this.loops.danger = this.get('music/common_danger.mp3');
+    await Promise.all([effects, first, this.loops.danger]);
+    this.dangerBuf = await this.loops.danger;
+    await this.begin(this.state.sector, this.ac.currentTime + .05);
+    for (const s of SECTORS) this.loadSector(s);
   }
-  loadTrack(key) {
-    const [kit, sector] = key.split('/'), { dir, single } = KITS[kit];
-    const file = l => single ? l : l === 'danger' ? 'common_danger' : `${sector}_${l}`, all = [...LAYERS, 'danger'];
-    return this.loops[key] ||= Promise.all(all.map(l => this.get(`${dir}music/${file(l)}.mp3`)))
-      .then(b => (this.loops[key].done = Object.fromEntries(all.map((l, i) => [l, b[i]]))));
+  loadSector(s) {
+    return this.loops[s] ||= Promise.all(LAYERS.map(l => this.get(`music/${s}_${l}.mp3`)))
+      .then(b => (this.loops[s].done = Object.fromEntries(LAYERS.map((l, i) => [l, b[i]]))));
   }
-  async begin(key, when) {
-    const bufs = await this.loadTrack(key), ac = this.ac, bar = KITS[key.split('/')[0]].bar, set = { key, bar, nodes: {}, when };
+  async begin(sector, when) {
+    const bufs = { ...(await this.loadSector(sector)), danger: this.dangerBuf }, ac = this.ac, set = { sector, nodes: {}, when };
     const target = mix(this.state);
     for (const [l, b] of Object.entries(bufs)) {
       const n = ac.createBufferSource(), g = ac.createGain();
-      n.buffer = b; n.loop = true; n.loopStart = MARGIN / SR; n.loopEnd = (MARGIN + BARS[l] * bar) / SR;
+      n.buffer = b; n.loop = true; n.loopStart = MARGIN / SR; n.loopEnd = (MARGIN + BARS[l] * BAR) / SR;
       n.playbackRate.value = this.rate;
       g.gain.setValueAtTime(this.playing ? this.level[l] ?? 0 : 0, when);
       const an = ac.createAnalyser(); an.fftSize = 1024;
@@ -138,10 +119,9 @@ export class Sound {
       this.playing.nodes[l].g.gain.setTargetAtTime(this.level[l], now, .015);
     }
     // A new sector comes in on the bar, from its own first beat.
-    const key = this.key();
-    if (key !== this.playing.key && !this.switching && this.loops[key]?.done && this.pos > 0) {
-      const wait = (this.playing.bar - this.pos % this.playing.bar) / SR / this.rate;
-      if (wait < .25 && wait > .03) { this.switching = true; this.begin(key, now + wait); }
+    if (this.state.sector !== this.playing.sector && !this.switching && this.loops[this.state.sector]?.done && this.pos > 0) {
+      const wait = (BAR - this.pos % BAR) / SR / this.rate;
+      if (wait < .25 && wait > .03) { this.switching = true; this.begin(this.state.sector, now + wait); }
     }
   }
   set(state) { Object.assign(this.state, state); }
@@ -153,11 +133,11 @@ export class Sound {
     const h = HEAVY[name];
     if (h) { const d = this.duck.gain; d.cancelScheduledValues(t); d.setTargetAtTime(h, t, .015); d.setTargetAtTime(1, t + .25, name === 'game_over' ? .9 : .35); }
   }
-  bar() { return Math.floor(Math.max(0, this.pos) / (this.playing?.bar || BAR)) % 16; }
+  bar() { return Math.floor(Math.max(0, this.pos) / BAR) % 16; }
 }
 /// Every effect: what the player just did or saw.
 Sound.prototype.names = {
-  link: 'Kristal in de lijn', link_armored: 'Armored', link_cache: 'Data cache', link_worm: 'Worm',
+  link: 'Daemon in de lijn', link_armored: 'Armored', link_cache: 'Data cache', link_worm: 'Worm',
   pop: 'Ontploffing', pop_slow: 'Ontploffing in slow motion', core_hit: 'Core geraakt', core_breach: 'Core breekt',
   slow_down: 'Tijd remt af', speed_up: 'Tijd trekt op', clutch: 'Clutch', fever: 'Fever', fever_end: 'Fever voorbij',
   sweep_warn: 'Trace komt eraan', sweep_fire: 'Trace', cut: 'Lijn geknipt', corrupt: 'Daemon bedorven', crack: 'Pantser barst', ram_low: 'RAM bijna leeg', game_over: 'Game over',

@@ -29,7 +29,7 @@ button{font:inherit;color:inherit;cursor:pointer;border:0;background:none;min-he
 <section class="sheet" id="draft" hidden><h2 id="dl"></h2><p>Install one exploit</p><div id="cards"></div></section>
 <section class="sheet" id="over" hidden><h2>Out of RAM</h2><div id="os"></div><div id="on"></div><div id="od"></div><button class="cta" id="re">Jack back in</button></section>
 <script type="module">
-import { Sound, KITS, breachScore } from "./sound.js";
+import { Sound, breachScore } from "./sound.js";
 const $=id=>document.getElementById(id),tx=$('tx'),c2=tx.getContext('2d'),FONT='ui-monospace,"SF Mono",Menlo,monospace',calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const pr=document.createElement('div');pr.style.cssText='position:fixed;visibility:hidden;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)';document.body.append(pr);const SAFE={t:parseFloat(getComputedStyle(pr).paddingTop)||0,b:parseFloat(getComputedStyle(pr).paddingBottom)||0};
 // BREACH engine: deterministic reference. The Swift BreachEngine mirrors this 1:1.
@@ -449,7 +449,7 @@ function drawHint(){const g=G;if(g.stats.bestChain>=3){hint=false;$('tip').textC
 
 // ---------- sound: dark synth plucks on a minor scale ----------
 let muted=false;function audio(){A.unlock().catch(()=>{})}
-const A=new Sound('',KITS[location.hash.slice(1)]?location.hash.slice(1):'now'),P=(n,s,g)=>A.play(n,s,g);
+const A=new Sound(),P=(n,s,g)=>A.play(n,s,g);
 const snd={clutch:()=>P('clutch'),link:(n,k)=>{P('link',n-1);if(k!=='daemon')P('link_'+k)},pop:i=>P('pop',i),hit:()=>P('core_hit'),crack:()=>P('crack'),corrupt:()=>P('corrupt'),warn:()=>P('sweep_warn'),sweep:()=>P('sweep_fire'),cut:()=>P('cut'),fever:()=>P('fever'),breach:()=>P('core_breach'),pick:()=>{P('install');P('dive',0,.8)},over:()=>P('game_over')};
 // the music follows the run: depth, chain, heat, fever and RAM decide what you hear
 let low=false,wasFever=false,drafting=false;function groove(){if(!A.ac)return;A.slow=stop>0?1:0;if(!G)A.set({scene:'menu',sector:'skyline'});else{const f=G.fever>0,r=G.ram/G.ramMax,p=G.phase;if(p==='play'){A.set({scene:'run',...breachScore({layer:G.layer,boss:G.isBoss,chain:G.chain.length,heat:G.heat,fever:f,ramFraction:r})});if(r<.25&&!low)P('ram_low');if(r<.25)low=true;else if(r>.35)low=false}else A.set({scene:over||G.over||p==='over'?'menu':'draft',danger:0});if(wasFever&&!f&&p==='play')P('fever_end');wasFever=f}A.tick()}

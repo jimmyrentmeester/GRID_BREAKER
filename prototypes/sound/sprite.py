@@ -7,7 +7,7 @@ import numpy as np
 import soundfile as sf
 
 parts, index, at = [], {}, 0
-for path in sorted(p for p in Path(sys.argv[1]).iterdir() if p.suffix in (".flac", ".wav")):
+for path in sorted(Path(sys.argv[1]).glob("*.flac")):
     x, sr = sf.read(path, dtype="int16")
     index[path.stem] = [at, len(x)]
     parts += [x, np.zeros((441, 2), "int16")]

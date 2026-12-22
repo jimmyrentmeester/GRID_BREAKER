@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="nl"><head><meta charset="utf-8"><title>Sound van GRID_BREAKER</title>
-<meta name="claude:search" content="A listening room for the new GRID_BREAKER sound. Compare three cyberpunk synth directions (outrun, darksynth, noir) with the sound of build 15, drag the intensity and hear layers join in, switch on fever, low RAM or slow motion, tap thirty-odd sound effects, or play the BREACH game with the same sound. Dark neon mixer with glowing waveforms, like a small DAW or soundboard.">
+<meta name="claude:search" content="A listening room for the new GRID_BREAKER sound. Pick one of four darksynth tracks, drag the intensity and hear layers join in, switch on fever, low RAM or slow motion, tap thirty-odd sound effects, or play the BREACH game with the same sound. Dark neon mixer with glowing waveforms, like a small DAW or soundboard.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:ital,wght@0,500;0,600;1,700&display=swap">
 <style>
@@ -17,12 +17,7 @@ button:hover{background:#222946}button:active{background:var(--a);color:#02040a}
 button:focus-visible,input:focus-visible{outline:2px solid #fff;outline-offset:-3px}
 button[aria-pressed=true]{background:var(--k,var(--a));color:#02040a}
 .main{background:var(--a);color:#02040a;font-size:18px;min-height:54px;padding:8px 26px}.main:hover{background:#9af8ff}
-[hidden]{display:none!important}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-#kits{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:10px;margin-bottom:14px}
-#kits button{text-align:left;padding:14px 16px;display:grid;gap:4px;align-content:start;border-left:4px solid var(--k)}
-#kits b{font-size:21px;line-height:1.15;font-style:italic}#kits span{font-weight:500;font-size:15px;line-height:1.4;color:var(--dim)}
-#kits button[aria-pressed=true] span,#kits button:active span{color:#02040a}
 #deck{position:relative;background:var(--deck);margin-top:14px}
 canvas{display:block;width:100%;height:clamp(280px,46vw,400px)}
 #cover{position:absolute;inset:0;display:grid;place-items:center;background:#05050d99}
@@ -39,17 +34,16 @@ input[type=range]{width:100%;height:44px;accent-color:var(--a);margin:0}
 #game iframe{width:100%;height:100%;border:0}#game button{position:absolute;left:50%;top:8px;transform:translateX(-50%);z-index:1;font-size:14px}
 footer{padding:44px 0 50px}
 </style></head><body>
-<header><h1>Welke synth wordt het?</h1>
-<p>Drie richtingen, elk met eigen muziek en eigen effecten op dezelfde synths. Kies er een, luister naar een run of speel er meteen mee. Wisselen kan terwijl het speelt.</p></header>
+<header><h1>Zo klinkt BREACH straks</h1>
+<p>De muziek bestaat uit lagen die precies gelijk lopen. Hoe dieper en feller je speelt, hoe meer lagen er meedoen. De effecten komen uit dezelfde vervormde synths en staan in dezelfde toonsoort.</p></header>
 <main>
-<div id="kits" role="group" aria-label="Richting"></div>
 <div class="row"><button class="main" id="run">Luister naar een run</button><button class="main" id="play" style="background:var(--b)">Speel BREACH met dit geluid</button></div>
 <div id="deck"><canvas id="cv" role="img" aria-label="De zeven muzieklagen met hun golfvorm; heldere lagen klinken nu"></canvas><div id="cover"><button class="main" id="on">Zet geluid aan</button></div></div>
 <div id="panel">
-<div class="row" id="tracks" hidden></div>
+<div class="row" id="tracks"></div>
 <label for="energy">Intensiteit<input type="range" id="energy" min="0" max="100" value="55"></label>
 <div class="row"><button id="fever" aria-pressed="false" style="--k:var(--c)">Fever</button><button id="danger" aria-pressed="false" style="--k:var(--r)">RAM bijna leeg</button><button id="slow" aria-pressed="false" style="--k:#fff">Slow motion</button><button id="stop">Stil</button></div>
-<p id="say" aria-live="polite">Zet het geluid aan, kies een richting en schuif aan de intensiteit.</p>
+<p id="say" aria-live="polite">Zet het geluid aan, kies een track en schuif aan de intensiteit.</p>
 </div>
 <h2>Geluidseffecten</h2><p>Tik erop terwijl de muziek loopt. Zo hoor je of ze samen passen.</p>
 <div id="fx"></div>
@@ -57,19 +51,13 @@ footer{padding:44px 0 50px}
 </main>
 <div id="game"><button id="back">Terug</button></div>
 <script type="module">
-import { Sound, KITS, LAYERS, SECTORS, MARGIN, mix, breachScore } from './sound.js';
-const $ = id => document.getElementById(id), S = new Sound('', 'nightdrive');
-const LOOK = {
-  nightdrive: ['Nightdrive', 'Outrun. Pompende octaafbas, snare met afgekapte galm, zwevende lead. Effecten: lasers en synthtoms.', [255, 51, 204]],
-  chrome: ['Chrome', 'Darksynth. Vervormde bas in galop, industriële drums, scheurende lead. Effecten: staal, distortion, kapotte data.', [255, 90, 64]],
-  raincity: ['Rain City', 'Noir. Brede synthbrass, tikkende sequencer, trage drums in een enorme ruimte. Effecten: warm, met tape-echo.', [80, 170, 255]],
-  now: ['Zoals nu', 'Het geluid van build 15, om mee te vergelijken.', [51, 242, 255]] };
+import { Sound, LAYERS, SECTORS, SR, BAR, MARGIN, mix, breachScore } from './sound.js';
+const $ = id => document.getElementById(id), S = new Sound();
 const TRACKS = {
-  skyline: ['Skyline', 'Laag 1 tot 3 en het menu', [51, 242, 255]], undertow: ['Undertow', 'Laag 5 tot 7, gebroken beat', [140, 120, 255]],
-  kernel: ['Kernel', 'Laag 9 en dieper, techno met acid', [255, 51, 204]], warden: ['Warden', 'De baas, half tempo', [255, 64, 88]] };
+  skyline: ['Skyline', 'Laag 1 tot 3 en het menu, bas in galop', [255, 90, 64]], undertow: ['Undertow', 'Laag 5 tot 7, gebroken beat en een bas die praat', [170, 110, 255]],
+  kernel: ['Kernel', 'Laag 9 en dieper, machinekamer met acid', [255, 51, 204]], warden: ['Warden', 'De baas, half tempo en loodzwaar', [255, 180, 60]] };
 const NL = { atmos: 'Sfeer', bass: 'Bas', beat: 'Beat', tops: 'Hi-hats', arp: 'Arpeggio', hype: 'Fever', danger: 'Alarm' };
-const st = { kit: 'nightdrive', sector: 'skyline', energy: .55, fever: false, danger: false, slow: false, quiet: false }; let demo = null;
-$('kits').innerHTML = Object.entries(LOOK).map(([k, [n, t, c]]) => `<button data-k="${k}" style="--k:rgb(${c})"><b>${n}</b><span>${t}</span></button>`).join('');
+const st = { sector: 'skyline', energy: .55, fever: false, danger: false, slow: false, quiet: false }; let demo = null;
 $('tracks').innerHTML = SECTORS.map(s => `<button data-s="${s}" style="--k:rgb(${TRACKS[s][2]})">${TRACKS[s][0]}</button>`).join('');
 const GROUPS = [['Lijn trekken', ['link', 'link_armored', 'link_cache', 'link_worm']], ['Loslaten', ['pop', 'pop_slow', 'core_hit', 'core_breach']],
   ['Grote momenten', ['clutch', 'fever', 'fever_end', 'slow_down', 'speed_up']], ['Gevaar', ['sweep_warn', 'sweep_fire', 'cut', 'corrupt', 'crack', 'ram_low', 'game_over']],
@@ -81,27 +69,15 @@ async function on() {
   try { await S.unlock(); $('cover').hidden = true; } catch (e) { $('on').textContent = 'Laden mislukt, probeer opnieuw'; S.ac = null; throw e; }
 }
 function show() {
-  document.querySelectorAll('#kits button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === st.kit));
-  $('tracks').hidden = st.kit !== 'now';
   document.querySelectorAll('#tracks button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === st.sector));
   for (const k of ['fever', 'danger', 'slow']) $(k).setAttribute('aria-pressed', st[k]);
   $('stop').textContent = st.quiet ? 'Muziek aan' : 'Stil';
 }
 function apply() {
   S.set({ sector: st.sector, energy: st.fever ? 1 : st.energy, danger: st.danger ? 1 : 0, scene: st.quiet ? 'silent' : 'run' }); S.slow = st.slow ? 1 : 0; show();
-  if (demo) return;
-  const now = st.kit === 'now' ? `${TRACKS[st.sector][0]}: ${TRACKS[st.sector][1]}.` : `${LOOK[st.kit][0]} speelt.`;
-  $('say').textContent = now + (S.playing && S.key() !== S.playing.key ? ' Wisselt op de volgende maat.' : '');
+  if (!demo) $('say').textContent = `${TRACKS[st.sector][0]}: ${TRACKS[st.sector][1]}. ${st.sector !== S.playing?.sector && S.playing ? 'Wisselt op de volgende maat.' : ''}`;
 }
 $('on').onclick = async () => { await on(); apply(); };
-$('kits').onclick = async e => {
-  const k = e.target.closest('button')?.dataset.k; if (!k) return;
-  st.kit = k; st.quiet = false; show();
-  if (!S.ac) S.kit = k; else $('say').textContent = `${LOOK[k][0]} laden…`;
-  await on();
-  try { await S.use(k); } catch (err) { $('say').textContent = 'Laden mislukt. Tik nog een keer op de richting.'; delete S.effects[k]; for (const key of Object.keys(S.loops)) if (key.startsWith(k + '/')) delete S.loops[key]; throw err; }
-  if (st.kit === k) apply(); else S.kit = st.kit;
-};
 $('tracks').onclick = async e => { const s = e.target.dataset.s; if (!s) return; demo = null; st.sector = s; st.quiet = false; await on(); apply(); };
 $('energy').oninput = () => { demo = null; st.energy = $('energy').value / 100; apply(); };
 for (const k of ['fever', 'danger', 'slow']) $(k).onclick = async () => { demo = null; st[k] = !st[k]; await on(); if (st[k]) S.play({ fever: 'fever', danger: 'ram_low', slow: 'slow_down' }[k]); apply(); };
@@ -123,10 +99,10 @@ function script() {
   at(t, say('Langere lijnen halen hi-hats en arpeggio erbij.')); at(t, set({ heat: .5 })); line(5); line(6);
   next(3, false, 'Laag 3: de hele track staat aan.'); line(5); line(7);
   at(t, set({ fever: true })); at(t, p('fever')); at(t, say('Fever: de lead komt erin.')); t += 1.2; line(7); line(8); t += 2.5; at(t, set({ fever: false, heat: 0 })); at(t, p('fever_end')); t += .8;
-  next(4, true, 'Laag 4, de Warden: zwaarder en dichter.'); line(4);
+  next(4, true, 'Laag 4, de Warden: andere track, half tempo.'); line(4);
   at(t, set({ ramFraction: .1 })); at(t, p('ram_low')); at(t, say('RAM bijna leeg: hartslag en een klok die versnelt.')); t += 4.5; at(t, p('sweep_warn')); t += 1; at(t, set({ slow: 1 })); at(t, p('slow_down')); t += .35; at(t, p('clutch')); at(t, set({ slow: 0, ramFraction: .7 })); at(t, say('Clutch! De tijd en de muziek remmen even af.')); t += 1.5; line(7);
-  next(5, false, 'Laag 5: dieper, de basis ligt nu hoger.'); line(4); line(6); at(t, set({ heat: .9 })); line(8);
-  next(11, false, 'Laag 11: bijna alles staat open.'); line(5); line(7); at(t, set({ fever: true })); at(t, p('fever')); t += 1.2; line(8); line(9); t += 2;
+  next(5, false, 'Laag 5: Undertow.'); line(4); line(6); at(t, set({ heat: .9 })); line(8);
+  next(11, false, 'Laag 11: Kernel, de machinekamer.'); line(5); line(7); at(t, set({ fever: true })); at(t, p('fever')); t += 1.2; line(8); line(9); t += 2;
   at(t, p('cut')); at(t, set({ fever: false, ramFraction: .05 })); t += 2; at(t, p('game_over')); at(t, set({ over: true })); at(t, say('Game over: alles zakt weg en je bent terug bij de sfeer van het menu.')); t += 5; at(t, 'end');
   return { ev, run, t0: performance.now(), i: 0 };
 }
@@ -139,28 +115,26 @@ function step() {
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) S.ac?.suspend(); else if (!$('game').classList.contains('on')) S.ac?.resume(); });
 
-$('play').onclick = () => { demo = null; S.ac?.suspend(); const f = document.createElement('iframe'); f.src = 'play.html#' + st.kit; f.title = 'BREACH'; f.allow = 'autoplay'; $('game').append(f); $('game').classList.add('on'); };
+$('play').onclick = () => { demo = null; S.ac?.suspend(); const f = document.createElement('iframe'); f.src = 'play.html'; f.title = 'BREACH'; f.allow = 'autoplay'; $('game').append(f); $('game').classList.add('on'); };
 $('back').onclick = () => { $('game').querySelector('iframe')?.remove(); $('game').classList.remove('on'); S.ac?.resume(); };
 
 // The picture: every layer's own waveform, lit by how loud it is right now.
 const cv = $('cv'), c = cv.getContext('2d'), peaks = {}, rows = [...LAYERS, 'danger'];
 function wave(sector, l) {
-  const key = sector + l; if (peaks[key]) return peaks[key];
-  const b = S.loops[sector]?.done?.[l]; if (!b) return null;
+  const key = l === 'danger' ? l : sector + l; if (peaks[key]) return peaks[key];
+  const b = l === 'danger' ? S.dangerBuf : S.loops[sector]?.done?.[l]; if (!b) return null;
   const d = b.getChannelData(0), n = 512, len = d.length - 2 * MARGIN, out = new Float32Array(n), hop = len / n; let top = 0;
   for (let i = 0; i < n; i++) { let m = 0; for (let k = 0; k < hop; k += 7) m = Math.max(m, Math.abs(d[MARGIN + (i * hop + k) | 0])); out[i] = m; top = Math.max(top, m); }
-  return peaks[key] = { v: out.map(x => x / top), bars: Math.round(len / S.playing.bar) };
+  return peaks[key] = { v: out.map(x => x / top), bars: Math.round(len / BAR) };
 }
-let heard = '';
 function draw() {
   requestAnimationFrame(draw); step(); S.tick();
-  if (S.playing && S.playing.key !== heard) { heard = S.playing.key; if (!demo) apply(); }
   const w = cv.clientWidth, h = cv.clientHeight, q = Math.min(2, devicePixelRatio); if (cv.width !== (w * q | 0) || cv.height !== (h * q | 0)) { cv.width = w * q; cv.height = h * q; }
   c.setTransform(q, 0, 0, q, 0, 0); c.clearRect(0, 0, w, h);
-  const sec = S.playing?.key || '', [pk, ps] = sec.split('/'), tone = pk === 'now' ? TRACKS[ps][2] : LOOK[pk || st.kit][2], rh = h / rows.length, x0 = 92, span = 4, bw = 4, t = Math.max(0, S.pos) / (S.playing?.bar || 1);
+  const sec = S.playing?.sector || 'skyline', rh = h / rows.length, x0 = 92, span = 4, bw = 4, t = Math.max(0, S.pos) / BAR;
   const want = S.playing ? null : mix({ energy: st.energy, scene: 'run' });
   rows.forEach((l, r) => {
-    const lit = S.playing ? S.level[l] || 0 : want[l] * .5, y = rh * (r + .5), W = S.playing && wave(sec, l), col = l === 'danger' ? [255, 64, 88] : l === 'hype' ? [255, 204, 64] : tone;
+    const lit = S.playing ? S.level[l] || 0 : want[l] * .5, y = rh * (r + .5), W = S.dangerBuf && wave(sec, l), col = l === 'danger' ? [255, 64, 88] : l === 'hype' ? [255, 204, 64] : TRACKS[sec][2];
     c.fillStyle = `rgba(${col},${.03 + .07 * lit})`; c.fillRect(0, rh * r + 1, w, rh - 2);
     for (let x = x0; x < w; x += bw + 1) {
       const bar = t + (x - x0) / (w - x0) * span - span * .25;
