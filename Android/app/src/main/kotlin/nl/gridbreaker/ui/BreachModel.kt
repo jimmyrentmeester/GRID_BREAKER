@@ -497,8 +497,7 @@ class BreachModel {
                 tempo.start(BreachTempo.Moment.gameOver)
             }
             is BreachEvent.Job -> {
-                val inner = event.value
-                feel(event)
+                feel(event.value)
             }
             is BreachEvent.Spawned, is BreachEvent.Faded, is BreachEvent.Hopped, is BreachEvent.Breached,
             is BreachEvent.LayerStarted -> {

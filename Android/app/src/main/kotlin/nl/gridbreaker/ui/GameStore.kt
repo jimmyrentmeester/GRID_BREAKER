@@ -33,7 +33,8 @@ class GameStore(private val disk: Disk) {
         if (text != null && read == null) { disk.write("$KEY.damaged", text) }
     }
 
-    val cyberdeck: Cyberdeck get() = save.cyberdeck
+    // Copies, so that a screen sees a new value after every change.
+    val cyberdeck: Cyberdeck get() = save.cyberdeck.copy()
     val highScores: List<HighScoreEntry> get() = save.highScores
     val soundEnabled: Boolean get() = save.soundEnabled
 
@@ -219,7 +220,7 @@ class GameStore(private val disk: Disk) {
 
     // MARK: Campaign
 
-    val campaign: TakedownSave get() = save.takedown
+    val campaign: TakedownSave get() = save.takedown.copy()
     /// Jobs done. Progress in the tap campaign of before counts if it was further.
     val campaignProgress: Int get() = max(save.campaignProgress, save.takedown.finished)
 

@@ -60,13 +60,13 @@ enum class CyberdeckUpgrade {
                 return "Bigger time buffer: start each run with +${c.ramSecondsPerLevel.toInt()}s of RAM per level."
             }
             decodeSpeed -> {
-                return "Each decode restores +${String.format(Locale.US, "%g", c.decodeBonusPerLevel)}s of RAM per level (your only refill in Campaign)."
+                return "Each decode restores +${plain(c.decodeBonusPerLevel)}s of RAM per level (your only refill in Campaign)."
             }
             shield -> {
                 return "Absorbs one mistake per level, a mistap or a firewall, without a penalty."
             }
             feverCapacitor -> {
-                return "Fever Mode lasts +${String.format(Locale.US, "%g", c.feverBonusPerLevel)}s longer per level, so more golden time."
+                return "Fever Mode lasts +${plain(c.feverBonusPerLevel)}s longer per level, so more golden time."
             }
             salvage -> {
                 return "Earn +${(c.salvageBonusPerLevel * 100).toInt()}% Credits from every run, per level."
@@ -86,13 +86,13 @@ enum class CyberdeckUpgrade {
                 return "+${c.ramSecondsPerLevel.toInt() * level}s RAM buffer"
             }
             decodeSpeed -> {
-                return "+${String.format(Locale.US, "%g", c.decodeBonusPerLevel * level.toDouble())}s per decode"
+                return "+${plain(c.decodeBonusPerLevel * level.toDouble())}s per decode"
             }
             shield -> {
                 return if (level == 1) "1 mistake absorbed" else "$level mistakes absorbed"
             }
             feverCapacitor -> {
-                return "+${String.format(Locale.US, "%g", c.feverBonusPerLevel * level.toDouble())}s Fever duration"
+                return "+${plain(c.feverBonusPerLevel * level.toDouble())}s Fever duration"
             }
             salvage -> {
                 return "+${(c.salvageBonusPerLevel * 100).toInt() * level}% Credits per run"
@@ -135,3 +135,6 @@ enum class CyberdeckUpgrade {
         }
     }
 }
+
+/// 0.45 and not 0.450000: the shortest way to write it.
+private fun plain(value: Double): String = java.math.BigDecimal(value).round(java.math.MathContext(6)).stripTrailingZeros().toPlainString()
