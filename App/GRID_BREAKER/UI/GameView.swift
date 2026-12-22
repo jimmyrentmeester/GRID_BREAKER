@@ -27,6 +27,9 @@ final class GameViewModel {
     private let gridSize: GridSize
     private let targetScore: Int?
     private let difficultyBias: Int
+    /// Only the soundtrack wants to know these: which core, and whether this is Protocol.
+    private let core: DataCore?
+    private let objectives: Bool
     private var lastDate: Date?
     private var freezeRemaining: TimeInterval = 0   // hit-stop budget
     /// Decode-chain length for audio: walks the decode arpeggio up; reset when the
@@ -40,7 +43,11 @@ final class GameViewModel {
          gridSize: GridSize = .threeByThree,
          seed: UInt64,
          targetScore: Int? = nil,
-         difficultyBias: Int = 0) {
+         difficultyBias: Int = 0,
+         core: DataCore? = nil,
+         objectives: Bool = false) {
+        self.core = core
+        self.objectives = objectives
         self.config = config
         self.deck = deck
         self.gridSize = gridSize
@@ -74,6 +81,8 @@ final class GameViewModel {
 
     /// Called every frame by the TimelineView with the current date.
     func advance(to date: Date) {
+        let score = MusicScore.taps(snapshot, core: core, objectives: objectives)
+        audio.score = isPaused ? score.paused() : score
         guard !snapshot.isGameOver, !isPaused else { lastDate = date; return }
         defer { lastDate = date }
         guard let last = lastDate else { return }          // first frame: just anchor
@@ -119,62 +128,62 @@ final class GameViewModel {
                 switch type {
                 case .armoredDaemon:
                     haptics.impact(fever ? .rigid : .medium, intensity: fever ? 1.0 : 0.9)
-                    audio.play(.decodeArmored)
+                    audio.play(.decodeArmored, pan: side(cell))
                     if !reduceMotion { freezeRemaining = 0.08 }   // hit-stop on the heavy kill
                 case .dataCache:
                     haptics.impact(fever ? .rigid : .medium, intensity: fever ? 1.0 : 0.9)
-                    audio.play(.decodeBig)
+                    audio.play(.decodeBig, pan: side(cell))
                 case .wormDaemon:
                     haptics.decodeStreak(chain, threshold: threshold, fever: fever)
-                    audio.play(.decodeWorm)
+                    audio.play(.decodeWorm, pan: side(cell))
                 default:
                     haptics.decodeStreak(chain, threshold: threshold, fever: fever)
-                    audio.play(.decode, step: decodeRun)
+                    audio.play(.decode, step: decodeRun, pan: side(cell))
                 }
                 decodeRun += 1                                     // chain climbs the arpeggio
             case let .nodeBreached(cell):
                 scene.crack(cell: cell)
-                haptics.impact(.soft); audio.play(.breach)
+                haptics.impact(.soft); audio.play(.crack, pan: side(cell))
             case let .emptyMiss(cell), let .nodeExpired(_, cell), let .daemonSetWrongOrder(cell):
                 decodeRun = 0                                      // chain broken → arpeggio resets
                 scene.miss(cell: cell)
-                haptics.impact(.rigid); audio.play(.miss)
+                haptics.impact(.rigid); audio.play(.miss, pan: side(cell))
             case let .missAbsorbed(cell):
                 scene.ward(cell: cell)
-                haptics.impact(.soft); audio.play(.breach)
+                haptics.impact(.soft); audio.play(.crack, pan: side(cell))
                 GameCenterService.shared.report(.failsafe)
             case let .firewallDefused(cell):
                 scene.ward(cell: cell)
-                haptics.impact(.medium); audio.play(.decodeBig)
+                haptics.impact(.medium); audio.play(.decodeBig, pan: side(cell))
                 GameCenterService.shared.report(.failsafe)
             case let .firewallExploded(cell):
                 decodeRun = 0
                 scene.explode(cell: cell)
                 if !reduceMotion { freezeRemaining = 0.06 }
-                haptics.error(); audio.play(.bomb)
+                haptics.error(); audio.play(.cut)
             case .feverStarted:
                 scene.rally("FEVER", size: 44, strength: 1.6)
                 haptics.success(); audio.play(.fever)
                 GameCenterService.shared.report(.firstFever)
             case .feverEnded:
-                haptics.impact(.soft)
+                haptics.impact(.soft); audio.play(.feverEnd)
             case .ramCritical:
                 haptics.impact(.rigid, intensity: 1.0)
                 audio.play(.ramLow)
             case .gridExpanded:
                 scene.rally("GRID EXPANDED")
-                haptics.success(); audio.play(.fever)
+                haptics.success(); audio.play(.milestone)
                 GameCenterService.shared.report(.gridExpanded)
             case let .powerUpCollected(kind):
                 scene.rally(kind.title, strength: kind == .purge ? 2.4 : 1.2)
-                haptics.success(); audio.play(.fever)
+                haptics.success(); audio.play(.powerUp)
                 GameCenterService.shared.report(.toolbelt)
             case let .milestoneReached(value):
                 scene.rally("\(value)", size: 36)
-                haptics.success(); audio.play(.fever)
+                haptics.success(); audio.play(.milestone)
             case let .daemonSetSpawned(size):
                 scene.note("Tap 1 to \(size) in order")
-                haptics.impact(.soft); audio.play(.breach)
+                haptics.impact(.soft); audio.play(.crack)
             case .daemonSetAdvanced:
                 break                                    // the decode blast already covers it
             case .daemonSetCompleted:
@@ -184,28 +193,31 @@ final class GameViewModel {
             case let .dmzSpawned(cells):
                 scene.note("Clear the red zone", danger: true)
                 for cell in cells { scene.crack(cell: cell, tint: BreachScene.Colors.danger) }
-                haptics.impact(.medium); audio.play(.breach)
+                haptics.impact(.medium); audio.play(.crack)
             case let .intrusionCleared(cell):
                 scene.crack(cell: cell, tint: BreachScene.Colors.danger)
-                haptics.impact(.light); audio.play(.decode)
+                haptics.impact(.light); audio.play(.decode, pan: side(cell))
             case let .dmzOverrunSpawned(cell):
                 scene.crack(cell: cell, tint: BreachScene.Colors.danger)
-                haptics.impact(.soft); audio.play(.breach)
+                haptics.impact(.soft); audio.play(.crack, pan: side(cell))
             case .dmzPurged:
                 scene.rally("DMZ PURGED")
                 if !reduceMotion { freezeRemaining = 0.08 }
-                haptics.success(); audio.play(.fever)
+                haptics.success(); audio.play(.powerUp)
             case let .gameOver(reason):
                 if reason == .coreCracked { scene.win() }
-                audio.play(reason == .coreCracked ? .coreBreach : .gameOver)
+                audio.play(reason == .coreCracked ? .win : .gameOver)
             }
         }
     }
 
+    /// Sounds come from where they happen on the board.
+    private func side(_ cell: Int) -> Float { AudioEngine.pan(cell: cell, columns: snapshot.gridSize.columns) }
+
     /// The run just became the best ever.
     func celebrateBest(daily: Bool) {
         scene.rally(daily ? "DAILY BEST" : "PERSONAL BEST", size: 28)
-        haptics.success(); audio.play(.fever)
+        haptics.success(); audio.play(.record)
     }
 }
 
@@ -297,11 +309,12 @@ struct GameView: View {
         self.creditMultiplier = RunModifier.creditMultiplier(mods)
         let model: GameViewModel
         if protocolMode {
-            model = GameViewModel(config: .protocolMode(), deck: deck, seed: seed ?? GameView.freshSeed())
+            model = GameViewModel(config: .protocolMode(), deck: deck, seed: seed ?? GameView.freshSeed(),
+                                  objectives: true)
         } else if let core {
             model = GameViewModel(config: .campaign(for: core),
                                   deck: deck, seed: seed ?? GameView.freshSeed(),
-                                  targetScore: core.targetScore, difficultyBias: core.difficultyBias)
+                                  targetScore: core.targetScore, difficultyBias: core.difficultyBias, core: core)
         } else {
             // Endless (JACK IN) and the Daily challenge share the tuned endless config;
             // run modifiers (Endless only) tweak it for a harder, more-Credits run.
@@ -331,7 +344,7 @@ struct GameView: View {
         countdownTask = Task { @MainActor in
             for n in [3, 2, 1] {
                 countdownValue = n
-                AudioEngine.shared.play(.uiTap)
+                AudioEngine.shared.play(.count)
                 h.impact(.light)
                 do {
                     try await Task.sleep(nanoseconds: 560_000_000)
@@ -339,7 +352,7 @@ struct GameView: View {
                 } catch { return }
             }
             countdownValue = 0                 // GO
-            AudioEngine.shared.play(.fever)
+            AudioEngine.shared.play(.start)
             h.success()
             model.unpause()                    // the run begins on GO
             do {
@@ -439,7 +452,10 @@ struct GameView: View {
             model.pause()                       // hold the clock for the briefing / countdown
             if !showBriefing { startCountdown() }
         }
-        .onDisappear { countdownTask?.cancel() }
+        .onDisappear {
+            countdownTask?.cancel()
+            AudioEngine.shared.score = .menu
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { hold() }
         }

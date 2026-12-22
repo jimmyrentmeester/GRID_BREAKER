@@ -393,3 +393,22 @@ the first BREACH run shows the verb with a ghost finger, the lessons are in Sett
 - It stays on under Reduce Motion: slower is calmer. The camera zoom and most of the debris do not.
 - Only big lines have a rest period (5 s). The other moments are rare by themselves.
 - The tap modes do not have it; their rules and timing are unchanged.
+
+## D33 — The soundtrack is an instrument the game plays (amends D12, replaces the set of D24)
+**2026-12-22.** The maintainer asked for more modern effects, and music that moves with level and intensity.
+- **Made in code, not with Gemini.** A generated track is one finished mix; the documentation mentions no
+  stems and warns that results vary per call. Layers that open and close need the same tempo, key and
+  length to the sample. `scripts/sound` (Python) renders 4 tracks of 6 loops and 35 effects.
+- **One tempo, one key.** 108 BPM makes a bar exactly 98 000 frames. Everything is in A minor and the
+  effects are pentatonic, so a line you draw is always in tune with the music.
+- **`MusicScore` is a pure function of the snapshot**: track, energy, danger. The view cannot invent drama.
+- **One mixer, one position** (`LoopMixer`, an `AVAudioSourceNode`) instead of a player node per layer:
+  layers cannot drift, a track changes on the bar line, and slow motion bends the music itself.
+- **MP3 with a margin**: files repeat past both ends, so decoder delay never makes a gap.
+- Tracks are decoded when needed (about 29 MB in memory each), effects at launch, both off the main thread.
+- **Style: outrun** (same day). The first set leaned on trance: glassy plucks, major-leaning chords. The maintainer
+  found it not cyberpunk enough and, after hearing three directions on the listening page (outrun, darksynth,
+  noir), liked "Nightdrive" (outrun) best: pulsing octave bass, gated snare, string machine, gliding lead.
+  Effects are built from the same voices as the music. The darksynth set is in commit 01e8a89.
+- **Own music wins** (same day). The session mixes with other apps, so two songs could play at once. While another app
+  plays, ours is silent, and Settings says so (the maintainer took it for a bug with YouTube open). The three takes of a frequent effect are played in turn, not at random: never the same twice.

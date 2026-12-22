@@ -23,3 +23,6 @@ scripts/sfx_preview/
 # The finished, spec-sized promos (app-preview-*.mov) are committed; the raw
 # screen-grabs they're built from are not. Re-capture via simctl if needed.
 docs/preview/*-raw.mov
+
+# Python
+__pycache__/

@@ -33,7 +33,12 @@ final class BreachModel {
     private(set) var lesson: Int?
     private(set) var lessonNote = ""
     private(set) var lessonDone = false
-    var paused = false { didSet { if paused { dropLine() } } }
+    var paused = false {
+        didSet {
+            if paused { dropLine() }
+            listen()            // no frames arrive while the stage stands still
+        }
+    }
 
     @ObservationIgnored let scene: BreachScene
     @ObservationIgnored private var engine: BreachEngine
@@ -50,6 +55,7 @@ final class BreachModel {
     @ObservationIgnored private var tipTime = 0.0
     @ObservationIgnored private var overIn: Double?
     @ObservationIgnored private var warnedLow = false
+    @ObservationIgnored private var wasSlow = false
     @ObservationIgnored private var teaching: Bool
     /// Seconds until the next lesson (or the same one again) is laid out.
     @ObservationIgnored private var lessonIn: Double?
@@ -92,7 +98,7 @@ final class BreachModel {
     func restart() {
         engine = BreachEngine(seed: .random(in: .min ... .max), deck: deck)
         begin()
-        AudioEngine.shared.play(.fever)
+        AudioEngine.shared.play(.start)
     }
 
     private func begin() {
@@ -104,6 +110,7 @@ final class BreachModel {
         shownScore = 0
         texts = []
         warnedLow = false
+        wasSlow = false
         tip = teaching ? "Drag through the crystals, let go" : ""
         tipTime = teaching ? .infinity : 0
         scene.showsHint = teaching
@@ -121,13 +128,26 @@ final class BreachModel {
             dt = Double(scene.warpTime(Float(tempo.advance(elapsed))))
         }
         scene.slow = Float(tempo.depth)
-        AudioEngine.shared.slow = paused ? 0 : tempo.depth
+        listen()
         if dt > 0 {
             apply(engine.tick(dt))
             refresh(dt)
             meet()
         }
         return scene.frame(Float(dt), snapshot)
+    }
+
+    /// The soundtrack follows the run, and brakes when time does.
+    private func listen() {
+        let audio = AudioEngine.shared
+        let depth = paused ? 0 : tempo.depth
+        audio.score = paused ? MusicScore.breach(snapshot).paused() : .breach(snapshot)
+        audio.slow = depth
+        if depth > 0.6 { wasSlow = true }
+        if wasSlow && depth < 0.45 {
+            wasSlow = false
+            if !paused && snapshot.phase == .play { audio.play(.speedUp) }
+        }
     }
 
     /// The first time a new kind is on the board, time slows down to show what it does.
@@ -275,7 +295,8 @@ final class BreachModel {
         guard stage == .draft else { return }
         let events = engine.pick(index)
         guard !events.isEmpty else { return }
-        AudioEngine.shared.play(.purchase)
+        AudioEngine.shared.play(.install)
+        AudioEngine.shared.play(.dive)
         haptics.success()
         stage = .playing
         draft = []
@@ -286,6 +307,7 @@ final class BreachModel {
             stage = .trained
             return
         }
+        if snapshot.isBoss { AudioEngine.shared.play(.warden) }
         scene.announce(snapshot.isBoss ? "WARDEN" : "LAYER \(snapshot.layer)", danger: snapshot.isBoss)
         if snapshot.core < snapshot.coreMax { scene.announceOverkill(1 - snapshot.coreFraction) }
         switch snapshot.layer {
@@ -301,24 +323,33 @@ final class BreachModel {
 
     // MARK: Sound and touch feedback, all from events
 
+    /// Sounds come from where they happen on the board.
+    private func side(_ cell: Int) -> Float { AudioEngine.pan(cell: cell, columns: snapshot.columns) }
+
     private func feel(_ event: BreachEvent) {
         let audio = AudioEngine.shared
         switch event {
-        case let .linked(_, _, count):
-            audio.play(.link, step: count - 1)
+        case let .linked(cell, kind, count):
+            audio.play(.link, step: count - 1, pan: side(cell))
+            switch kind {
+            case .armored: audio.play(.linkArmored, pan: side(cell))
+            case .cache:   audio.play(.linkCache, pan: side(cell))
+            case .worm:    audio.play(.linkWorm, pan: side(cell))
+            case .daemon, .firewall: break
+            }
             haptics.decodeStreak(count, threshold: 7, fever: snapshot.fever > 0)
-        case .cracked, .ghosted:
-            audio.play(.breach)
+        case let .cracked(cell), let .ghosted(cell):
+            audio.play(.crack, pan: side(cell))
             haptics.impact(.rigid, intensity: 0.7)
-        case .corrupted:
-            audio.play(.corrupt)
+        case let .corrupted(cell):
+            audio.play(.corrupt, pan: side(cell))
         case .sweepWarning:
             audio.play(.sweepWarn)
             haptics.impact(.soft, intensity: 0.6)
         case .sweepFired:
             audio.play(.sweepFire)
         case .cut:
-            audio.play(.bomb)
+            audio.play(.cut)
             haptics.error()
         case let .detonated(blast):
             if blast.clutch {
@@ -326,10 +357,16 @@ final class BreachModel {
                 haptics.success()
                 slowDown(.clutch)
             }
-        case .feverStarted, .rebooted:
+        case .feverStarted:
             audio.play(.fever)
             haptics.success()
+        case .feverEnded:
+            audio.play(.feverEnd)
+        case .rebooted:
+            audio.play(.powerUp)
+            haptics.success()
         case .draftReady:
+            audio.play(.draft)
             draft = snapshot.draft
             stage = .draft
         case .gameOver:
@@ -340,7 +377,7 @@ final class BreachModel {
             outcome = record(snapshot)
             overIn = 0.55
             tempo.start(.gameOver)
-        case .spawned, .faded, .hopped, .feverEnded, .breached, .layerStarted:
+        case .spawned, .faded, .hopped, .breached, .layerStarted:
             break
         }
     }
@@ -358,8 +395,8 @@ final class BreachModel {
 
     private func feel(_ cue: BreachScene.Cue) {
         switch cue {
-        case let .pop(index, count):
-            AudioEngine.shared.play(tempo.depth > 0.4 ? .popSlow : .pop, step: index)
+        case let .pop(index, count, cell):
+            AudioEngine.shared.play(tempo.depth > 0.4 ? .popSlow : .pop, step: index, pan: side(cell))
             haptics.impact(index >= 4 ? .rigid : .medium, intensity: 0.55 + 0.45 * Double(index + 1) / Double(max(1, count)))
         case let .finale(breached):
             slowDown(breached ? .closeIn : .blast)

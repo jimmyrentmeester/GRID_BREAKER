@@ -42,7 +42,7 @@ struct RootView: View {
     private func syncPrestige() {
         let new = PrestigeUnlocks.sync(store: store)
         guard !new.isEmpty else { return }
-        AudioEngine.shared.play(.fever)          // the celebration sting
+        AudioEngine.shared.play(.record)         // the celebration sting
         Haptics().success()
         withAnimation(.easeOut(duration: 0.3)) { prestigeToast = new }
         prestigeToastTask?.cancel()

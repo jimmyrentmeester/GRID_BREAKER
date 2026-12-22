@@ -52,7 +52,7 @@ final class BreachScene {
     }
 
     /// Moments inside an animation that need a sound or a tap on the hand.
-    enum Cue { case pop(index: Int, count: Int), finale(breached: Bool), coreHit, coreBreached, overkill }
+    enum Cue { case pop(index: Int, count: Int, cell: Int), finale(breached: Bool), coreHit, coreBreached, overkill }
     var onCue: (Cue) -> Void = { _ in }
     var onText: (FloatingText) -> Void = { _ in }
 
@@ -263,7 +263,7 @@ final class BreachScene {
                 bolts.append(Bolt(from: p, tint: c, share: share,
                                   bend: (p.x - core.x) * 0.9 + .random(in: -45...45),
                                   size: 1 + min(1.2, Float(count) * 0.12)))
-                onCue(.pop(index: i, count: count))
+                onCue(.pop(index: i, count: count, cell: cell))
                 guard i == cells.count - 1 else { return }
                 if breached {
                     zoomGoal = 0.16

@@ -46,7 +46,7 @@ struct ConfirmDialog: View {
 /// and a brief "ACQUIRED" flash (auto-dismissed). Shared by Cyberdeck + Cosmetics.
 @MainActor
 func celebratePurchase(_ bought: Binding<String?>, _ name: String) {
-    AudioEngine.shared.play(.purchase)
+    AudioEngine.shared.play(.install)
     Haptics().success()
     withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) { bought.wrappedValue = name }
     DispatchQueue.main.asyncAfter(deadline: .now() + 1.3) {
@@ -1394,6 +1394,12 @@ struct SettingsView: View {
                             SettingSliderRow(label: "Music", systemImage: "music.note",
                                              value: store.musicVolume) { v in
                                 store.setMusicVolume(v); AudioEngine.shared.musicVolume = v
+                            }
+                            TimelineView(.periodic(from: .now, by: 1)) { _ in
+                                if let note = AudioEngine.shared.musicNote {
+                                    Text(note).font(.neonBody(13)).foregroundStyle(NeonTheme.gold)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                }
                             }
                             SettingSliderRow(label: "Effects", systemImage: "waveform",
                                              value: store.sfxVolume,

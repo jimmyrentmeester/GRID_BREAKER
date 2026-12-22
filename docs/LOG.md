@@ -3,6 +3,20 @@
 Append-only record of completed runs (newest first). This file — not commit
 prefixes — is the sole record of what's done.
 
+## Run #123 — Sound: fatter, groovier, heavier (2026-12-22)
+Maintainer on build 18: effects but no music (YouTube was still open), and the music may be fatter, groovier and heavier.
+- **Bass** (`fat`, `bassline`): sub, driven ladder and a torn stereo copy. Lines with rests, accents, octave jumps and
+  slides instead of a steady pulse, and always in key (`degree`). 5 dB louder on what a phone speaker plays.
+- **Drums**: kick with a fist in the middle, bigger snare and gated room, ghost notes, extra kicks off the beat, the
+  whole kit driven (`squashed`). 4 dB louder on a phone speaker.
+- **Swing** in every layer of a track (`Loop(swing=)`): 8% in Kernel to 22% in Undertow. Deeper ducking under the kick.
+- **Fever**: power chords under the lead. **Menu**: the groove plays from the first screen; game over drops the drums.
+- **Silence explains itself**: Settings says "Silent while another app is playing" under the Music slider, and names
+  a music file that cannot be read. While muted, the app asks iOS again every second. One bad loop no longer costs the track.
+- Balance: music 1 dB down and effects 1 dB up, so every effect in play stays about 5 dB above the music on a phone.
+- The audio observers are registered before the session opens, so an interrupted first start recovers.
+- Checked: loop points, balance, the web page. Not checked: how it sounds on an iPhone.
+
 ## Run #122 — BREACH: Fever no longer skips layers (2026-12-22)
 Maintainer on build 18: a few good swipes in Fever race through the layers; intended? A rush is, skipping is not.
 - **Measured** with a new bot in `scripts/breach/sim.mjs` (`swiper`: waits for long lines, like a good player), 160 runs
@@ -30,6 +44,55 @@ No crash, no leak, no race found. Fixed:
 - **Smaller**: reset progress also resets the glyphs; the prestige banner no longer covers headers; "1 day"; one letter
   case for names; texts without colours that depend on the palette.
 - Left as is: text does not follow the iOS text size; Restart and Quit throw a running run away, as before.
+
+## Run #120 — Sound: the app opens without waiting for audio (2026-12-22)
+- `AudioEngine` opened the audio session on the main thread, 0.33 s at launch and again on every return to the app. It
+  now does that in the background and starts the engine when the session is ready (`AudioEngine.wake`).
+
+## Run #119 — Sound: heard, varied and in its place (2026-12-22)
+Maintainer: see what else you can do before I test.
+- **Audible on a phone**: every effect measured against the busiest music above 300 Hz. The ones that drowned (corrupt,
+  miss, dive, worm, armored, core hit, low RAM, the first note of a line) got more body in the middle; the sweep is softer.
+- **Takes**: ten effects you hear all the time now have three versions, played in turn (`SFX.takes`).
+- **Place**: links, pops, cracks and decodes come from their column on the board (`AudioEngine.pan`).
+- **The Warden has an entrance** (`warden`), and every track opens with a crash.
+- **Your own music wins**: while another app plays, the soundtrack stays silent and the effects go on.
+- 96 effect files. Checked: loop points, audibility, names against the files, the web page.
+- Not checked: how it sounds in the app.
+
+## Run #118 — Sound: silent music costs nothing, softer track changes (2026-12-22)
+- With the music slider at 0, or when the audio engine cannot start, `Soundtrack` decoded the same track again every
+  4 seconds. It now remembers what it handed to the mixer: 0.6 s of CPU per 12 s became 0.02 s (measured on a Mac).
+- A new track rises over 3 ms (`LoopMixer.rise`), so a loop that does not start at zero gives no step. The jump at the
+  switch between the real tracks went from 0.04-0.09 to 0.01-0.03. New check for it in `music`.
+- Not checked: starting the app, and how it sounds on a real iPhone.
+
+## Run #117 — Sound: everything in outrun (2026-12-22)
+Maintainer on the first set: not cyberpunk synth enough, and the effects should fit better. Liked "Nightdrive" (outrun)
+best of three directions on the listening page.
+- All four tracks rewritten: Skyline is the Nightdrive demo, Undertow an electro beat with a slinking bass, Kernel
+  a chase with a sequencer that never stops, Warden half time and huge. All 35 effects rebuilt from the same voices.
+- `scripts/sound/analog.py`: drifting oscillators, saturating ladder filter, hard sync, chorus, gated reverb.
+- Tempo from 126 to 108 BPM: `LoopMixer.barFrames` is now 98 000. File names, key and rules are the same.
+- Checked: loop points, loudness and balance of every layer, the web page; Debug build without warnings; all four
+  tracks rendered through the audio graph, peak 0.80 with a breaking core on top, no click at track changes.
+- The `music` check compares a track change with one steady tone, but two sound at once there. At 108 BPM they fall in
+  phase (1.95 times as steep), so its limit went from 1.6 to 2.1.
+- Not checked: how it sounds in the app.
+
+## Run #116 — Sound: a soundtrack in layers and 35 new effects (2026-12-22)
+Maintainer asked for more modern sound effects and music that follows level and intensity.
+- **Soundtrack** (`Audio/Soundtrack`, `Audio/LoopMixer`, `Core/Models/MusicScore`): Skyline, Undertow and
+  Kernel for the depth of a run, Warden for bosses. Depth, line length, heat and Fever open layers; the
+  draft and pause drop the drums; low RAM adds a heartbeat; slow motion brakes the music.
+- **Effects** (`Sounds/`): crystal, steel and sub, in tune with the music. New ones for armored, cache
+  and worm links, the draft, the dive, end of Fever, countdown, milestones, records and power-ups.
+- The five old MP3 tracks and the effects synthesized at launch are gone. `scripts/sound/build.sh` renders all.
+- Web page to listen and play: `prototypes/sound`.
+- New check: `scripts/enginecheck/run.sh music`.
+- All 13 engine checks pass; Debug (simulator) and Release (iOS, unsigned) build without compiler warnings.
+  All 25 loops and 75 effect files decode on macOS; loop points and track changes render without a click.
+- Pending: starting the app itself with this audio, and how it sounds on a real iPhone.
 
 ## Run #115 — BREACH: slow motion, and five kinds you cannot mix up (2026-12-22)
 Maintainer after the first TestFlight builds: plays and looks good, wants effects like slow motion and
