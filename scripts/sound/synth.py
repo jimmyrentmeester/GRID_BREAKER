@@ -234,18 +234,24 @@ def convolve(x, ir, circular=False):
 
 # Loops -----------------------------------------------------------------------
 
+def swung(step, amount):
+    """Every second sixteenth comes late: 0 is straight, 0.33 is a full triplet shuffle."""
+    pair, part = step // 2 * 2, step % 2
+    return pair + (part * (1 + amount) if part <= 1 else 1 + amount + (part - 1) * (1 - amount))
+
+
 class Loop:
     """A stretch of bars you can drop sounds onto. The end is joined to the start."""
 
-    def __init__(self, bars, step=STEP):
-        self.bars, self.step = bars, step
+    def __init__(self, bars, step=STEP, swing=0.0):
+        self.bars, self.step, self.swing = bars, step, swing
         self.n = bars * 16 * step
         self.x = np.zeros((self.n, 2))
 
     def add(self, sound, step, gain=1.0, shift=0):
         """`step` counts sixteenths from the start and may be fractional."""
         sound = stereo(sound) * gain
-        at = (int(round(step * self.step)) + shift) % self.n
+        at = (int(round(swung(step, self.swing) * self.step)) + shift) % self.n
         for s in range(0, len(sound), self.n):
             part = sound[s:s + self.n]
             head = min(len(part), self.n - at)

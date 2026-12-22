@@ -79,13 +79,22 @@ final class AudioEngine {
     /// Master toggle (persisted in settings). Stops and starts effects and music.
     var enabled = true { didSet { soundtrack.enabled = enabled } }
     /// Independent channel volumes (0…1), persisted in settings.
-    var sfxVolume: Double = 0.7 { didSet { sfxBus.outputVolume = Float(max(0, min(1, sfxVolume))) } }
+    var sfxVolume: Double = 0.7 { didSet { sfxBus.outputVolume = effectsLevel } }
     var musicVolume: Double = 0.85 { didSet { soundtrack.volume = max(0, min(1, musicVolume)) } }
+
+    /// A little above the slider, so the effects stay on top of a heavy soundtrack.
+    private var effectsLevel: Float { Float(max(0, min(1, sfxVolume))) * 1.15 }
 
     /// What the music should express. Set it as often as you like: once per frame is fine.
     var score = MusicScore.menu { didSet { soundtrack.score = score } }
     /// How deep in slow motion the game is (0…1): the music brakes and goes under water.
     var slow: Double = 0 { didSet { soundtrack.slow = slow } }
+
+    /// Why there is no music while the slider is up. Shown in Settings: silence must explain itself.
+    var musicNote: String? {
+        if soundtrack.yields { return "Silent while another app is playing" }
+        return soundtrack.unreadable.isEmpty ? nil : "Music files could not be read: " + soundtrack.unreadable.sorted().joined(separator: ", ")
+    }
 
     // MARK: Lifecycle
 
@@ -93,11 +102,16 @@ final class AudioEngine {
     /// failed `engine.start()` (e.g. launch during a phone call) retried later via
     /// `resume()` → `start()` can't attach a second pool or duplicate observers.
     private var didSetup = false
+    private var isObserving = false
 
     /// Configure the audio session, build the graph and start the engine. Idempotent, and
     /// returns at once: the sound follows when the session is open.
     func start() {
         guard !isRunning else { return }
+        if !isObserving {               // first, so nothing that happens while the session opens is missed
+            isObserving = true
+            registerObservers()
+        }
         wake { $0.launch() }
     }
 
@@ -149,9 +163,8 @@ final class AudioEngine {
                 sfxPool.append(node)
             }
             loadEffects()
-            registerObservers()
         }
-        sfxBus.outputVolume = Float(max(0, min(1, sfxVolume)))
+        sfxBus.outputVolume = effectsLevel
 
         engine.prepare()
         do {
@@ -165,13 +178,22 @@ final class AudioEngine {
         makeRoom()
     }
 
-    /// Someone who is already listening to music or a podcast keeps it: ours stays silent, the
-    /// effects play on top.
+    /// Someone who is already listening to music or a video keeps it: ours stays silent, the
+    /// effects play on top. iOS does not always say when the other app stops, so while we
+    /// wait we ask again every second.
     private func makeRoom() {
         #if canImport(UIKit)
         soundtrack.yields = AVAudioSession.sharedInstance().secondaryAudioShouldBeSilencedHint
+        guard soundtrack.yields, !isWaitingForRoom else { return }
+        isWaitingForRoom = true
+        Task {
+            try? await Task.sleep(for: .seconds(1))
+            isWaitingForRoom = false
+            makeRoom()
+        }
         #endif
     }
+    private var isWaitingForRoom = false
 
     /// Self-heal: recover audio after an interruption, a route or config change, or coming
     /// back to the foreground, but NOT on every screen change (that churn caused
@@ -208,10 +230,8 @@ final class AudioEngine {
             MainActor.assumeIsolated { self?.resume(reopen: true) }
         }
         // Another app starts or stops its music while the game is open.
-        nc.addObserver(forName: AVAudioSession.silenceSecondaryAudioHintNotification, object: nil, queue: .main) { [weak self] note in
-            let begins = note.userInfo?[AVAudioSessionSilenceSecondaryAudioHintTypeKey] as? UInt
-                == AVAudioSession.SilenceSecondaryAudioHintType.begin.rawValue
-            MainActor.assumeIsolated { self?.soundtrack.yields = begins }
+        nc.addObserver(forName: AVAudioSession.silenceSecondaryAudioHintNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.makeRoom() }
         }
         // Returning to the foreground is a reliable moment to re-check audio.
         nc.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in

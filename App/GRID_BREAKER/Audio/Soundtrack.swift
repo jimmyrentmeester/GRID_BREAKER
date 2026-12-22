@@ -11,6 +11,8 @@ final class Soundtrack {
     var enabled = true { didSet { push() } }
     /// Another app is playing something the player chose: stay silent.
     var yields = false { didSet { if yields != oldValue { push() } } }
+    /// Music files that could not be read, for Settings to report.
+    private(set) var unreadable: Set<String> = []
 
     let node: AVAudioSourceNode
     private let mixer = LoopMixer()
@@ -53,7 +55,7 @@ final class Soundtrack {
     func duck(to depth: Double, release: Double) { mixer.duck(to: depth, release: release) }
 
     private func push() {
-        mixer.set(score: score, volume: enabled && !yields ? volume * 0.8 : 0, slow: slow)
+        mixer.set(score: score, volume: enabled && !yields ? volume * 0.72 : 0, slow: slow)
     }
 
     /// Is the right track playing? If not, fetch it; the mixer brings it in on the bar.
@@ -63,10 +65,11 @@ final class Soundtrack {
         let sector = score.sector
         loading = sector
         Task.detached(priority: .userInitiated) { [mixer] in
-            let deck = Self.load(sector)
-            if let deck {
-                mixer.queue(deck)
-                await MainActor.run { self.queued = sector }
+            let (deck, missing) = Self.load(sector)
+            if let deck { mixer.queue(deck) }
+            await MainActor.run {
+                if deck != nil { self.queued = sector }
+                self.unreadable.formUnion(missing)
             }
             // Leave room for the bar line to pass before looking again. A file that cannot
             // be read is not worth trying ten times a second either.
@@ -75,18 +78,22 @@ final class Soundtrack {
         }
     }
 
-    private nonisolated static func load(_ sector: MusicSector) -> LoopDeck? {
-        var layers: [LoopSamples] = []
+    /// A loop that cannot be read stays silent; the rest of the track plays on.
+    private nonisolated static func load(_ sector: MusicSector) -> (deck: LoopDeck?, missing: [String]) {
+        var layers: [LoopSamples] = [], missing: [String] = []
         for layer in MusicLayer.allCases {
             let name = layer == .danger ? "common_danger" : "\(sector.rawValue)_\(layer)"
-            guard let url = Bundle.main.url(forResource: name, withExtension: "mp3", subdirectory: "Music"),
-                  let loop = read(url, frames: layer.bars * LoopMixer.barFrames) else {
+            let frames = layer.bars * LoopMixer.barFrames
+            if let url = Bundle.main.url(forResource: name, withExtension: "mp3", subdirectory: "Music"),
+               let loop = read(url, frames: frames) {
+                layers.append(loop)
+            } else {
                 assertionFailure("Missing or unreadable loop: \(name)")
-                return nil
+                missing.append(name)
+                layers.append(LoopSamples(frames: frames))
             }
-            layers.append(loop)
         }
-        return LoopDeck(sector: sector, layers: layers)
+        return (missing.count == layers.count ? nil : LoopDeck(sector: sector, layers: layers), missing)
     }
 
     private nonisolated static func read(_ url: URL, frames: Int) -> LoopSamples? {

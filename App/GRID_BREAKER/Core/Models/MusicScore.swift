@@ -37,11 +37,18 @@ struct MusicScore: Sendable, Equatable {
     func gain(_ layer: MusicLayer) -> Double {
         switch scene {
         case .menu:
-            return layer == .atmos ? 1 : layer == .arp ? 0.5 : 0
+            switch layer {                  // the groove is there from the first screen
+            case .atmos: return 1
+            case .bass:  return 0.7
+            case .beat:  return 0.6
+            case .tops:  return 0.5
+            case .arp:   return 0.6
+            default:     return 0
+            }
         case .pause:         // the drums drop out, the pulse stays
             switch layer {
             case .atmos: return 1
-            case .bass:  return 0.55
+            case .bass:  return 0.7
             case .tops:  return 0.5
             case .arp:   return 0.6
             default:     return 0
@@ -51,7 +58,7 @@ struct MusicScore: Sendable, Equatable {
             case .atmos:  return 1 - 0.35 * Self.ramp(energy, 0.60, 1)
             case .bass:   return Self.ramp(energy, 0.10, 0.24)
             case .beat:   return Self.ramp(energy, 0.20, 0.34) * (1 - 0.25 * danger)
-            case .tops:   return Self.ramp(energy, 0.38, 0.52)
+            case .tops:   return Self.ramp(energy, 0.28, 0.40)
             case .arp:    return Self.ramp(energy, 0.50, 0.68) * (1 - 0.4 * danger)
             case .hype:   return Self.ramp(energy, 0.82, 0.94) * (1 - 0.5 * danger)
             case .danger: return danger
@@ -66,8 +73,7 @@ struct MusicScore: Sendable, Equatable {
         let tracks: [MusicSector] = [.skyline, .undertow, .kernel]
         let sector = run.isBoss ? .warden : cycle < 3 ? tracks[cycle] : tracks[1 + cycle % 2]
         switch run.phase {
-        case .over:  return MusicScore(sector: sector, scene: .menu)
-        case .draft: return MusicScore(sector: sector, scene: .pause)
+        case .over, .draft: return MusicScore(sector: sector, scene: .pause)
         default:     break
         }
         let floor = (run.isBoss ? 0.66 : 0.36 + 0.12 * Double(step)) + min(0.14, Double(cycle) * 0.06)
@@ -89,7 +95,7 @@ struct MusicScore: Sendable, Equatable {
         } else {
             sector = run.elapsed < 60 ? .skyline : run.elapsed < 120 ? .undertow : .kernel
         }
-        guard !run.isGameOver else { return MusicScore(sector: sector, scene: .menu) }
+        guard !run.isGameOver else { return MusicScore(sector: sector, scene: .pause) }
         return MusicScore(
             sector: sector, scene: .run,
             energy: run.feverActive ? 1 : min(1, 0.40 + 0.22 * progress + 0.30 * run.comboProgress),

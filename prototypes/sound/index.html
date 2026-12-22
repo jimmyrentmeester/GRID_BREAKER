@@ -103,14 +103,14 @@ function script() {
   at(t, set({ ramFraction: .1 })); at(t, p('ram_low')); at(t, say('RAM bijna leeg: hartslag en een klok die versnelt.')); t += 4.5; at(t, p('sweep_warn')); t += 1; at(t, set({ slow: 1 })); at(t, p('slow_down')); t += .35; at(t, p('clutch')); at(t, set({ slow: 0, ramFraction: .7 })); at(t, say('Clutch! De tijd en de muziek remmen even af.')); t += 1.5; line(7);
   next(5, false, 'Laag 5: Undertow.'); line(4); line(6); at(t, set({ heat: .9 })); line(8);
   next(11, false, 'Laag 11: Kernel, de achtervolging.'); line(5); line(7); at(t, set({ fever: true })); at(t, p('fever')); t += 1.2; line(8); line(9); t += 2;
-  at(t, p('cut')); at(t, set({ fever: false, ramFraction: .05 })); t += 2; at(t, p('game_over')); at(t, set({ over: true })); at(t, say('Game over: alles zakt weg en je bent terug bij de sfeer van het menu.')); t += 5; at(t, 'end');
+  at(t, p('cut')); at(t, set({ fever: false, ramFraction: .05 })); t += 2; at(t, p('game_over')); at(t, set({ over: true })); at(t, say('Game over: de drums vallen weg.')); t += 5; at(t, 'end');
   return { ev, run, t0: performance.now(), i: 0 };
 }
 $('run').onclick = async () => { await on(); Object.assign(st, { fever: false, danger: false, slow: false, quiet: false, sector: 'skyline' }); demo = script(); show(); };
 function step() {
   if (!demo) return; const now = (performance.now() - demo.t0) / 1000, r = demo.run;
   while (demo && demo.i < demo.ev.length && demo.ev[demo.i][0] <= now) { const f = demo.ev[demo.i++][1]; if (f === 'end') { demo = null; S.slow = 0; st.quiet = false; return; } f(); }
-  if (r.over) S.set({ scene: 'menu', sector: 'skyline', danger: 0 }); else { const b = breachScore(r); S.set({ ...b, scene: r.draft ? 'draft' : 'run' }); st.sector = b.sector; $('energy').value = b.energy * 100; }
+  if (r.over) S.set({ scene: 'draft', sector: st.sector, danger: 0 }); else { const b = breachScore(r); S.set({ ...b, scene: r.draft ? 'draft' : 'run' }); st.sector = b.sector; $('energy').value = b.energy * 100; }
   S.slow = r.slow || 0;
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) S.ac?.suspend(); else if (!$('game').classList.contains('on')) S.ac?.resume(); });

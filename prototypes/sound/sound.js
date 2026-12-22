@@ -12,13 +12,13 @@ const ramp = (x, a, b) => clamp((x - a) / (b - a));
 /// Which layers sound, given how intense the game is (0..1).
 export function mix({ energy = 0, danger = 0, scene = 'menu' }) {
   if (scene === 'silent') return { atmos: 0, bass: 0, beat: 0, tops: 0, arp: 0, hype: 0, danger: 0 };
-  if (scene === 'menu') return { atmos: 1, bass: 0, beat: 0, tops: 0, arp: .5, hype: 0, danger: 0 };
-  if (scene === 'draft') return { atmos: 1, bass: .55, beat: 0, tops: .5, arp: .6, hype: 0, danger: 0 };
+  if (scene === 'menu') return { atmos: 1, bass: .7, beat: .6, tops: .5, arp: .6, hype: 0, danger: 0 };
+  if (scene === 'draft') return { atmos: 1, bass: .7, beat: 0, tops: .5, arp: .6, hype: 0, danger: 0 };
   return {
     atmos: 1 - .35 * ramp(energy, .6, 1),
     bass: ramp(energy, .10, .24),
     beat: ramp(energy, .20, .34) * (1 - .25 * danger),
-    tops: ramp(energy, .38, .52),
+    tops: ramp(energy, .28, .40),
     arp: ramp(energy, .50, .68) * (1 - .4 * danger),
     hype: ramp(energy, .82, .94) * (1 - .5 * danger),
     danger,
@@ -52,9 +52,9 @@ export class Sound {
     Object.entries({ threshold: -4, knee: 3, ratio: 14, attack: .002, release: .12 }).forEach(([k, v]) => this.out[k].value = v);
     this.master = ac.createGain(); this.out.connect(this.master).connect(ac.destination);
     this.lp = ac.createBiquadFilter(); this.lp.frequency.value = 20000; this.lp.Q.value = .8;
-    this.duck = ac.createGain(); this.music = ac.createGain(); this.music.gain.value = .8;
+    this.duck = ac.createGain(); this.music = ac.createGain(); this.music.gain.value = .72;
     this.lp.connect(this.duck).connect(this.music).connect(this.out);
-    this.sfx = ac.createGain(); this.sfx.gain.value = .85; this.sfx.connect(this.out);
+    this.sfx = ac.createGain(); this.sfx.gain.value = .97; this.sfx.connect(this.out);
     return this.ready = this.load();
   }
   async get(path) {

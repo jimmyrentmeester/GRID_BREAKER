@@ -3,6 +3,20 @@
 Append-only record of completed runs (newest first). This file — not commit
 prefixes — is the sole record of what's done.
 
+## Run #123 — Sound: fatter, groovier, heavier (2026-12-22)
+Maintainer on build 18: effects but no music (YouTube was still open), and the music may be fatter, groovier and heavier.
+- **Bass** (`fat`, `bassline`): sub, driven ladder and a torn stereo copy. Lines with rests, accents, octave jumps and
+  slides instead of a steady pulse, and always in key (`degree`). 5 dB louder on what a phone speaker plays.
+- **Drums**: kick with a fist in the middle, bigger snare and gated room, ghost notes, extra kicks off the beat, the
+  whole kit driven (`squashed`). 4 dB louder on a phone speaker.
+- **Swing** in every layer of a track (`Loop(swing=)`): 8% in Kernel to 22% in Undertow. Deeper ducking under the kick.
+- **Fever**: power chords under the lead. **Menu**: the groove plays from the first screen; game over drops the drums.
+- **Silence explains itself**: Settings says "Silent while another app is playing" under the Music slider, and names
+  a music file that cannot be read. While muted, the app asks iOS again every second. One bad loop no longer costs the track.
+- Balance: music 1 dB down and effects 1 dB up, so every effect in play stays about 5 dB above the music on a phone.
+- The audio observers are registered before the session opens, so an interrupted first start recovers.
+- Checked: loop points, balance, the web page. Not checked: how it sounds on an iPhone.
+
 ## Run #121 — Bug round over the whole app (2026-12-22)
 Maintainer: one more round of bug fixes, technical and visual. Read all code, and ran build 17 on fresh simulators
 (iPhone 17, iPhone SE, iPad) with sanitizers, Metal validation, a self-playing BREACH run to layer 12 and old saves.

@@ -1395,6 +1395,12 @@ struct SettingsView: View {
                                              value: store.musicVolume) { v in
                                 store.setMusicVolume(v); AudioEngine.shared.musicVolume = v
                             }
+                            TimelineView(.periodic(from: .now, by: 1)) { _ in
+                                if let note = AudioEngine.shared.musicNote {
+                                    Text(note).font(.neonBody(13)).foregroundStyle(NeonTheme.gold)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                }
+                            }
                             SettingSliderRow(label: "Effects", systemImage: "waveform",
                                              value: store.sfxVolume,
                                              onCommit: { AudioEngine.shared.play(.decode) }) { v in
