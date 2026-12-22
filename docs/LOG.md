@@ -3,6 +3,10 @@
 Append-only record of completed runs (newest first). This file — not commit
 prefixes — is the sole record of what's done.
 
+## Run #120 — Sound: the app opens without waiting for audio (2026-12-22)
+- `AudioEngine` opened the audio session on the main thread, 0.33 s at launch and again on every return to the app. It
+  now does that in the background and starts the engine when the session is ready (`AudioEngine.wake`).
+
 ## Run #119 — Sound: heard, varied and in its place (2026-12-22)
 Maintainer: see what else you can do before I test.
 - **Audible on a phone**: every effect measured against the busiest music above 300 Hz. The ones that drowned (corrupt,

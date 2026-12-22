@@ -94,16 +94,42 @@ final class AudioEngine {
     /// `resume()` → `start()` can't attach a second pool or duplicate observers.
     private var didSetup = false
 
-    /// Configure the audio session, build the graph and start the engine. Idempotent.
+    /// Configure the audio session, build the graph and start the engine. Idempotent, and
+    /// returns at once: the sound follows when the session is open.
     func start() {
         guard !isRunning else { return }
+        wake { $0.launch() }
+    }
+
+    /// Opening the session can take a few tenths of a second, so that happens off the main
+    /// thread. One at a time; a request that comes in meanwhile only counts if the engine
+    /// is still down afterwards, so a restart cannot loop on the notification it causes.
+    private func wake(_ then: @escaping @MainActor (AudioEngine) -> Void) {
+        guard !isWaking else { askedAgain = true; return }
+        isWaking = true
+        Task {
+            await Task.detached(priority: .userInitiated) { Self.openSession() }.value
+            then(self)
+            isWaking = false
+            let retry = askedAgain && !engine.isRunning
+            askedAgain = false
+            if retry { resume() }
+        }
+    }
+    private var isWaking = false
+    private var askedAgain = false
+
+    private nonisolated static func openSession() {
         #if canImport(UIKit)
         // .ambient: respects the ring/silent switch and mixes politely, as a casual
         // arcade game should.
-        try? AVAudioSession.sharedInstance().setCategory(.ambient, options: [.mixWithOthers])
-        try? AVAudioSession.sharedInstance().setActive(true)
+        let session = AVAudioSession.sharedInstance()
+        if session.category != .ambient { try? session.setCategory(.ambient, options: [.mixWithOthers]) }
+        try? session.setActive(true)
         #endif
+    }
 
+    private func launch() {
         if !didSetup {
             didSetup = true
             for node in [bus, sfxBus, limiter, soundtrack.node] as [AVAudioNode] { engine.attach(node) }
@@ -144,20 +170,15 @@ final class AudioEngine {
         #endif
     }
 
-    private var isResuming = false
-
     /// Self-heal: recover audio after an interruption, a route or config change, or coming
     /// back to the foreground, but NOT on every screen change (that churn caused
-    /// intermittent main-thread hangs). The reentrancy guard stops a restart from looping
-    /// via the configuration-change notification it can emit.
+    /// intermittent main-thread hangs).
     func resume() {
         guard isRunning else { start(); return }
-        guard !isResuming else { return }
-        isResuming = true
-        defer { isResuming = false }
-        #if canImport(UIKit)
-        try? AVAudioSession.sharedInstance().setActive(true)
-        #endif
+        wake { $0.restart() }
+    }
+
+    private func restart() {
         if !engine.isRunning {
             engine.prepare()
             try? engine.start()
