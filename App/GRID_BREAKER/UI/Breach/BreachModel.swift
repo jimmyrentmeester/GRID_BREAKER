@@ -83,6 +83,7 @@ final class BreachModel {
     func restart() {
         engine = BreachEngine(seed: .random(in: .min ... .max), deck: deck)
         begin()
+        AudioEngine.shared.play(.fever)
     }
 
     private func begin() {
@@ -98,7 +99,6 @@ final class BreachModel {
         scene.showsHint = teaching
         scene.beginRun()
         refresh(0)
-        AudioEngine.shared.play(.fever)
     }
 
     // MARK: Frame
