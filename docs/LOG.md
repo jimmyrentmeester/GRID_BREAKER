@@ -10,7 +10,11 @@ best of three directions on the listening page.
   a chase with a sequencer that never stops, Warden half time and huge. All 35 effects rebuilt from the same voices.
 - `scripts/sound/analog.py`: drifting oscillators, saturating ladder filter, hard sync, chorus, gated reverb.
 - Tempo from 126 to 108 BPM: `LoopMixer.barFrames` is now 98 000. File names, key and rules are the same.
-- Checked: loop points, loudness and balance of every layer, the web page. Not checked: how it sounds in the app.
+- Checked: loop points, loudness and balance of every layer, the web page; Debug build without warnings; all four
+  tracks rendered through the audio graph, peak 0.80 with a breaking core on top, no click at track changes.
+- The `music` check compares a track change with one steady tone, but two sound at once there. At 108 BPM they fall in
+  phase (1.95 times as steep), so its limit went from 1.6 to 2.1.
+- Not checked: how it sounds in the app.
 
 ## Run #116 — Sound: a soundtrack in layers and 35 new effects (2026-12-22)
 Maintainer asked for more modern sound effects and music that follows level and intensity.

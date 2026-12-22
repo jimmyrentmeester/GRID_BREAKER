@@ -68,7 +68,8 @@ let before = out.count
 mixer.queue(tone(.warden, unit * 420))
 play(2.6)
 check(mixer.collect() == .warden, "the next track is in within a bar")
-check(roughest(before, out.count) < steady * 1.6, "tracks change without a click")
+// While they swap, both tones sound at once. In phase that is twice as steep; a click would be far steeper.
+check(roughest(before, out.count) < steady * 2.1, "tracks change without a click")
 var mark = out.count
 mixer.set(score: score, volume: 0.5, slow: 1); play(1)
 mixer.set(score: score, volume: 0.5, slow: 0); play(1.5)
