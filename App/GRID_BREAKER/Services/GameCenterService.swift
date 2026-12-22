@@ -82,7 +82,7 @@ final class GameCenterService {
     /// sheet if needed; if the player declines (or the account is restricted),
     /// the game continues untouched and every report below becomes a no-op.
     func authenticate(onAuthenticated: (@MainActor () -> Void)? = nil) {
-        GKLocalPlayer.local.authenticateHandler = { viewController, error in
+        GKLocalPlayer.local.authenticateHandler = { [weak self] viewController, error in
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 if let error { gcLog("Auth error: \(error.localizedDescription)") }
