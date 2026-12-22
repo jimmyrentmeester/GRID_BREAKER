@@ -76,7 +76,7 @@ jobs:
           ram-size: 3072M
           disable-animations: false
           emulator-options: -no-window -gpu ${{ matrix.gpu }} -noaudio -no-boot-anim -camera-back none -no-snapshot
-          script: python3 Android/phonetest/play.py test.apk pictures --print
+          script: python3 Android/phonetest/play.py test.apk pictures --print --half
       - uses: actions/upload-artifact@v4
         if: always()
         with:

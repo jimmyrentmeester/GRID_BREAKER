@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.graphics.SurfaceTexture
+import android.util.Log
 import android.view.Surface
 import android.view.SurfaceHolder
 import android.view.SurfaceView
@@ -42,13 +43,20 @@ class Phone(private val activity: Activity) : Platform {
             @Suppress("DEPRECATION")
             stage.refresh = activity.windowManager.defaultDisplay.refreshRate
             var last = 0L; var turn = 0
+            var spent = 0L; var pictures = 0
             while (running) {
                 withFrameNanos { now ->
                     if (++turn % stage.every != 0) return@withFrameNanos
                     // After a hiccup the game goes on where it was, instead of jumping ahead.
                     val elapsed = if (last == 0L) 0.0 else min(0.05, (now - last) / 1e9)
                     last = now
+                    val began = System.nanoTime()
                     latest(elapsed)?.let(stage::submit)
+                    spent += System.nanoTime() - began
+                    if (++pictures == 600) {
+                        Log.i(StageThread.TAG, "the game itself takes %.2f ms a picture".format(spent / 600e6))
+                        spent = 0; pictures = 0
+                    }
                 }
             }
         }

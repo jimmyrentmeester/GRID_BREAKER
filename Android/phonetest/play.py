@@ -121,6 +121,13 @@ installed = adb("install", "-r", apk, timeout=300)
 if not check("installs", "Success" in installed, installed.strip()[-200:]):
     sys.exit(1)
 shell("logcat -c; settings put secure immersive_mode_confirmations confirmed")
+# An emulator draws without a graphics chip. Half as sharp, with everything the same size, is
+# still slower than any real phone, but no longer a slide show.
+if "--half" in sys.argv:
+    wide, high = map(int, re.findall(r"(\d+)x(\d+)", shell("wm size"))[-1])
+    dots = int(re.findall(r"\d+", shell("wm density"))[-1])
+    shell(f"wm size {wide // 2}x{high // 2}; wm density {dots // 2}")
+    time.sleep(5)
 width, height = map(int, re.findall(r"(\d+)x(\d+)", shell("wm size"))[-1])
 
 launch()
@@ -222,7 +229,12 @@ time.sleep(3)
 shoot("monkey")
 crash = shell("logcat -d -b crash")
 check("no crash", APP not in crash and "gridbreaker" not in crash, crash[-3000:] if "gridbreaker" in crash else "")
-check("never hung", "ANR in " + APP not in shell("logcat -d ActivityManager:E *:S"))
+hung = shell("logcat -d ActivityManager:E *:S")
+if not check("never hung", "ANR in " + APP not in hung):
+    print(hung[-3000:])
+    adb("root")
+    time.sleep(3)
+    print(shell("for f in $(ls -t /data/anr/* | head -3); do grep -A45 '\"main\"' $f | head -60; done")[-9000:])
 launch()
 time.sleep(3)
 print(re.search(r"TOTAL.*", shell(f"dumpsys meminfo {APP}")).group(0) if alive() else "gone")
