@@ -7,6 +7,8 @@ final class NeonStageView: MTKView, MTKViewDelegate {
     var onFrame: ((Double) -> (NeonUniforms, [NeonInstance])?)?
     var onLayout: ((CGSize) -> Void)?
     var model: BreachModel?
+    /// Numbers are never smaller than this; higher where the stage is shown shrunk.
+    var smallestText: CGFloat = 0
 
     private let renderer: NeonRenderer?
     private var last: CFTimeInterval = 0
@@ -83,7 +85,8 @@ final class NeonStageView: MTKView, MTKViewDelegate {
             }
             label.textColor = UIColor(Color(mark.tint))
             label.layer.shadowColor = UIColor(Color(mark.glow)).cgColor
-            label.transform = CGAffineTransform(scaleX: mark.size / 40, y: mark.size / 40)
+            let size = max(mark.size, smallestText) / 40
+            label.transform = CGAffineTransform(scaleX: size, y: size)
             label.center = CGPoint(x: CGFloat(mark.at.x), y: CGFloat(mark.at.y))
         }
     }
@@ -116,7 +119,9 @@ final class NeonStageView: MTKView, MTKViewDelegate {
             }
         }
         countLabel.center = CGPoint(x: x, y: y)
-        multLabel.center = CGPoint(x: x, y: y + 34)
+        let small = max(1, smallestText / 14)
+        multLabel.transform = CGAffineTransform(scaleX: small, y: small)
+        multLabel.center = CGPoint(x: x, y: y + 24 + 10 * small)
     }
 
     // MARK: Touches
@@ -173,7 +178,10 @@ struct BreachStage: UIViewRepresentable {
         model.scene.layout = layout
         model.scene.calm = calm
         view.isPaused = paused
-        if detail < 1 { view.contentScaleFactor = UIScreen.main.scale * detail }
+        if detail < 1 {
+            view.contentScaleFactor = UIScreen.main.scale * detail
+            view.smallestText = 12 / detail
+        }
     }
 }
 

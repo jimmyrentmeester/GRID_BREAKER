@@ -460,7 +460,7 @@ final class BreachScene {
     var cellSize: Float { Float(layout.cellSize(columns)) }
     var core: Vec { Vec(layout.core) }
     var boardCenter: Vec { Vec(CGPoint(x: layout.board.midX, y: layout.board.midY)) }
-    var headline: Vec { Vec(CGPoint(x: layout.board.midX, y: layout.board.minY - 84)) }
+    var headline: Vec { Vec(CGPoint(x: layout.board.midX, y: layout.headlineY)) }
     func center(_ cell: Int) -> Vec { Vec(layout.center(of: cell, columns: columns)) }
 
     func tint(_ kind: BreachKind) -> Tint {

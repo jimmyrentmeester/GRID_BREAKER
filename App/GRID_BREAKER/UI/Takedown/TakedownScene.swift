@@ -218,7 +218,8 @@ extension BreachScene {
                 headlineSay("HEART EXPOSED", Self.bareHeart)
             }
         case .regrown:
-            headlineSay("IT GROWS BACK", colors.worm, 24)
+            // Above the word for the hit that often closes it.
+            say("IT GROWS BACK", at: headline - Vec(0, 38), colors.worm, 24, 1.15, rise: 14)
         case .fed:
             ring(core, colors.worm, radius: radius * 1.8, life: 0.6)
             headlineSay("FED BY ITS BROOD", colors.worm, 20)

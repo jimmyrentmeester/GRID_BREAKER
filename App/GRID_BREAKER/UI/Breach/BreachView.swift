@@ -317,7 +317,7 @@ private struct FloatingWord: View {
             .font(.neonTitle(text.size))
             .foregroundStyle(Color.blend(text.color, .white, 0.4))
             .shadow(color: .black.opacity(0.9), radius: 1)
-            .shadow(color: .black.opacity(0.7), radius: 3)
+            .shadow(color: .black.opacity(0.8), radius: 5)
             .shadow(color: text.color, radius: 12)
             .fixedSize()
             .scaleEffect(landed || calm ? 1 : text.landing)

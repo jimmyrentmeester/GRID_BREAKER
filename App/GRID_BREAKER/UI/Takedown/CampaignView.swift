@@ -40,6 +40,13 @@ struct CampaignView: View {
         }
     }
 
+    private var isText: Bool {
+        switch page {
+        case .briefing, .result: return true
+        case .map, .corp, .fight: return false
+        }
+    }
+
     var body: some View {
         ZStack {
             if case let .fight(job) = page {
@@ -54,6 +61,8 @@ struct CampaignView: View {
                              corp: corp, props: props, calm: reduceMotion)
                     .ignoresSafeArea()
                     .accessibilityHidden(true)
+                // Behind the text pages, and over the full width: the column of text is narrower on an iPad.
+                if isText { Scrim().ignoresSafeArea().allowsHitTesting(false).transition(.opacity) }
                 pages
                     .playColumn()
                     .onPreferenceChange(StagePropKey.self) { found in
@@ -393,7 +402,9 @@ private struct BriefingPage: View {
                 content(example: 270)
                 content(example: 215)
                 content(example: 165)
-                ScrollView { content(example: 215).padding(.bottom, 30) }
+                content(example: 165, alone: true)
+                content(example: 130, alone: true)
+                ScrollView { content(example: 130, alone: true).padding(.bottom, 30) }
                     .scrollIndicatorsFlash(onAppear: true)
                     .modifier(FadesOut())
             }
@@ -402,13 +413,13 @@ private struct BriefingPage: View {
             TerminalButton(title: "Back", color: NeonTheme.textDim, wide: true, action: onBack)
         }
         .padding(.horizontal, 20).padding(.vertical, 12)
-        .background(Scrim())
     }
 
-    private func content(example: CGFloat) -> some View {
+    /// Alone makes room for the chosen part only, for when the longest one does not fit.
+    private func content(example: CGFloat, alone: Bool = false) -> some View {
         let got = save.stars(job)
         return VStack(alignment: .leading, spacing: 8) {
-            JobExample(job: job).frame(height: example).padding(.bottom, 4)
+            JobExample(job: job, isEasier: !up.isEmpty).frame(height: example).padding(.bottom, 4)
             Text("\(job.corp.name) \(job.isBoss ? "boss" : "job")")
                 .font(.neonBody(14, .semibold)).foregroundStyle(job.corp.color)
             Text(job.name).font(.neonTitle(32)).foregroundStyle(NeonTheme.textPrimary)
@@ -425,9 +436,9 @@ private struct BriefingPage: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Stars for: finishing, no cuts, and under \(job.par) seconds. You have \(got).")
             if parts.count > 1 { tabs }
-            // Laid out on top of each other, so the example keeps its size when you look around.
+            // Laid out on top of each other where that fits, so the example keeps its size when you look around.
             ZStack(alignment: .topLeading) {
-                ForEach(parts, id: \.self) { item in
+                ForEach(alone ? [part] : parts, id: \.self) { item in
                     Group {
                         switch item {
                         case .how:      JobSteps(job: job, up: up)
@@ -521,6 +532,8 @@ private struct BriefingPage: View {
 /// is laid out as wide as a phone and then shrunk, so everything keeps its proportions.
 private struct JobExample: View {
     let job: TakedownJob
+    /// The example has no defences, the fight does.
+    let isEasier: Bool
     @State private var model: BreachModel?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
@@ -543,7 +556,7 @@ private struct JobExample: View {
         .clipShape(CutCorner(16))
         .overlay { CutCorner(16).stroke(job.corp.color.opacity(0.6), lineWidth: 1) }
         .overlay(alignment: .bottomLeading) {
-            Text("Example").font(.neonBody(12, .bold)).foregroundStyle(job.corp.color)
+            Text(isEasier ? "Example, defences down" : "Example").font(.neonBody(12, .bold)).foregroundStyle(job.corp.color)
                 .shadow(color: NeonTheme.background, radius: 3)
                 .padding(.leading, 10).padding(.bottom, 8)
         }
@@ -626,7 +639,6 @@ private struct ResultPage: View {
             }
         }
         .padding(.horizontal, 20).padding(.vertical, 12)
-        .background(Scrim())
         .onAppear {
             shown = true
             for i in 0..<result.stars {
