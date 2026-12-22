@@ -9,6 +9,19 @@ security daemons and bypassing firewalls before physical detection. Every
 millisecond counts. Aesthetic: **Neon Cyberpunk Terminal** (jet-black field,
 cyan/purple grid, magenta/cyan daemons).
 
+## BREACH (flagship mode)
+Numbers live in `Core/Models/BreachConfig.swift`.
+- **Line**: drag through daemons, let go to detonate. Each link raises the multiplier, the damage and the RAM refill.
+- **Core / layer**: damage empties the core, the run dives a layer. Every fourth core is a **Warden**.
+- **Cut**: a firewall or a trace touches the line. The line is lost and costs RAM.
+- **Trace**: a lane lights up, then fires. **Clutch**: let go just before it does, for extra damage.
+- **Closed circuit**: a line of four or more that ends where it began. Burns every firewall.
+- **Overkill**: leftover damage carries into the next core, up to a cap.
+- **Exploit**: one of three after each core, stacks for the rest of the run.
+
+## The tap modes (Endless, Daily, Protocol, Campaign)
+The sections below describe these.
+
 ## Core loop (~60–120 s sessions)
 1. **Scan** the lighting 3×3 / 4×4 grid.
 2. **Decode** — tap valid daemons (harvest data, top up RAM), avoid firewall bombs.

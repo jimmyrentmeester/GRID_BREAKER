@@ -3,6 +3,23 @@
 Append-only record of completed runs (newest first). This file — not commit
 prefixes — is the sole record of what's done.
 
+## Run #111 — BREACH: new flagship mode, Metal world, one style for the whole app (2026-12-22)
+Maintainer asked for the next level in looks and gameplay loop, full creative freedom, and then for
+every menu and the tutorial to follow. Playable web version first (approved), then native.
+- **BREACH** (`Core/Models/BreachConfig`, `Core/Engine/BreachEngine`): draw one line through daemons,
+  let go, damage the core, dive a layer, install one of three exploits. Seeded and deterministic.
+  Clutch release, overkill carry, closed circuits, traces, a Warden every fourth layer.
+- **Metal stage** (`UI/Breach`): ray-marched crystals, core and tunnel, bloom, up to 120 Hz, internal
+  resolution adapts to measured GPU time. `BreachScene` only reacts to engine events.
+- **Endless, Daily, Protocol, Campaign** play in the same world. Rules and numbers unchanged. The cells
+  stay SwiftUI for touch-down taps and VoiceOver; the stage draws what is in them.
+- **Every screen restyled** with `UI/Kit/NeonKit`. JACK IN now starts BREACH; Endless opens a set-up
+  screen that holds the modifiers. Codex rewritten and extended.
+- **Tutorial** rebuilt as seven short boards on the real engine (`BreachTraining`), Settings ▸ How to play.
+- Save: `breachBestScore`, `breachBestLayer` (tolerant decode). BREACH stays off the Endless leaderboard.
+- Checks: `scripts/enginecheck/run.sh breach training`; the JS reference engine is in `scripts/breach`.
+- Pending (maintainer): feel and frame rate on a real iPhone; balance after a few days of play.
+
 ## Run #110 — ASO-ronde oktober: v1.3.3 met en-GB + nl-NL listings (2026-10-04)
 - Inventaris + trechter per land in `docs/ASO-audit-2026-10.md`: impressies flink omhoog t.o.v.
   de nulmeting (883/90 d), maar imp→pagina is laag (VS 1,4%, VK/AU <1%) → eerste beeld zwak.

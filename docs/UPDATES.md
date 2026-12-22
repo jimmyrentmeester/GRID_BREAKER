@@ -2,6 +2,13 @@
 
 Short, human-readable changelog (newest first).
 
+## 2.0 — BREACH (in development)
+- **BREACH**, a new mode: draw one line through the daemons, let go and break the core. Dive deeper,
+  and install a new exploit after every layer.
+- **A whole new look.** Everything now happens inside a live 3D tunnel, on the full resolution of your screen.
+- Campaign, Endless, Daily Hack and Protocol play in that same world, with the rules you know.
+- New menus, a new Codex, and a hands-on tutorial in Settings ▸ How to play.
+
 ## 1.2 — PROTOCOL mode, Codex, iPad fullscreen & fixes (2026-06-22)
 
 ### PROTOCOL — new mode

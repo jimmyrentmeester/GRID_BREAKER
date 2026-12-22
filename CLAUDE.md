@@ -40,13 +40,17 @@ App/GRID_BREAKER.xcodeproj      hand-authored pbxproj (objectVersion 56, GB… i
 App/GRID_BREAKER/
   GridBreakerApp.swift          @main entry
   Core/                         shared, platform-agnostic spec (reusable)
-    Models/  NodeType, GridNode, Cyberdeck, GameConfig
-    Engine/  GridEngine (stub → M1: tick/spawn/resolve, the authority)
+    Models/  NodeType, GridNode, Cyberdeck, GameConfig (tap modes); BreachConfig, BreachTraining
+    Engine/  GridEngine (tap modes), BreachEngine (BREACH) — the authorities
   UI/                           SwiftUI shell (not reusable)
-    NeonTheme.swift             neon design tokens (explicit colors, contrast-safe)
-    RootView.swift              M0 placeholder title screen
+    NeonTheme.swift             palettes + colour tokens
+    Kit/NeonKit.swift           shared parts of every screen: panels, headers, buttons
+    Breach/                     Metal stage (renderer, shaders, scene) + BREACH screens
+    RootView, GameView (tap modes), MenuViews
   Assets.xcassets
 docs/                           ROADMAP, LOG, DECISIONS, CONCEPTS, QUESTIONS, UPDATES
+scripts/breach/                 JS reference engine + balance sims for BREACH
+scripts/enginecheck/            deterministic Core checks (run.sh, needs swiftc)
 scripts/                        run_now.sh (manual session trigger) + next_task.md
 GAME_GROUND_TRUTH.md            the binding constitution (vendored)
 ```

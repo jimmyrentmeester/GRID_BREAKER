@@ -3,6 +3,11 @@
 Milestones end with a running, watchable artifact (ground-truth Part 4.5). One
 scoped slice per session.
 
+## ⏳ v2.0 — BREACH (2026-12-22)
+New flagship mode, Metal world, all screens and the tutorial in one style (Run #111, on a branch).
+Next: feel pass on a real iPhone, balance, then version bump, store screenshots and release.
+Later ideas: a Game Center leaderboard for BREACH, a daily BREACH seed.
+
 ## ⏳ v1.3.3 — ASO-ronde (2026-10-04)
 Store-only release: en-GB + nl-NL listings en nieuwe screenshotvolgorde (`docs/ASO-audit-2026-10.md`).
 Versie staat in App Store Connect op `MANUAL`; wacht op Xcode Cloud-build → koppelen → indienen.

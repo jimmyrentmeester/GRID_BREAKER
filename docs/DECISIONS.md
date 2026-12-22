@@ -357,3 +357,23 @@ var by default. This unblocked the Q10 Liquid-Glass main-menu check (no glass/co
 issues found on the neon-cyberpunk tiles); modal-by-modal checks still pending. Kept
 as a permanent, harmless debug tool rather than reverted, since the underlying
 simulator regression isn't fixable from app code.
+
+## D30 — BREACH becomes the front door; the tap modes stay
+**2026-12-22.** The original loop (tap what lights up) has one verb and no choices inside a run.
+BREACH adds both: how long to hold a line, and which exploit to install. The maintainer played the web
+version and approved it, so JACK IN starts BREACH.
+- **Tap modes keep their rules.** Campaign, Endless, Daily and Protocol have players, scores and
+  achievements. They got the new look, not new numbers.
+- **Metal, no engine.** One shader file and one renderer, no third-party code, so the app stays small.
+  Views still decide nothing: the scene consumes engine events (ground truth 1.1, 2.5).
+- **RAM moved from the screen edge to a bar above the grid**, the same place in every mode. This
+  replaces the perimeter frame from v1.3.
+- **A JavaScript twin of the engine** (`scripts/breach`) is where balance is simulated. Recorded runs
+  are replayed by `scripts/enginecheck/breach.swift`; if the two drift, the check fails.
+- **BREACH scores are not sent to the Endless leaderboard**: the scales differ too much.
+- **No rarity, no paid exploits.** Every exploit is in every draft pool from the first run.
+
+## D31 — The tutorial runs on the real engine (supersedes the content of D29)
+**2026-12-22.** The old training imitated the rules in view code and could drift from them. The lessons
+are now data (`BreachTraining`) played on `BreachEngine` with its clocks stopped. It is still optional:
+the first BREACH run shows the verb with a ghost finger, the lessons are in Settings ▸ How to play.
