@@ -377,12 +377,23 @@ private struct BriefingPage: View {
     let onStart: () -> Void
     let onBack: () -> Void
 
+    /// A boss has too much to tell for one page, so it is told in parts.
+    private enum Part: String { case how = "How to", defences = "Defences", weapon = "Weapon" }
+    @State private var part = Part.how
+
+    private var parts: [Part] {
+        [.how] + (job.isBoss ? [.defences] : []) + (save.weapons.isEmpty ? [] : [.weapon])
+    }
+    private var up: Set<BossDefence> { save.loadout(for: job, fullAlert: fullAlert).defences }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             ViewThatFits(in: .vertical) {
                 content(example: 330)
                 content(example: 270)
-                ScrollView { content(example: 250).padding(.bottom, 30) }
+                content(example: 215)
+                content(example: 165)
+                ScrollView { content(example: 215).padding(.bottom, 30) }
                     .scrollIndicatorsFlash(onAppear: true)
                     .modifier(FadesOut())
             }
@@ -406,17 +417,44 @@ private struct BriefingPage: View {
                 .accessibilityAddTraits(.isHeader)
             Text(job.verb).font(.neonTitle(18)).foregroundStyle(NeonTheme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
-            JobSteps(job: job)
             HStack(spacing: 14) {
                 goal("Finish", got > 0)
                 goal("No cuts", got > 1)
                 goal("Under \(job.par)s", got > 2)
             }
-            .padding(.vertical, 4)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Stars for: finishing, no cuts, and under \(job.par) seconds. You have \(got).")
-            if job.isBoss { defences }
-            if !save.weapons.isEmpty { weapons }
+            if parts.count > 1 { tabs }
+            // Laid out on top of each other, so the example keeps its size when you look around.
+            ZStack(alignment: .topLeading) {
+                ForEach(parts, id: \.self) { item in
+                    Group {
+                        switch item {
+                        case .how:      JobSteps(job: job, up: up)
+                        case .defences: defences
+                        case .weapon:   weapons
+                        }
+                    }
+                    .opacity(item == part ? 1 : 0)
+                    .allowsHitTesting(item == part)
+                    .accessibilityHidden(item != part)
+                }
+            }
+        }
+    }
+
+    private var tabs: some View {
+        HStack(spacing: 8) {
+            ForEach(parts, id: \.self) { item in
+                Button { AudioEngine.shared.play(.uiTap); part = item } label: {
+                    NeonTag(text: item == .defences && !up.isEmpty ? "\(item.rawValue) \(up.count)" : item.rawValue,
+                            tint: item == .defences && !up.isEmpty ? NeonTheme.danger : job.corp.color, filled: item == part)
+                        .fixedSize()
+                        .contentShape(Rectangle().inset(by: -5))
+                }
+                .buttonStyle(TerminalButtonStyle())
+                .accessibilityAddTraits(item == part ? [.isButton, .isSelected] : .isButton)
+            }
         }
     }
 
@@ -429,10 +467,7 @@ private struct BriefingPage: View {
     }
 
     private var defences: some View {
-        let up = save.loadout(for: job, fullAlert: fullAlert).defences
-        return VStack(alignment: .leading, spacing: 6) {
-            Text(up.isEmpty ? "All defences are down" : "Defences online: \(up.count) of 3")
-                .font(.neonBody(13, .semibold)).foregroundStyle(NeonTheme.textDim)
+        VStack(alignment: .leading, spacing: 6) {
             ForEach(job.corp.jobs.compactMap(\.defence)) { defence in
                 let on = up.contains(defence)
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -482,7 +517,8 @@ private struct BriefingPage: View {
     }
 }
 
-/// The job as it is played: a recorded finger on the real board, over and over.
+/// The job as it is played: a recorded finger on the real board, over and over. The stage
+/// is laid out as wide as a phone and then shrunk, so everything keeps its proportions.
 private struct JobExample: View {
     let job: TakedownJob
     @State private var model: BreachModel?
@@ -492,20 +528,24 @@ private struct JobExample: View {
     var body: some View {
         GeometryReader { geo in
             if let model {
+                let scale = BreachLayout(example: geo.size).board.width / 350
+                let full = CGSize(width: geo.size.width / scale, height: geo.size.height / scale)
                 ZStack(alignment: .topLeading) {
-                    BreachStage(model: model, layout: BreachLayout(example: geo.size), calm: reduceMotion,
-                                paused: scenePhase != .active, maximumFPS: 60)
-                    FloatingTexts(texts: model.texts, width: geo.size.width, calm: reduceMotion)
+                    BreachStage(model: model, layout: BreachLayout(example: full), calm: reduceMotion,
+                                paused: scenePhase != .active, maximumFPS: 60, detail: scale)
+                    FloatingTexts(texts: model.texts, width: full.width, calm: reduceMotion)
                 }
+                .frame(width: full.width, height: full.height)
+                .scaleEffect(scale, anchor: .topLeading)
             }
         }
         .background(NeonTheme.background)
         .clipShape(CutCorner(16))
         .overlay { CutCorner(16).stroke(job.corp.color.opacity(0.6), lineWidth: 1) }
-        .overlay(alignment: .topLeading) {
+        .overlay(alignment: .bottomLeading) {
             Text("Example").font(.neonBody(12, .bold)).foregroundStyle(job.corp.color)
                 .shadow(color: NeonTheme.background, radius: 3)
-                .padding(.leading, 18).padding(.top, 8)
+                .padding(.leading, 10).padding(.bottom, 8)
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)      // the steps below say the same in words
@@ -516,10 +556,12 @@ private struct JobExample: View {
 /// What to do, one two three. Also in the pause menu, for when it went too fast.
 struct JobSteps: View {
     let job: TakedownJob
+    /// The defences this fight has, because they can change what works.
+    let up: Set<BossDefence>
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            ForEach(Array(job.steps.enumerated()), id: \.offset) { index, step in
+            ForEach(Array(job.steps(against: up).enumerated()), id: \.offset) { index, step in
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text("\(index + 1)").font(.neonTitle(15)).foregroundStyle(job.corp.color)
                         .frame(width: 20)

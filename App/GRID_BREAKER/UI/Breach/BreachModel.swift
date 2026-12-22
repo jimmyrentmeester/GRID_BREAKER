@@ -62,7 +62,7 @@ final class BreachModel {
     @ObservationIgnored private(set) var snapshot: BreachSnapshot
     @ObservationIgnored private let deck: BreachDeck
     @ObservationIgnored private let record: (BreachSnapshot) -> BreachOutcome
-    @ObservationIgnored private let loadout: TakedownLoadout
+    @ObservationIgnored let loadout: TakedownLoadout
     @ObservationIgnored private var onFinish: (BreachSnapshot, Double) -> Void = { _, _ in }
     /// Campaign: lessons given before, and who to tell about a new one.
     @ObservationIgnored private var taught: Set<String> = []
@@ -429,16 +429,16 @@ final class BreachModel {
     private func teach(_ lesson: JobLesson) {
         let isNew = taught.insert(lesson.id).inserted
         guard isNew || lesson.repeats else { return }
-        hint(lesson.text)
+        hint(lesson.text, seconds: lesson.lasts)
         guard isNew else { return }
         onTeach(lesson.id)
         if lesson.slows { slowDown(.meeting) }
         if lesson.atBoss { scene.pointAtCore() }
     }
 
-    private func hint(_ text: String) {
+    private func hint(_ text: String, seconds: Double = 5) {
         tip = text
-        tipTime = 5
+        tipTime = seconds
     }
 
     // MARK: Sound and touch feedback, all from events

@@ -75,7 +75,7 @@ print("  \(golden.runs.count) games, \(golden.runs.reduce(0) { $0 + $1.ops.count
 // The examples in the briefings: every job has one, and it shows the job done right.
 let demos = TakedownDemo.read(try Data(contentsOf: URL(fileURLWithPath: "App/GRID_BREAKER/takedown_demos.json")))
 for job in TakedownJob.all {
-    check(job.steps.count == 3, "\(job.name) explains itself in three steps")
+    check(job.steps().count == 3, "\(job.name) explains itself in three steps")
     guard let demo = demos[job.id] else { check(false, "\(job.name) has no example"); continue }
     var engine = BreachEngine(job: job, loadout: TakedownLoadout(), seed: demo.seed), pilot = DemoPilot(demo)
     var good = 0, slips = 0

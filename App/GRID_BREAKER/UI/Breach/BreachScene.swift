@@ -313,7 +313,7 @@ final class BreachScene {
         let end = Self.breath + Float(cells.count) * step
         let last = center(blast.cells.last ?? 0)
         let big = blast.good && (count >= 5 || blast.circuit)
-        if blast.clutch {
+        if blast.clutch && blast.note.isEmpty {
             say("CLUTCH ×1.5", at: headline, colors.accent, 30, 1.1, rise: 14)
         }
         schedule(end * 0.6) { [weak self] in
@@ -1059,6 +1059,8 @@ struct FloatingText: Identifiable {
     let size: CGFloat
     let life: Double
     let rise: CGFloat
+    /// How large it is when it lands. A sentence does not need the punch of a number.
+    var landing: CGFloat { text.count > 6 ? 1.2 : 1.55 }
 }
 
 extension SIMD2 where Scalar == Float {

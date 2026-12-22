@@ -115,7 +115,7 @@ struct BreachView: View {
             } else {
                 RunPause(onResume: { model.paused = false }, onRestart: model.lesson == nil ? restart : nil,
                          onCodex: { showCodex = true }, onExit: onExit) {
-                    if let job = model.job { JobSteps(job: job) }
+                    if let job = model.job { JobSteps(job: job, up: model.loadout.defences) }
                     ForEach(model.exploits, id: \.exploit) { item in
                         HStack(spacing: 12) {
                             ExploitChip(exploit: item.exploit, level: item.level)
@@ -295,7 +295,8 @@ struct FloatingTexts: View {
             Color.clear
             ForEach(texts) { text in
                 // Half its width (the font is monospaced) and a margin, so a long word stays on screen.
-                let half = min(width / 2, max(70, CGFloat(text.text.count) * text.size * 0.32 + 8))
+                // The extra room is for the moment it lands, when it is drawn larger.
+                let half = min(width / 2, max(70, CGFloat(text.text.count) * text.size * 0.31 * text.landing + 8))
                 FloatingWord(text: text, calm: calm)
                     .position(x: min(max(half, text.x), width - half), y: text.y)
             }
@@ -319,7 +320,7 @@ private struct FloatingWord: View {
             .shadow(color: .black.opacity(0.7), radius: 3)
             .shadow(color: text.color, radius: 12)
             .fixedSize()
-            .scaleEffect(landed || calm ? 1 : 1.55)
+            .scaleEffect(landed || calm ? 1 : text.landing)
             .opacity(gone ? 0 : 1)
             .offset(y: gone && !calm ? -text.rise : 0)
             .onAppear {

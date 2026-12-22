@@ -133,6 +133,8 @@ extension BreachScene {
     private static let gold = Corp.aurum.tint, frost = Corp.kryos.tint
     private static let ember = Tint(1, 0.52, 0.16), bareHeart = Tint(1, 0.16, 0.34)
     private static let pale = Tint(0.80, 0.92, 1)
+    /// Behind numbers that lie on something bright.
+    private static let shade = Tint(0.06, 0.02, 0.04)
 
     /// Engine coordinates (cells) to the screen.
     func point(_ x: Double, _ y: Double) -> Vec {
@@ -480,9 +482,9 @@ extension BreachScene {
                 mark("\(rule.want)", core, radius * (1.05 + 0.3 * CGFloat(coreHit) + (fits ? 0.10 * CGFloat(sin(time * 22)) : 0)),
                      fits ? colors.accent : corp.tint, fits ? Tint(1, 0.9, 0.55) : Colors.white)
             } else if rule.open > 0 {
-                mark((corp == .aurum ? "" : "×2 ") + String(format: "%.1f", rule.open), core, 26, colors.accent, Tint(1, 0.9, 0.6))
+                mark((corp == .aurum ? "" : "×2 ") + String(format: "%.1f", rule.open), core, 32, Self.shade)
             } else if rule.power > 1 {
-                mark("×" + String(format: "%.1f", rule.power), core, 24 + 4 * CGFloat(rule.heat), Self.ember, Tint(1, 0.95, 0.85))
+                mark("×" + String(format: "%.1f", rule.power), core, 24 + 4 * CGFloat(rule.heat), Self.shade, Tint(1, 0.95, 0.85))
             }
         }
         for node in state.nodes {

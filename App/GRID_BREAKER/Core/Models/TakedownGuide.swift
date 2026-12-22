@@ -4,8 +4,8 @@ import Foundation
 // what each boss defence does, and one line at the moment something happens for real.
 
 extension TakedownJob {
-    /// How it is played, in the order you do it.
-    var steps: [String] {
+    /// How it is played, in the order you do it. A defence that is up can rule a step out.
+    func steps(against up: Set<BossDefence> = []) -> [String] {
         switch rule {
         case .courier: return [
             "Start your line on IN.",
@@ -22,7 +22,8 @@ extension TakedownJob {
         case .argus: return [
             "The eye chases your fingertip while you draw.",
             "Let go before its light settles on you, or it cuts your line. Keep lines short.",
-            "When it blinks it is blind for 2 seconds. Hits count double then."]
+            up.contains(.unblinking) ? "It never blinks, so it never gives you a safe moment. Be quick."
+                : "When it blinks it is blind for 2 seconds. Hits count double then."]
         case .infection: return [
             "Red spores spread to the cells beside them.",
             "Draw a line of 4 or more that ends where it began. A closed loop burns all of them.",
@@ -106,6 +107,8 @@ struct JobLesson: Sendable, Equatable {
     var atBoss = false
     /// Worth saying every time, not just the first.
     var repeats = true
+    /// Seconds in view.
+    var lasts = 5.0
 }
 
 extension JobEvent {
@@ -140,11 +143,11 @@ extension JobEvent {
         case .vaultShut:
             return JobLesson(id: "vaultShut", text: "Shut. Draw the next combination", slows: true, atBoss: true)
         case .chill:
-            return JobLesson(id: "chill", text: "Frost. Get ready to hold still", slows: true)
+            return JobLesson(id: "chill", text: "Frost. Get ready to hold still", slows: true, lasts: 1.2)
         case .snapped:
-            return JobLesson(id: "snapped", text: "Frozen. Do not move")
+            return JobLesson(id: "snapped", text: "Frozen. Do not move", lasts: 1.2)
         case .thawed(held: true):
-            return JobLesson(id: "thawed", text: "Held it. This line counts double")
+            return JobLesson(id: "thawed", text: "Held it. This line counts double", lasts: 2.5)
         case .burned(heat: 1):
             return JobLesson(id: "burned", text: "Hotter. Your next hits are stronger", atBoss: true, repeats: false)
         case .cooled:

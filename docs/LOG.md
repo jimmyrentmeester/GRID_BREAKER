@@ -3,6 +3,20 @@
 Append-only record of completed runs (newest first). This file — not commit
 prefixes — is the sole record of what's done.
 
+## Run #125 — TAKEDOWN: a new campaign, in the app (2026-12-22)
+Maintainer on the web version: "Leuke toevoeging", and later that the whole campaign may be redone like this, as long as
+bosses and mechanics are explained well.
+- **Sixteen levels with a rule each** in four corps, four bosses, exploits to keep and weapons to steal (`docs/TAKEDOWN.md`,
+  D34). It replaces the sixteen tap cores; their screens are gone from the app.
+- **Rules in Swift** (`TakedownRules.swift`) next to the JS reference: 36 recorded games, 58,411 inputs, replay exactly.
+- **On the Metal stage**: ARGUS, HYDRA, MIDAS and ZERO, plus packets, keys, bars and ice, also behind the menus.
+- **Explained three times**: an example played on the real engine in every briefing with three steps and what each defence
+  does, one line in slow motion the first time something happens, and the steps again in the pause menu.
+- **Save**: the new map starts empty. Earned cosmetics stay, and old stars and progress still count toward goals.
+- Tuned with bots: a good player wins 83 to 100% of the first tries, a casual one struggles with full defences.
+- Checked: engine checks, app build, every screen and all sixteen levels in the simulator on an iPhone 17 and an iPhone SE.
+  Not checked: feel, difficulty and sound on a real iPhone.
+
 ## Run #124 — Sound: four tracks that take turns (2026-12-22)
 Maintainer approved the music of #123, and asked for all four tracks to alternate, with shuffle and on/off in Settings.
 - **`MusicPlaylist`** (Core, pure): BREACH plays the next track every layer and the draft already brings it in; Endless,

@@ -38,7 +38,7 @@ const NOTES={'BLIND HIT ×2':'blind','WHOLE BODY ×2':'whole','HEART HIT ×2':'h
 export function judge(j,demo){const show=SHOW[j.rule];let score=0,end=0,first=0;const seen={};
  for(const{t,ev,g}of replay(j,demo)){if(g.phase!=='play'&&g.phase!=='breach')break;
   for(const e of ev){if(BAD.has(e.t))return{score:-1};
-   const names=[e.t];if(e.gain!==undefined){if(!e.good)return{score:-1};names.push('good');if(NOTES[e.note])names.push(NOTES[e.note]);
+   const names=[e.t];if(e.gain!==undefined){if(!e.good)return{score:-1};names.push('good');if(e.n<2)score-=1.5;if(NOTES[e.note])names.push(NOTES[e.note]);
     if(/IN THE LIGHT/.test(e.note))names.push('lit');if(/BURNED/.test(e.note)&&e.gain>=4)names.push('burn');if(/FROZEN/.test(e.note))names.push('held');
     if(e.kinds.filter(k=>k==='bar').length>=3)names.push('triple');if(j.rule==='midas'&&g.rule.open>0&&!ev.some(x=>x.t==='vault'))names.push('rich')}
    for(const n of names)if(show[n]&&(seen[n]=(seen[n]||0)+1)<=3){score+=show[n]/seen[n];end=t;first||=t}}}

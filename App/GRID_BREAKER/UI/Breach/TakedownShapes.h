@@ -218,7 +218,7 @@ static float4 drawDoor(float2 uv, float3 c, float4 prm, constant Uniforms &u) {
 
     // Two half discs that slide apart.
     float half_ = p.x < 0 ? -1 : 1;
-    float2 dp = p - float2(half_ * op * .62, 0);
+    float2 dp = p - float2(half_ * op * .82, 0);
     float dr = length(dp), da = atan2(dp.y, dp.x);
     float door = ss(.79, .78, dr) * step(0, dp.x * half_) * in;
     float li = .5 + .5 * dot(normalize(dp + 1e-3), float2(-.55, -.83));
