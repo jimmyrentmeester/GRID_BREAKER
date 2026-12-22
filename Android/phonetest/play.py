@@ -16,8 +16,22 @@ failed = []
 
 
 def adb(*args, raw=False, timeout=90):
-    done = subprocess.run(["adb", *args], capture_output=True, timeout=timeout)
+    try:
+        done = subprocess.run(["adb", *args], capture_output=True, timeout=timeout)
+    except subprocess.TimeoutExpired:
+        give_up("the phone does not answer to " + " ".join(args)[:80])
     return done.stdout if raw else done.stdout.decode(errors="replace") + done.stderr.decode(errors="replace")
+
+
+def give_up(why):
+    """What the phone still has to say is worth more than a stack trace of this script."""
+    print("FAIL", why)
+    for command in ("logcat -d -b crash", "logcat -d -t 400"):
+        try:
+            print(subprocess.run(["adb", "shell", command], capture_output=True, timeout=40).stdout.decode(errors="replace")[-9000:])
+        except subprocess.TimeoutExpired:
+            print("no answer to", command)
+    sys.exit(2)
 
 
 def shell(command, **k):
@@ -82,6 +96,8 @@ def shoot(name):
     data = adb("exec-out", "screencap", "-p", raw=True)
     (out / f"{name}.png").write_bytes(data)
     from PIL import Image
+    if len(data) < 1000:
+        give_up(f"no picture of {name}: {data[:200]}")
     picture = Image.open(io.BytesIO(data)).convert("RGB")
     small = picture.resize((300, 300 * picture.height // picture.width), Image.LANCZOS)
     if "--print" in sys.argv:

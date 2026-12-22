@@ -16,10 +16,10 @@ void main() {
     float slow = uRes.w;
     float ca = uFx.x + slow * .7;
     for (int i = 0; i < 4; i++) {     // shockwaves bend the picture
-        if (uWave(i).w <= 0.) continue;
-        vec2 d = px - uWave(i).xy;
-        float r = length(d), k = (r - uWave(i).z) / 34.;
-        float f = exp(-k * k) * uWave(i).w;
+        if (uWaves[i].w <= 0.) continue;
+        vec2 d = px - uWaves[i].xy;
+        float r = length(d), k = (r - uWaves[i].z) / 34.;
+        float f = exp(-k * k) * uWaves[i].w;
         off -= d / max(r, 1.) * f * 15.;
         ca += f * 1.2;
     }

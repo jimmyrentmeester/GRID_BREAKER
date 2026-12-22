@@ -5,22 +5,16 @@ precision highp int;
 // Shared by every program of the stage. Ported from BreachShaders.metal; the iPhone file
 // explains the parts, this one keeps the same names and order.
 
-// One array for all of them: seventeen separate uniforms arrived mixed up in one graphics driver.
-uniform vec4 uAll[17];
-#define uRes uAll[0]        // width, height (points), time, slow motion 0...1
-#define uCA uAll[1]
-#define uCB uAll[2]
-#define uCC uAll[3]
-#define uCBG uAll[4]
-#define uCoreTint uAll[5]
-#define uWallTint uAll[6]
-#define uCore uAll[7]       // centre x, y, light radius, camera zoom toward it
-#define uBoard uAll[8]      // centre x, y, half width, half height
-#define uMotion uAll[9]     // time, camera z, warp, fever
-#define uState uAll[10]     // danger, layer, shake x, shake y
-#define uWave(i) uAll[11 + (i)] // four of them: x, y, radius, strength
-#define uFx uAll[15]        // aberration, flash, time, desaturation
-#define uFlash uAll[16]     // rgb
+uniform vec4 uRes;      // width, height (points), time, slow motion 0...1
+uniform vec4 uCA, uCB, uCC, uCBG;
+uniform vec4 uCoreTint, uWallTint;
+uniform vec4 uCore;     // centre x, y, light radius, camera zoom toward it
+uniform vec4 uBoard;    // centre x, y, half width, half height
+uniform vec4 uMotion;   // time, camera z, warp, fever
+uniform vec4 uState;    // danger, layer, shake x, shake y
+uniform vec4 uWaves[4]; // x, y, radius, strength
+uniform vec4 uFx;       // aberration, flash, time, desaturation
+uniform vec4 uFlash;    // rgb
 
 const float PI = 3.14159265;
 

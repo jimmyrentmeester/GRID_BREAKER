@@ -49,10 +49,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: 26, target: default, profile: Nexus 5X }
-          - { api: 30, target: default, profile: pixel_2 }
-          - { api: 34, target: default, profile: pixel_6 }
-          - { api: 36, target: google_apis, profile: pixel_7 }
+          # Two ways to do graphics without a chip: swangle is the exact one, swiftshader an old
+          # driver that gets some colours wrong, kept as an example of a poor phone.
+          - { api: 26, target: default, profile: Nexus 5X, gpu: swangle_indirect }
+          - { api: 30, target: default, profile: pixel_2, gpu: swangle_indirect }
+          - { api: 34, target: default, profile: pixel_6, gpu: swiftshader_indirect }
+          - { api: 34, target: default, profile: pixel_6, gpu: swangle_indirect }
+          - { api: 36, target: google_apis, profile: pixel_7, gpu: swangle_indirect }
     steps:
       - uses: actions/checkout@v5
         with: { sparse-checkout: Android/phonetest }
@@ -72,10 +75,10 @@ jobs:
           cores: 4
           ram-size: 3072M
           disable-animations: false
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -noaudio -no-boot-anim -camera-back none -no-snapshot
           script: python3 Android/phonetest/play.py test.apk pictures --print
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: pictures-${{ matrix.api }}
+          name: pictures-${{ matrix.api }}-${{ matrix.gpu }}
           path: pictures
