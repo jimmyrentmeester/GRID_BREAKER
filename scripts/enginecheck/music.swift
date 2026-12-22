@@ -27,7 +27,38 @@ check(MusicScore.breach(run).sector == .warden, "the Warden has his own track")
 run.isBoss = false; run.ram = run.ramMax
 let floors = [1, 2, 3, 5, 6, 7, 9, 10, 11].map { layer -> Double in run.layer = layer; run.chain = []; return MusicScore.breach(run).energy }
 check((0..<3).allSatisfy { c in floors[c * 3] < floors[c * 3 + 1] && floors[c * 3 + 1] < floors[c * 3 + 2] }, "every layer of a track is fuller than the last")
-for core in Campaign.cores { check(!core.isBoss || MusicScore.taps(GridEngine(config: .campaign(for: core), deck: .starter, gridSize: .threeByThree, seed: 1, targetScore: core.targetScore, difficultyBias: core.difficultyBias).snapshot, core: core, objectives: false).sector == .warden, "core \(core.id) picks its track") }
+for core in Campaign.cores { check(!core.isBoss || MusicScore.taps(GridEngine(config: .campaign(for: core), deck: .starter, gridSize: .threeByThree, seed: 1, targetScore: core.targetScore, difficultyBias: core.difficultyBias).snapshot, core: core).sector == .warden, "core \(core.id) picks its track") }
+
+// MARK: Playlist
+
+/// The tracks of a run, layer by layer, and of the draft before each layer.
+func breachTracks(_ playlist: MusicPlaylist, layers: Int) -> (played: [MusicSector], drafted: [MusicSector]) {
+    var state = BreachEngine(seed: 1).snapshot
+    func at(_ layer: Int, _ phase: BreachPhase) -> MusicSector {
+        state.layer = layer; state.isBoss = layer % 4 == 0; state.phase = phase
+        return MusicScore.breach(state, playlist).sector
+    }
+    return ((1...layers).map { at($0, .play) }, (1..<layers).map { at($0, .draft) })
+}
+func neverTwice(_ list: [MusicSector]) -> Bool { zip(list, list.dropFirst()).allSatisfy { $0 != $1 } }
+
+let first = breachTracks(MusicPlaylist(), layers: 8)
+check(first.played == [.skyline, .undertow, .kernel, .warden, .skyline, .undertow, .kernel, .warden], "every layer brings the next track")
+check(first.drafted == Array(first.played.dropFirst()), "the draft already plays the next layer's track")
+check(breachTracks(MusicPlaylist(turn: 1), layers: 4).played == [.undertow, .kernel, .skyline, .warden], "the next run starts with the next track")
+check(breachTracks(MusicPlaylist(off: ["warden"]), layers: 5).played == [.skyline, .undertow, .kernel, .skyline, .undertow], "without the Warden's track a boss takes the next one")
+check(breachTracks(MusicPlaylist(off: ["skyline", "undertow", "kernel"]), layers: 5).played.allSatisfy { $0 == .warden }, "one track left on plays everywhere")
+check(MusicPlaylist(off: MusicSector.allCases.map(\.rawValue)).tracks.count == 4, "everything off counts as everything on")
+check((0..<8).map { MusicPlaylist().track($0) } == MusicSector.allCases + MusicSector.allCases, "without bosses all four take turns")
+var orders = Set<[MusicSector]>(), fair = true, varied = true
+for seed in UInt64(0)..<200 {
+    let shuffled = MusicPlaylist(shuffled: true, seed: seed), list = (0..<40).map { shuffled.track($0) }
+    orders.insert(Array(list.prefix(4)))
+    fair = fair && stride(from: 0, to: 40, by: 4).allSatisfy { Set(list[$0..<$0 + 4]).count == 4 }
+    varied = varied && neverTwice(list) && neverTwice(breachTracks(shuffled, layers: 40).played)
+        && neverTwice((0..<10).map { MusicPlaylist(off: ["kernel", "warden"], shuffled: true, seed: seed).track($0) })
+}
+check(fair && varied && orders.count > 12, "shuffle plays every track once per round, never one twice in a row")
 
 // MARK: Mixer
 

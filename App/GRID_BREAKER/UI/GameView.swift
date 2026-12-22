@@ -29,7 +29,6 @@ final class GameViewModel {
     private let difficultyBias: Int
     /// Only the soundtrack wants to know these: which core, and whether this is Protocol.
     private let core: DataCore?
-    private let objectives: Bool
     private var lastDate: Date?
     private var freezeRemaining: TimeInterval = 0   // hit-stop budget
     /// Decode-chain length for audio: walks the decode arpeggio up; reset when the
@@ -44,10 +43,8 @@ final class GameViewModel {
          seed: UInt64,
          targetScore: Int? = nil,
          difficultyBias: Int = 0,
-         core: DataCore? = nil,
-         objectives: Bool = false) {
+         core: DataCore? = nil) {
         self.core = core
-        self.objectives = objectives
         self.config = config
         self.deck = deck
         self.gridSize = gridSize
@@ -81,7 +78,7 @@ final class GameViewModel {
 
     /// Called every frame by the TimelineView with the current date.
     func advance(to date: Date) {
-        let score = MusicScore.taps(snapshot, core: core, objectives: objectives)
+        let score = MusicScore.taps(snapshot, core: core, audio.playlist)
         audio.score = isPaused ? score.paused() : score
         guard !snapshot.isGameOver, !isPaused else { lastDate = date; return }
         defer { lastDate = date }
@@ -309,8 +306,7 @@ struct GameView: View {
         self.creditMultiplier = RunModifier.creditMultiplier(mods)
         let model: GameViewModel
         if protocolMode {
-            model = GameViewModel(config: .protocolMode(), deck: deck, seed: seed ?? GameView.freshSeed(),
-                                  objectives: true)
+            model = GameViewModel(config: .protocolMode(), deck: deck, seed: seed ?? GameView.freshSeed())
         } else if let core {
             model = GameViewModel(config: .campaign(for: core),
                                   deck: deck, seed: seed ?? GameView.freshSeed(),
@@ -395,6 +391,7 @@ struct GameView: View {
     private func replay() {
         outcome = nil
         pbFired = false
+        AudioEngine.shared.nextRun()
         model.restart(seed: fixedSeed ?? GameView.freshSeed())
         startCountdown()
     }
@@ -448,13 +445,14 @@ struct GameView: View {
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
         .onAppear {
+            AudioEngine.shared.nextRun()
             model.reduceMotion = reduceMotion
             model.pause()                       // hold the clock for the briefing / countdown
             if !showBriefing { startCountdown() }
         }
         .onDisappear {
             countdownTask?.cancel()
-            AudioEngine.shared.score = .menu
+            AudioEngine.shared.enterMenu()
         }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active { hold() }

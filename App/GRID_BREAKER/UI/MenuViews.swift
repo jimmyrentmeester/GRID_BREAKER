@@ -1367,6 +1367,27 @@ struct SettingsView: View {
     let onBack: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var confirmingReset = false
+    @State private var playing = AudioEngine.shared.score.sector
+    @State private var lastTrackNote = false
+
+    private func applyPlaylist() {
+        let audio = AudioEngine.shared
+        audio.playlist = store.playlist(seed: audio.playlist.seed, turn: audio.playlist.turn)
+        playing = audio.score.sector
+    }
+
+    private func listen(to track: MusicSector) {
+        AudioEngine.shared.audition(track)
+        playing = track
+    }
+
+    /// Switching a track on also plays it, so you know which one it is.
+    private func toggle(_ track: MusicSector) {
+        let on = !store.isTrackOn(track)
+        lastTrackNote = !store.setTrack(track, on: on)
+        applyPlaylist()
+        if on { listen(to: track) }
+    }
 
     private var versionLine: String {
         let info = Bundle.main.infoDictionary
@@ -1416,6 +1437,23 @@ struct SettingsView: View {
                             }
                         }
 
+                        section("Soundtrack") {
+                            Text("The tracks take turns. Tap a note to listen.")
+                                .font(.neonBody(13)).foregroundStyle(NeonTheme.textPrimary.opacity(0.75))
+                            SettingToggleRow(label: "Shuffle", systemImage: "shuffle", isOn: store.shuffleTracks) {
+                                store.setShuffleTracks(!store.shuffleTracks)
+                                applyPlaylist()
+                            }
+                            ForEach(MusicSector.allCases, id: \.self) { track in
+                                TrackRow(track: track, isOn: store.isTrackOn(track), isPlaying: playing == track,
+                                         onListen: { listen(to: track) }, onToggle: { toggle(track) })
+                            }
+                            if lastTrackNote {
+                                Text("One track stays on. For silence, turn Music down.")
+                                    .font(.neonBody(13)).foregroundStyle(NeonTheme.gold)
+                            }
+                        }
+
                         section("Accessibility") {
                             SettingInfoRow(label: "Reduce motion",
                                            value: reduceMotion ? "On" : "Off",
@@ -1452,6 +1490,7 @@ struct SettingsView: View {
             .padding(24)
             .frame(maxWidth: 420)
             .frame(maxWidth: .infinity)
+            .onDisappear { AudioEngine.shared.enterMenu() }     // an auditioned track may be off
 
             if confirmingReset {
                 ConfirmDialog(title: "Reset progress",
@@ -1484,6 +1523,56 @@ struct SettingsView: View {
 }
 
 /// A labelled ON/OFF preference toggle (tap to flip).
+/// One track of the soundtrack: listen to it on the left, on or off on the right.
+private struct TrackRow: View {
+    let track: MusicSector
+    let isOn: Bool
+    let isPlaying: Bool
+    let onListen: () -> Void
+    let onToggle: () -> Void
+
+    private var about: String {
+        switch track {
+        case .skyline:  return "Night drive along the coast"
+        case .undertow: return "Electro funk in the side streets"
+        case .kernel:   return "The chase"
+        case .warden:   return "Slow and huge, plays for every boss"
+        }
+    }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Button(action: onListen) {
+                HStack(spacing: 12) {
+                    Image(systemName: isPlaying ? "speaker.wave.2.fill" : "music.note")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundStyle(isPlaying ? NeonTheme.magenta : NeonTheme.cyan)
+                        .frame(width: 24)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(track.title).font(.neonBody(15, .bold)).foregroundStyle(NeonTheme.textPrimary)
+                        Text(about).font(.neonBody(12)).foregroundStyle(NeonTheme.textPrimary.opacity(0.7))
+                    }
+                    Spacer(minLength: 8)
+                }
+                .padding(.leading, 16).padding(.vertical, 10)
+                .contentShape(Rectangle())
+            }
+            .accessibilityLabel("Listen to \(track.title)")
+            .accessibilityHint(about)
+            Button(action: onToggle) {
+                NeonTag(text: isOn ? "On" : "Off", tint: isOn ? NeonTheme.cyan : NeonTheme.textDim, filled: isOn)
+                    .padding(.horizontal, 16).padding(.vertical, 13)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel(track.title)
+            .accessibilityValue(isOn ? "On" : "Off")
+        }
+        .buttonStyle(TerminalButtonStyle())
+        .opacity(isOn ? 1 : 0.7)
+        .neonPanel(isPlaying ? NeonTheme.magenta : NeonTheme.cyan)
+    }
+}
+
 private struct SettingToggleRow: View {
     let label: String
     let systemImage: String

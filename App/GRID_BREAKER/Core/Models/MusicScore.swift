@@ -3,6 +3,51 @@ import Foundation
 /// The four tracks. Same tempo and key, so the music may move between them at any bar.
 enum MusicSector: String, CaseIterable, Sendable {
     case skyline, undertow, kernel, warden
+
+    var title: String { rawValue.capitalized }
+}
+
+/// The tracks take turns. Which one plays is a pure function of the turn, so the music of a
+/// whole run is fixed by its first turn (and the seed, when shuffled).
+struct MusicPlaylist: Sendable, Equatable {
+    /// The tracks the player left on. Never empty: for silence there is the volume slider.
+    let tracks: [MusicSector]
+    var shuffled: Bool
+    var seed: UInt64
+    /// Goes up with every run, so the next run starts with the next track.
+    var turn = 0
+
+    init(off: [String] = [], shuffled: Bool = false, seed: UInt64 = 0, turn: Int = 0) {
+        let on = MusicSector.allCases.filter { !off.contains($0.rawValue) }
+        tracks = on.isEmpty ? MusicSector.allCases : on
+        self.shuffled = shuffled
+        self.seed = seed
+        self.turn = turn
+    }
+
+    /// The track `step` places into a run. In a mode with bosses the Warden is kept for them.
+    func track(_ step: Int = 0, bosses: Bool = false) -> MusicSector {
+        let others = bosses ? tracks.filter { $0 != .warden } : tracks
+        let list = others.isEmpty ? tracks : others
+        let place = turn + step
+        guard shuffled, list.count > 2 else { return list[(place + (shuffled ? Int(seed % 2) : 0)) % list.count] }
+        let round = order(of: list, round: place / list.count)
+        return round[place % list.count]
+    }
+
+    /// The boss brings the Warden's track, unless that is switched off.
+    func boss(_ step: Int = 0) -> MusicSector { tracks.contains(.warden) ? .warden : track(step, bosses: true) }
+
+    /// Every track once per round, and never the same one twice in a row.
+    private func order(of list: [MusicSector], round: Int) -> [MusicSector] {
+        func deal(_ round: Int) -> [MusicSector] {
+            var rng = SeededRNG(seed: seed &+ UInt64(round) &* 0x9E37_79B9)
+            return list.shuffled(using: &rng)
+        }
+        var now = deal(round)
+        if round > 0, now.first == deal(round - 1).last { now.swapAt(0, 1) }
+        return now
+    }
 }
 
 /// One track is six loops that start on the same sample. `danger` is shared by all of them.
@@ -66,12 +111,19 @@ struct MusicScore: Sendable, Equatable {
         }
     }
 
-    /// BREACH: every four layers a new track, the Warden always his own. Depth sets the
-    /// floor, a long line and a hot meter lift it, Fever opens everything.
-    static func breach(_ run: BreachSnapshot) -> MusicScore {
+    private static let bossEvery = BreachConfig().bossEvery
+
+    /// BREACH: every layer the next track, the Warden always his own. Depth sets the floor, a
+    /// long line and a hot meter lift it, Fever opens everything. The draft already belongs
+    /// to the layer after it, so the new track is in before the drums return.
+    static func breach(_ run: BreachSnapshot, _ playlist: MusicPlaylist = MusicPlaylist()) -> MusicScore {
         let cycle = (run.layer - 1) / 4, step = (run.layer - 1) % 4
-        let tracks: [MusicSector] = [.skyline, .undertow, .kernel]
-        let sector = run.isBoss ? .warden : cycle < 3 ? tracks[cycle] : tracks[1 + cycle % 2]
+        let every = bossEvery
+        let layer = run.phase == .draft ? run.layer + 1 : run.layer
+        let boss = run.phase == .draft ? layer % every == 0 : run.isBoss
+        // Layers with the Warden's own track do not use up a turn.
+        let turns = playlist.tracks.contains(.warden) ? layer - 1 - (layer - 1) / every : layer - 1
+        let sector = boss ? playlist.boss(turns) : playlist.track(turns, bosses: true)
         switch run.phase {
         case .over, .draft: return MusicScore(sector: sector, scene: .pause)
         default:     break
@@ -84,16 +136,14 @@ struct MusicScore: Sendable, Equatable {
             danger: hot || run.phase != .play ? 0 : danger(run.ramFraction))
     }
 
-    /// The tap modes. Campaign picks the track by chapter, the others by how far you are.
-    static func taps(_ run: SessionSnapshot, core: DataCore?, objectives: Bool) -> MusicScore {
+    /// The tap modes. A campaign core keeps one track, in a longer run they change every minute.
+    static func taps(_ run: SessionSnapshot, core: DataCore?, _ playlist: MusicPlaylist = MusicPlaylist()) -> MusicScore {
         let progress = run.targetScore != nil ? run.targetProgress : min(1, run.elapsed / 120)
         let sector: MusicSector
         if let core {
-            sector = core.isBoss ? .warden : core.chapter == 1 ? .skyline : core.chapter == 2 ? .undertow : .kernel
-        } else if objectives {
-            sector = .undertow
+            sector = core.isBoss ? playlist.boss() : playlist.track(bosses: true)
         } else {
-            sector = run.elapsed < 60 ? .skyline : run.elapsed < 120 ? .undertow : .kernel
+            sector = playlist.track(Int(run.elapsed / 60))
         }
         guard !run.isGameOver else { return MusicScore(sector: sector, scene: .pause) }
         return MusicScore(
