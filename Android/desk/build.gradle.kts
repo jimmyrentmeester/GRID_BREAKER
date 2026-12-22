@@ -6,7 +6,8 @@ plugins {
     application
 }
 
-kotlin.sourceSets["main"].kotlin.srcDirs("../app/src/main/kotlin/nl/gridbreaker/core", "../app/src/main/kotlin/nl/gridbreaker/ui")
+kotlin.sourceSets["main"].kotlin.srcDirs("../app/src/main/kotlin/nl/gridbreaker/core", "../app/src/main/kotlin/nl/gridbreaker/ui",
+    "../app/src/main/kotlin/nl/gridbreaker/sound")
 
 dependencies {
     // The last Compose for desktop that needs nothing outside Maven Central.

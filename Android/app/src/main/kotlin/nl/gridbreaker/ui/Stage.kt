@@ -71,7 +71,7 @@ fun BreachStage(model: BreachModel, layout: BreachLayout, paused: Boolean) {
         model.scene.calm = calm
     }
     OnStage(!paused, model) { elapsed -> model.frame(elapsed).also { tick++ } }
-    BoardWords(model, { tick }, 0.0, Modifier.fillMaxSize().semantics { contentDescription = "Game board" }.boardTouches(model))
+    BoardWords(model, { tick }, 0.0, LocalPlatform.current.board(Modifier.fillMaxSize()).semantics { contentDescription = "Game board" }.boardTouches(model))
 }
 
 /// Follows one finger, with every sample the glass took, so that a fast flick never skips a node.

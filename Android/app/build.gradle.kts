@@ -21,14 +21,30 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }
     }
-    // One copy of the sounds, music and demos: the iPhone app's own.
-    sourceSets["main"].assets.directories.add("../../App/GRID_BREAKER/Sounds")
+    // MediaExtractor reads the sounds straight out of the package.
+    androidResources { noCompress += "flac" }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
 }
+
+// One copy of the sounds, the music and the played examples: the iPhone app's own.
+abstract class SharedAssets : DefaultTask() {
+    @get:InputFiles @get:PathSensitive(PathSensitivity.NAME_ONLY) abstract val files: ConfigurableFileCollection
+    @get:OutputDirectory abstract val output: DirectoryProperty
+    @get:Inject abstract val system: FileSystemOperations
+
+    @TaskAction fun copy() { system.sync { from(files); into(output) } }
+}
+val sharedAssets = tasks.register<SharedAssets>("sharedAssets") {
+    val ios = rootDir.resolve("../App/GRID_BREAKER")
+    files.from(fileTree(ios.resolve("Sounds")) { include("*.flac") }, fileTree(ios.resolve("Music")) { include("*.mp3") }, ios.resolve("takedown_demos.json"))
+}
+androidComponents.onVariants { it.sources.assets?.addGeneratedSourceDirectory(sharedAssets, SharedAssets::output) }
+
+kotlin { compilerOptions { freeCompilerArgs.add("-Xcontext-sensitive-resolution") } }
 
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2026.12.00"))

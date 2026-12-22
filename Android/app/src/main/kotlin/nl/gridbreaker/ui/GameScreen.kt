@@ -158,7 +158,7 @@ private fun Field(model: GameModel, mode: TapMode, layout: BreachLayout, trail: 
     val open = !s.isGameOver && !model.paused
     // One listener for all fingers, over the whole screen. It acts when a finger lands:
     // a reflex game must not wait for it to leave again. It lies behind the buttons.
-    Box(Modifier.fillMaxSize().then(if (!open) Modifier else Modifier.pointerInput(layout) {
+    Box(LocalPlatform.current.board(Modifier.fillMaxSize()).then(if (!open) Modifier else Modifier.pointerInput(layout) {
         awaitEachGesture {
             do {
                 val event = awaitPointerEvent()

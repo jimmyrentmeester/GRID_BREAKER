@@ -373,6 +373,8 @@ interface Platform {
     /// a small stage that is part of a page, instead of the one behind everything.
     @Composable fun Stage(modifier: Modifier, running: Boolean, inPage: Boolean, frame: (Double) -> StageFrame?)
     @Composable fun OnBack(enabled: Boolean, action: () -> Unit)
+    /// A finger on the board plays the game, also at the very edge of the glass.
+    fun board(modifier: Modifier): Modifier = modifier
     fun share(text: String)
     val version: String
 }
