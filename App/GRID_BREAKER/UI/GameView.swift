@@ -475,6 +475,8 @@ struct GameView: View {
             .animation(.easeInOut(duration: 0.3), value: s.freezeActive)
             .frame(width: layout.board.width, height: layout.board.height)
             .offset(x: layout.board.minX, y: layout.board.minY)
+            // Behind the pause and game-over screens VoiceOver must reach their buttons, not the cells.
+            .accessibilityHidden(s.isGameOver || model.isPaused)
     }
 
     @ViewBuilder private var overlays: some View {
