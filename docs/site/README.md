@@ -6,9 +6,9 @@ Static pages for the App Store **Privacy Policy URL** (required) and **Support U
 ## ✅ LIVE (hosted on GitHub Pages)
 These files are the source of truth; they are deployed to the **user-site repo**
 `jimmyrentmeester/jimmyrentmeester.github.io`, each app in its own subfolder:
-- Privacy: https://jimmyrentmeester.github.io/gridbreaker/privacy.html
-- Support: https://jimmyrentmeester.github.io/gridbreaker/support.html
-- Hub: https://jimmyrentmeester.github.io/
+- Privacy: https://jimmyrentmeester.nl/gridbreaker/privacy.html
+- Support: https://jimmyrentmeester.nl/gridbreaker/support.html
+- Hub: https://jimmyrentmeester.nl/
 
 The contact email (`madebyjire@icloud.com`) is already set in `privacy.html`
 and `support.html`.
