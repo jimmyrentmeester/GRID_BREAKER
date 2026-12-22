@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Grid Breaker takedown</title>
+<meta name="claude:search" content="A playable neon arcade campaign for phone and desktop. Pick a megacorp, do its jobs in any order to switch off the boss's defences, then beat the boss with one glowing line drawn over a grid. Jobs include carrying a packet, picking a number lock, dodging searchlights, burning spores, a dark floor and a snake hunt. Dark cyberpunk look with 3D bosses: a giant eye and a beating heart.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="shade"></div>
+<div id="stage" aria-label="Game board"></div>
+<canvas id="tx"></canvas>
+
+<div id="hud" hidden>
+  <div><div id="where"></div><div id="what"></div></div>
+  <div><div id="score"></div><div id="unit"></div></div>
+  <div id="ex"></div>
+  <button id="quit" aria-label="Leave this job">Leave</button>
+</div>
+<div id="ram" hidden><div id="tip" role="status"></div><div id="rs"></div><div class="bar"><i id="rf"></i></div><div class="bar" id="heat"><i id="hf"></i></div></div>
+
+<section class="sheet" id="map">
+  <header><h1>Takedown</h1><p id="intro"></p></header>
+  <div id="corps"></div>
+  <footer><div id="bag"></div><div class="row"><button id="mute">Sound on</button><button id="reset">Erase progress</button></div></footer>
+</section>
+
+<section class="sheet" id="corp" hidden>
+  <button class="back" id="toMap">&lsaquo; Targets</button>
+  <div id="throne"><div id="bossSpot"></div></div>
+  <h2 id="bossName"></h2><p id="bossLine"></p>
+  <div id="jobs"></div>
+  <button class="cta" id="attack"></button>
+</section>
+
+<section class="sheet" id="brief" hidden>
+  <button class="back" id="toCorp">&lsaquo; Back</button>
+  <div class="grow"><div id="briefSpot"></div></div>
+  <p class="kind" id="bKind"></p><h2 id="bName"></h2>
+  <p class="verb" id="bVerb"></p><p id="bDetail"></p>
+  <div id="bExtra"></div>
+  <ul id="bGoals"></ul>
+  <button class="cta" id="jack">Jack in</button>
+</section>
+
+<section class="sheet" id="result" hidden>
+  <div class="grow"><div id="rSpot"></div></div>
+  <p class="kind" id="rKind"></p><h2 id="rName"></h2>
+  <div id="stars"></div>
+  <p class="verb" id="rNews"></p>
+  <p id="lootTitle" hidden>Take one exploit. You keep it for every fight in this corp.</p>
+  <div id="cards"></div>
+  <button class="cta" id="next"></button><button class="quiet" id="again"></button>
+</section>
+<script type="module" src="main.js"></script>
+</body>
+</html>

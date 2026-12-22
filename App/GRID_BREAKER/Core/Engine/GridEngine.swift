@@ -16,6 +16,10 @@ struct SeededRNG: RandomNumberGenerator {
         z = (z ^ (z >> 27)) &* 0x94D0_49BB_1331_11EB
         return z ^ (z >> 31)
     }
+
+    /// 0..<1 from the top 53 bits, the same number the JavaScript reference gets.
+    mutating func unit() -> Double { Double(next() >> 11) * 0x1p-53 }
+    mutating func index(_ count: Int) -> Int { min(count - 1, Int(unit() * Double(count))) }
 }
 
 // MARK: - Events & outcomes

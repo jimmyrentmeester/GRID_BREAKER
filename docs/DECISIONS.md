@@ -357,3 +357,71 @@ var by default. This unblocked the Q10 Liquid-Glass main-menu check (no glass/co
 issues found on the neon-cyberpunk tiles); modal-by-modal checks still pending. Kept
 as a permanent, harmless debug tool rather than reverted, since the underlying
 simulator regression isn't fixable from app code.
+
+## D30 — BREACH becomes the front door; the tap modes stay
+**2026-12-22.** The original loop (tap what lights up) has one verb and no choices inside a run.
+BREACH adds both: how long to hold a line, and which exploit to install. The maintainer played the web
+version and approved it, so JACK IN starts BREACH.
+- **Tap modes keep their rules.** Campaign, Endless, Daily and Protocol have players, scores and
+  achievements. They got the new look, not new numbers.
+- **Metal, no engine.** One shader file and one renderer, no third-party code, so the app stays small.
+  Views still decide nothing: the scene consumes engine events (ground truth 1.1, 2.5).
+- **RAM moved from the screen edge to a bar above the grid**, the same place in every mode. This
+  replaces the perimeter frame from v1.3.
+- **A JavaScript twin of the engine** (`scripts/breach`) is where balance is simulated. Recorded runs
+  are replayed by `scripts/enginecheck/breach.swift`; if the two drift, the check fails.
+- **Fever is a rush, not a skip** (same day, after the maintainer dived too fast on build 18). The balance bots let go
+  too early to show it; a bot that waits for long lines, as a good player does, broke 41% of its cores with one or two.
+  Early cores are now tougher (480, growing 1.34 per layer instead of 260 and 1.44), Fever pays ×1.5 instead of ×2,
+  overkill takes at most 20% of the next core instead of 40%, and a broken core refills 12 s of RAM instead of 8.
+  That share is now 10%, and layers 4 to 6 that last five seconds or less went from 26% to 1%. Good players end at
+  about the same depth, casual ones about a layer earlier in a slightly longer run. Fever still carries over to the
+  next layer: ending it at a breach was tried too, but left 39% of the cores to one or two lines.
+- **BREACH scores are not sent to the Endless leaderboard**: the scales differ too much.
+- **No rarity, no paid exploits.** Every exploit is in every draft pool from the first run.
+
+## D31 — The tutorial runs on the real engine (supersedes the content of D29)
+**2026-12-22.** The old training imitated the rules in view code and could drift from them. The lessons
+are now data (`BreachTraining`) played on `BreachEngine` with its clocks stopped. It is still optional:
+the first BREACH run shows the verb with a ghost finger, the lessons are in Settings ▸ How to play.
+
+## D32 — Slow motion lives outside the engine
+**2026-12-22.** `BreachTempo` turns real seconds into game seconds before `BreachEngine.tick` sees them.
+- The engine cannot tell the difference, so recorded runs stay valid and balance bots need no change.
+- It does make a trace easier to dodge: the clutch window lasts about 0.9 s on the clock instead of 0.4 s.
+  That is on purpose. The clutch was the best trick in the game and few hands could hit it.
+- It stays on under Reduce Motion: slower is calmer. The camera zoom and most of the debris do not.
+- Only big lines have a rest period (5 s). The other moments are rare by themselves.
+- The tap modes do not have it; their rules and timing are unchanged.
+
+## D34 — The campaign is TAKEDOWN, on BREACH rules (replaces the 16 tap cores)
+**2026-12-22.** The maintainer wondered whether the campaign could be made interesting, and liked the web version.
+- **A level asks something new of the line**, not a higher number: every job has its own rule.
+- **Jobs weaken the boss.** Order is free and the boss is always open, so a stuck player has somewhere to go and a
+  strong one can skip ahead. No stamina, no locks.
+- **Loot stays in its corp**, weapons travel. That keeps four separate difficulty curves instead of one that breaks.
+- **The Cyberdeck does not count here**: jobs are tuned for everyone, so bought upgrades cannot make them trivial.
+- **The map starts empty; earned cosmetics and achievements stay.** Marking new levels as done would hide them and
+  skip their loot. Progress goals count the higher of the old and the new campaign.
+- **One engine.** The rules hook into `BreachEngine` instead of forking it, so a feel fix reaches both modes. BREACH
+  itself is unchanged: its recorded games still replay exactly.
+
+## D33 — The soundtrack is an instrument the game plays (amends D12, replaces the set of D24)
+**2026-12-22.** The maintainer asked for more modern effects, and music that moves with level and intensity.
+- **Made in code, not with Gemini.** A generated track is one finished mix; the documentation mentions no
+  stems and warns that results vary per call. Layers that open and close need the same tempo, key and
+  length to the sample. `scripts/sound` (Python) renders 4 tracks of 6 loops and 35 effects.
+- **One tempo, one key.** 108 BPM makes a bar exactly 98 000 frames. Everything is in A minor and the
+  effects are pentatonic, so a line you draw is always in tune with the music.
+- **`MusicScore` is a pure function of the snapshot** and the playlist: track, energy, danger. The view cannot invent drama.
+  Tracks used to follow depth, so a short run only ever heard Skyline; since #124 they take turns (`MusicPlaylist`).
+- **One mixer, one position** (`LoopMixer`, an `AVAudioSourceNode`) instead of a player node per layer:
+  layers cannot drift, a track changes on the bar line, and slow motion bends the music itself.
+- **MP3 with a margin**: files repeat past both ends, so decoder delay never makes a gap.
+- Tracks are decoded when needed (about 29 MB in memory each), effects at launch, both off the main thread.
+- **Style: outrun** (same day). The first set leaned on trance: glassy plucks, major-leaning chords. The maintainer
+  found it not cyberpunk enough and, after hearing three directions on the listening page (outrun, darksynth,
+  noir), liked "Nightdrive" (outrun) best: pulsing octave bass, gated snare, string machine, gliding lead.
+  Effects are built from the same voices as the music. The darksynth set is in commit 01e8a89.
+- **Own music wins** (same day). The session mixes with other apps, so two songs could play at once. While another app
+  plays, ours is silent, and Settings says so (the maintainer took it for a bug with YouTube open). The three takes of a frequent effect are played in turn, not at random: never the same twice.

@@ -1,21 +1,13 @@
-GRID_BREAKER — background music
-================================
+GRID_BREAKER: the soundtrack
+============================
 
-Drop your music files here as .mp3 (e.g. track1.mp3, track2.mp3, track3.mp3).
-The file names don't matter.
+These files are generated. Do not edit them by hand: change scripts/sound/music.py and
+run scripts/sound/build.sh.
 
-How it works:
-- This whole folder is bundled into the app (it's a folder reference in the Xcode
-  project), so any .mp3 you place here is included automatically on the next build
-  — no code or project changes needed.
-- On each app launch the tracks are shuffled, so a random one starts playing.
-- When a track finishes, the next one (in the shuffled order) plays automatically.
-  After the last track, the list reshuffles and continues.
-- The SOUND ON/OFF toggle on the main menu controls this music (and the SFX).
+Four tracks (skyline, undertow, kernel, warden) of six loops each, plus one shared danger
+loop. All of them run at 108 BPM in A minor and start on the same sample, so the game can
+open and close layers while you play. Every file repeats itself for 8192 frames past both
+ends; the player cuts out exactly the bars in between, which is why the loops have no gap.
 
-Notes:
-- Use .mp3 files. (Other formats AVAudioPlayer supports — m4a, wav, aac — also work
-  if you change the extension filter in MusicPlayer.loadTracks, but .mp3 is the
-  default.)
-- This README is harmless; it's ignored (only .mp3 files are played).
-- After adding files, rebuild the app in Xcode for them to take effect.
+The names matter: App/GRID_BREAKER/Audio/Soundtrack.swift looks for <track>_<layer>.mp3.
+The whole folder is bundled. The effects are in ../Sounds.

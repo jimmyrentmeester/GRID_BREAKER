@@ -22,11 +22,33 @@
 		GB000000000000000000001C /* GameStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = GB000000000000000000000E /* GameStore.swift */; };
 		GB000000000000000000001D /* MenuViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = GB000000000000000000000F /* MenuViews.swift */; };
 		GB000000000000000000001E /* AudioEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = GB0000000000000000000100 /* AudioEngine.swift */; };
+		GBC100000000000000000011 /* LoopMixer.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBC100000000000000000001 /* LoopMixer.swift */; };
+		GBC100000000000000000012 /* Soundtrack.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBC100000000000000000002 /* Soundtrack.swift */; };
+		GBC100000000000000000013 /* MusicScore.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBC100000000000000000003 /* MusicScore.swift */; };
+		GBC100000000000000000014 /* Sounds in Resources */ = {isa = PBXBuildFile; fileRef = GBC100000000000000000004 /* Sounds */; };
 		GB000000000000000000001F /* Music in Resources */ = {isa = PBXBuildFile; fileRef = GB0000000000000000000101 /* Music */; };
 		GB0000000000000000000103 /* Campaign.swift in Sources */ = {isa = PBXBuildFile; fileRef = GB0000000000000000000102 /* Campaign.swift */; };
 		GB0000000000000000000202 /* RunModifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = GB0000000000000000000201 /* RunModifier.swift */; };
 		GB0000000000000000000105 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = GB0000000000000000000104 /* LaunchScreen.storyboard */; };
 		GB0000000000000000000108 /* GameCenterService.swift in Sources */ = {isa = PBXBuildFile; fileRef = GB0000000000000000000106 /* GameCenterService.swift */; };
+		GBB100000000000000000002 /* BreachConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBB100000000000000000001 /* BreachConfig.swift */; };
+		GBB100000000000000000004 /* BreachTraining.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBB100000000000000000003 /* BreachTraining.swift */; };
+		GBB100000000000000000026 /* BreachTempo.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBB100000000000000000025 /* BreachTempo.swift */; };
+		GBB100000000000000000006 /* BreachEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBB100000000000000000005 /* BreachEngine.swift */; };
+		GBB100000000000000000008 /* NeonKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBB100000000000000000007 /* NeonKit.swift */; };
+		GBB100000000000000000011 /* BreachLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBB100000000000000000010 /* BreachLayout.swift */; };
+		GBB100000000000000000013 /* BreachModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBB100000000000000000012 /* BreachModel.swift */; };
+		GBB100000000000000000015 /* BreachScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBB100000000000000000014 /* BreachScene.swift */; };
+		GBB100000000000000000017 /* BreachShaders.metal in Sources */ = {isa = PBXBuildFile; fileRef = GBB100000000000000000016 /* BreachShaders.metal */; };
+		GBB100000000000000000019 /* BreachStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBB100000000000000000018 /* BreachStage.swift */; };
+		GBB100000000000000000021 /* BreachView.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBB100000000000000000020 /* BreachView.swift */; };
+		GBB100000000000000000023 /* NeonRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBB100000000000000000022 /* NeonRenderer.swift */; };
+		GBD200000000000000000002 /* Takedown.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBD200000000000000000001 /* Takedown.swift */; };
+		GBD200000000000000000004 /* TakedownRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBD200000000000000000003 /* TakedownRules.swift */; };
+		GBD200000000000000000006 /* TakedownScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBD200000000000000000005 /* TakedownScene.swift */; };
+		GBD200000000000000000008 /* CampaignView.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBD200000000000000000007 /* CampaignView.swift */; };
+		GBD200000000000000000012 /* TakedownGuide.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBD200000000000000000011 /* TakedownGuide.swift */; };
+		GBD200000000000000000014 /* takedown_demos.json in Resources */ = {isa = PBXBuildFile; fileRef = GBD200000000000000000013 /* takedown_demos.json */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -46,12 +68,35 @@
 		GB000000000000000000000E /* GameStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameStore.swift; sourceTree = "<group>"; };
 		GB000000000000000000000F /* MenuViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuViews.swift; sourceTree = "<group>"; };
 		GB0000000000000000000100 /* AudioEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioEngine.swift; sourceTree = "<group>"; };
+		GBC100000000000000000001 /* LoopMixer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoopMixer.swift; sourceTree = "<group>"; };
+		GBC100000000000000000002 /* Soundtrack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Soundtrack.swift; sourceTree = "<group>"; };
+		GBC100000000000000000003 /* MusicScore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusicScore.swift; sourceTree = "<group>"; };
+		GBC100000000000000000004 /* Sounds */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Sounds; sourceTree = "<group>"; };
 		GB0000000000000000000101 /* Music */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Music; sourceTree = "<group>"; };
 		GB0000000000000000000102 /* Campaign.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Campaign.swift; sourceTree = "<group>"; };
 		GB0000000000000000000201 /* RunModifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunModifier.swift; sourceTree = "<group>"; };
 		GB0000000000000000000104 /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
 		GB0000000000000000000106 /* GameCenterService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameCenterService.swift; sourceTree = "<group>"; };
 		GB0000000000000000000107 /* GRID_BREAKER.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = GRID_BREAKER.entitlements; sourceTree = "<group>"; };
+		GBB100000000000000000001 /* BreachConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BreachConfig.swift; sourceTree = "<group>"; };
+		GBB100000000000000000003 /* BreachTraining.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BreachTraining.swift; sourceTree = "<group>"; };
+		GBB100000000000000000025 /* BreachTempo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BreachTempo.swift; sourceTree = "<group>"; };
+		GBB100000000000000000005 /* BreachEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BreachEngine.swift; sourceTree = "<group>"; };
+		GBB100000000000000000007 /* NeonKit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NeonKit.swift; sourceTree = "<group>"; };
+		GBB100000000000000000010 /* BreachLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BreachLayout.swift; sourceTree = "<group>"; };
+		GBB100000000000000000012 /* BreachModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BreachModel.swift; sourceTree = "<group>"; };
+		GBB100000000000000000014 /* BreachScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BreachScene.swift; sourceTree = "<group>"; };
+		GBB100000000000000000016 /* BreachShaders.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = BreachShaders.metal; sourceTree = "<group>"; };
+		GBB100000000000000000018 /* BreachStage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BreachStage.swift; sourceTree = "<group>"; };
+		GBB100000000000000000020 /* BreachView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BreachView.swift; sourceTree = "<group>"; };
+		GBB100000000000000000022 /* NeonRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NeonRenderer.swift; sourceTree = "<group>"; };
+		GBD200000000000000000001 /* Takedown.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Takedown.swift; sourceTree = "<group>"; };
+		GBD200000000000000000003 /* TakedownRules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TakedownRules.swift; sourceTree = "<group>"; };
+		GBD200000000000000000005 /* TakedownScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TakedownScene.swift; sourceTree = "<group>"; };
+		GBD200000000000000000007 /* CampaignView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CampaignView.swift; sourceTree = "<group>"; };
+		GBD200000000000000000009 /* TakedownShapes.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TakedownShapes.h; sourceTree = "<group>"; };
+		GBD200000000000000000011 /* TakedownGuide.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TakedownGuide.swift; sourceTree = "<group>"; };
+		GBD200000000000000000013 /* takedown_demos.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = takedown_demos.json; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -83,7 +128,9 @@
 				GB0000000000000000000029 /* Services */,
 				GB0000000000000000000026 /* UI */,
 				GB0000000000000000000101 /* Music */,
+				GBC100000000000000000004 /* Sounds */,
 				GB000000000000000000000A /* Assets.xcassets */,
+				GBD200000000000000000013 /* takedown_demos.json */,
 				GB0000000000000000000104 /* LaunchScreen.storyboard */,
 				GB0000000000000000000107 /* GRID_BREAKER.entitlements */,
 			);
@@ -110,6 +157,11 @@
 		GB0000000000000000000024 /* Models */ = {
 			isa = PBXGroup;
 			children = (
+				GBD200000000000000000001 /* Takedown.swift */,
+				GBD200000000000000000011 /* TakedownGuide.swift */,
+				GBB100000000000000000001 /* BreachConfig.swift */,
+				GBC100000000000000000003 /* MusicScore.swift */,
+				GBB100000000000000000003 /* BreachTraining.swift */,
 				GB0000000000000000000006 /* NodeType.swift */,
 				GB0000000000000000000007 /* GridNode.swift */,
 				GB0000000000000000000008 /* Cyberdeck.swift */,
@@ -124,6 +176,9 @@
 		GB0000000000000000000025 /* Engine */ = {
 			isa = PBXGroup;
 			children = (
+				GBD200000000000000000003 /* TakedownRules.swift */,
+				GBB100000000000000000005 /* BreachEngine.swift */,
+				GBB100000000000000000025 /* BreachTempo.swift */,
 				GB0000000000000000000005 /* GridEngine.swift */,
 			);
 			path = Engine;
@@ -132,6 +187,9 @@
 		GB0000000000000000000026 /* UI */ = {
 			isa = PBXGroup;
 			children = (
+				GBB100000000000000000024 /* Breach */,
+				GBD200000000000000000099 /* Takedown */,
+				GBB100000000000000000009 /* Kit */,
 				GB0000000000000000000003 /* RootView.swift */,
 				GB0000000000000000000004 /* NeonTheme.swift */,
 				GB000000000000000000000B /* GameView.swift */,
@@ -153,6 +211,8 @@
 			isa = PBXGroup;
 			children = (
 				GB0000000000000000000100 /* AudioEngine.swift */,
+				GBC100000000000000000001 /* LoopMixer.swift */,
+				GBC100000000000000000002 /* Soundtrack.swift */,
 			);
 			path = Audio;
 			sourceTree = "<group>";
@@ -163,6 +223,38 @@
 				GB0000000000000000000106 /* GameCenterService.swift */,
 			);
 			path = Services;
+			sourceTree = "<group>";
+		};
+		GBB100000000000000000009 /* Kit */ = {
+			isa = PBXGroup;
+			children = (
+				GBB100000000000000000007 /* NeonKit.swift */,
+			);
+			path = Kit;
+			sourceTree = "<group>";
+		};
+		GBB100000000000000000024 /* Breach */ = {
+			isa = PBXGroup;
+			children = (
+				GBD200000000000000000009 /* TakedownShapes.h */,
+				GBB100000000000000000010 /* BreachLayout.swift */,
+				GBB100000000000000000012 /* BreachModel.swift */,
+				GBB100000000000000000014 /* BreachScene.swift */,
+				GBB100000000000000000016 /* BreachShaders.metal */,
+				GBB100000000000000000018 /* BreachStage.swift */,
+				GBB100000000000000000020 /* BreachView.swift */,
+				GBB100000000000000000022 /* NeonRenderer.swift */,
+			);
+			path = Breach;
+			sourceTree = "<group>";
+		};
+		GBD200000000000000000099 /* Takedown */ = {
+			isa = PBXGroup;
+			children = (
+				GBD200000000000000000005 /* TakedownScene.swift */,
+				GBD200000000000000000007 /* CampaignView.swift */,
+			);
+			path = Takedown;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -224,7 +316,9 @@
 			buildActionMask = 2147483647;
 			files = (
 				GB0000000000000000000018 /* Assets.xcassets in Resources */,
+				GBD200000000000000000014 /* takedown_demos.json in Resources */,
 				GB000000000000000000001F /* Music in Resources */,
+				GBC100000000000000000014 /* Sounds in Resources */,
 				GB0000000000000000000105 /* LaunchScreen.storyboard in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -236,6 +330,23 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				GBB100000000000000000023 /* NeonRenderer.swift in Sources */,
+				GBB100000000000000000021 /* BreachView.swift in Sources */,
+				GBB100000000000000000019 /* BreachStage.swift in Sources */,
+				GBB100000000000000000017 /* BreachShaders.metal in Sources */,
+				GBD200000000000000000002 /* Takedown.swift in Sources */,
+				GBD200000000000000000012 /* TakedownGuide.swift in Sources */,
+				GBD200000000000000000004 /* TakedownRules.swift in Sources */,
+				GBD200000000000000000006 /* TakedownScene.swift in Sources */,
+				GBD200000000000000000008 /* CampaignView.swift in Sources */,
+				GBB100000000000000000015 /* BreachScene.swift in Sources */,
+				GBB100000000000000000013 /* BreachModel.swift in Sources */,
+				GBB100000000000000000011 /* BreachLayout.swift in Sources */,
+				GBB100000000000000000008 /* NeonKit.swift in Sources */,
+				GBB100000000000000000006 /* BreachEngine.swift in Sources */,
+				GBB100000000000000000026 /* BreachTempo.swift in Sources */,
+				GBB100000000000000000004 /* BreachTraining.swift in Sources */,
+				GBB100000000000000000002 /* BreachConfig.swift in Sources */,
 				GB0000000000000000000010 /* GridBreakerApp.swift in Sources */,
 				GB0000000000000000000011 /* RootView.swift in Sources */,
 				GB0000000000000000000012 /* NeonTheme.swift in Sources */,
@@ -250,6 +361,9 @@
 				GB000000000000000000001C /* GameStore.swift in Sources */,
 				GB000000000000000000001D /* MenuViews.swift in Sources */,
 				GB000000000000000000001E /* AudioEngine.swift in Sources */,
+				GBC100000000000000000011 /* LoopMixer.swift in Sources */,
+				GBC100000000000000000012 /* Soundtrack.swift in Sources */,
+				GBC100000000000000000013 /* MusicScore.swift in Sources */,
 				GB0000000000000000000103 /* Campaign.swift in Sources */,
 				GB0000000000000000000202 /* RunModifier.swift in Sources */,
 				GB0000000000000000000108 /* GameCenterService.swift in Sources */,
@@ -343,9 +457,10 @@
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
 				CODE_SIGN_ENTITLEMENTS = GRID_BREAKER/GRID_BREAKER.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 9;
+				CURRENT_PROJECT_VERSION = 10;
 				DEVELOPMENT_TEAM = A652HSR4S9;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "GRID_BREAKER-Info.plist";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
@@ -353,7 +468,7 @@
 				INFOPLIST_KEY_UIStatusBarHidden = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
-				MARKETING_VERSION = 1.3.3;
+				MARKETING_VERSION = 2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = nl.gridbreaker.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -371,9 +486,10 @@
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
 				CODE_SIGN_ENTITLEMENTS = GRID_BREAKER/GRID_BREAKER.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 9;
+				CURRENT_PROJECT_VERSION = 10;
 				DEVELOPMENT_TEAM = A652HSR4S9;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "GRID_BREAKER-Info.plist";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
@@ -381,7 +497,7 @@
 				INFOPLIST_KEY_UIStatusBarHidden = YES;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
 				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
-				MARKETING_VERSION = 1.3.3;
+				MARKETING_VERSION = 2.0;
 				PRODUCT_BUNDLE_IDENTIFIER = nl.gridbreaker.app;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;

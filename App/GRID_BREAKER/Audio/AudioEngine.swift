@@ -4,124 +4,238 @@ import AVFoundation
 import UIKit
 #endif
 
-/// Game audio. SFX are synthesized into PCM buffers and played via AVAudioEngine.
-/// Music is the player's own MP3s (see `MusicPlayer`) — drop files into the
-/// bundled `Music/` folder. Defensive throughout — if audio fails to start, the
-/// game plays on silently (it never throws into the game loop).
+/// Game audio: effects from the bundled `Sounds/` folder, and a soundtrack in layers that
+/// follows the game (`Soundtrack`). Both are rendered by `scripts/sound`. Defensive
+/// throughout: if audio fails to start, the game plays on silently.
 ///
-/// Shared singleton: audio is a global service; the game/menu just call `play`.
+/// Shared singleton: audio is a global service; the game and the menus just call `play`,
+/// and the running mode says what the music should express through `score`.
 @MainActor
 final class AudioEngine {
     static let shared = AudioEngine()
 
-    /// One-shot SFX, each traced to a real game event (mirrors the juice layer).
-    enum SFX { case decode, decodeWorm, decodeBig, decodeArmored, breach, miss, bomb, fever, gameOver, uiTap, purchase, ramLow }
+    /// One-shot effects, each traced to a real game event (mirrors the juice layer). The
+    /// raw value is the file name.
+    enum SFX: String, CaseIterable, Sendable {
+        // Drawing and detonating a line. Notes of the scale the soundtrack is in.
+        case link, linkArmored = "link_armored", linkCache = "link_cache", linkWorm = "link_worm"
+        case pop, popSlow = "pop_slow", coreHit = "core_hit", coreBreach = "core_breach"
+        case slowDown = "slow_down", speedUp = "speed_up", clutch
+        case sweepWarn = "sweep_warn", sweepFire = "sweep_fire", cut, corrupt, crack
+        case draft, install, dive, warden
+        // Shared
+        case fever, feverEnd = "fever_end", ramLow = "ram_low", gameOver = "game_over", win
+        case start, count, milestone, record, powerUp = "power_up", uiTap = "ui_tap"
+        // The tap modes
+        case decode, decodeWorm = "decode_worm", decodeBig = "decode_big", decodeArmored = "decode_armored", miss
 
-    private let engine = AVAudioEngine()
-    private let musicPlayer = MusicPlayer()
-    private var sfxPool: [AVAudioPlayerNode] = []
-    private var sfxIndex = 0
-    private let format = AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 1)!
-    private var buffers: [SFX: AVAudioPCMBuffer] = [:]
-    /// Decode hit rendered at rising pitches — `play(.decode, step:)` walks up this
-    /// as the combo climbs, so chained decodes sound like an ascending arpeggio.
-    private var decodeSteps: [AVAudioPCMBuffer] = []
+        /// How many pitches the sound was rendered at; `play(_:step:)` walks up them.
+        var steps: Int {
+            switch self {
+            case .link, .pop, .popSlow: return 12
+            case .decode: return 8
+            default: return 1
+            }
+        }
 
-    private(set) var isRunning = false
-    /// Master toggle (persisted in settings). Stops/starts SFX and the music.
-    var enabled = true {
-        didSet {
-            guard oldValue != enabled else { return }
-            musicPlayer.setEnabled(enabled)
+        /// Sounds you hear over and over come in a few takes, played in turn. Same names on disk
+        /// as the pitches: `crack_00`, `crack_01`...
+        var takes: Int {
+            switch self {
+            case .linkArmored, .linkCache, .linkWorm, .coreHit, .crack, .corrupt,
+                 .miss, .decodeWorm, .decodeBig, .decodeArmored: return 3
+            default: return 1
+            }
+        }
+
+        /// Heavy sounds push the music aside: down to this level, and back in so many seconds.
+        var duck: (depth: Double, release: Double)? {
+            switch self {
+            case .coreBreach, .win: return (0.30, 0.35)
+            case .cut:              return (0.40, 0.35)
+            case .gameOver:         return (0.15, 0.90)
+            case .warden:           return (0.45, 1.10)
+            case .fever, .record:   return (0.60, 0.35)
+            default:                return nil
+            }
         }
     }
-    /// Independent channel volumes (0…1), persisted in settings. SFX defaults a
-    /// little quieter than music so hits don't dominate the mix.
-    var sfxVolume: Double = 0.7 { didSet { applySfxVolume() } }
-    var musicVolume: Double = 0.85 { didSet { musicPlayer.setVolume(musicVolume) } }
 
-    private func applySfxVolume() {
-        let v = Float(max(0, min(1, sfxVolume)))
-        sfxPool.forEach { $0.volume = v }
+    private let engine = AVAudioEngine()
+    private let format = AVAudioFormat(standardFormatWithSampleRate: LoopMixer.sampleRate, channels: 2)!
+    private let soundtrack = Soundtrack()
+    private let bus = AVAudioMixerNode()
+    private let sfxBus = AVAudioMixerNode()
+    /// Catches the peaks when a core breaks in the middle of a full mix.
+    private let limiter = AVAudioUnitEffect(audioComponentDescription: AudioComponentDescription(
+        componentType: kAudioUnitType_Effect, componentSubType: kAudioUnitSubType_PeakLimiter,
+        componentManufacturer: kAudioUnitManufacturer_Apple, componentFlags: 0, componentFlagsMask: 0))
+    private var sfxPool: [AVAudioPlayerNode] = []
+    private var sfxIndex = 0
+    private var buffers: [SFX: [AVAudioPCMBuffer]] = [:]
+    private var lastTake: [SFX: Int] = [:]
+
+    private(set) var isRunning = false
+    /// Master toggle (persisted in settings). Stops and starts effects and music.
+    var enabled = true { didSet { soundtrack.enabled = enabled } }
+    /// Independent channel volumes (0…1), persisted in settings.
+    var sfxVolume: Double = 0.7 { didSet { sfxBus.outputVolume = effectsLevel } }
+    var musicVolume: Double = 0.85 { didSet { soundtrack.volume = max(0, min(1, musicVolume)) } }
+
+    /// A little above the slider, so the effects stay on top of a heavy soundtrack.
+    private var effectsLevel: Float { Float(max(0, min(1, sfxVolume))) * 1.15 }
+
+    /// What the music should express. Set it as often as you like: once per frame is fine.
+    var score = MusicScore.menu { didSet { soundtrack.score = score } }
+    /// Which tracks take turns. Changing it in Settings is heard at once.
+    var playlist = MusicPlaylist() {
+        didSet { if !playlist.tracks.contains(score.sector) { score.sector = playlist.track() } }
     }
 
-    private var sampleRate: Double { format.sampleRate }
+    /// A run begins: the next track is up.
+    func nextRun() { playlist.turn += 1 }
+
+    /// Back in the menu, with the track that was playing.
+    func enterMenu() {
+        let keeps = playlist.tracks.contains(score.sector)
+        score = MusicScore(sector: keeps ? score.sector : playlist.track(), scene: .menu)
+    }
+
+    /// Settings lets you hear a track, also one that is off.
+    func audition(_ sector: MusicSector) { score = MusicScore(sector: sector, scene: .menu) }
+
+    /// How deep in slow motion the game is (0…1): the music brakes and goes under water.
+    var slow: Double = 0 { didSet { soundtrack.slow = slow } }
+
+    /// Why there is no music while the slider is up. Shown in Settings: silence must explain itself.
+    var musicNote: String? {
+        if soundtrack.yields { return "Silent while another app is playing" }
+        return soundtrack.unreadable.isEmpty ? nil : "Music files could not be read: " + soundtrack.unreadable.sorted().joined(separator: ", ")
+    }
 
     // MARK: Lifecycle
 
-    /// One-time graph/buffer/observer setup done — kept separate from `isRunning` so a
+    /// One-time graph/buffer/observer setup done. Kept separate from `isRunning` so a
     /// failed `engine.start()` (e.g. launch during a phone call) retried later via
-    /// `resume()` → `start()` can't attach a second SFX pool or duplicate observers.
+    /// `resume()` → `start()` can't attach a second pool or duplicate observers.
     private var didSetup = false
+    private var isObserving = false
 
-    /// Configure the audio session, build buffers and start the engine. Idempotent.
+    /// Configure the audio session, build the graph and start the engine. Idempotent, and
+    /// returns at once: the sound follows when the session is open.
     func start() {
         guard !isRunning else { return }
-        #if canImport(UIKit)
-        // .ambient: respects the ring/silent switch and mixes politely — standard
-        // for a casual arcade game.
-        try? AVAudioSession.sharedInstance().setCategory(.ambient, options: [.mixWithOthers])
-        try? AVAudioSession.sharedInstance().setActive(true)
-        #endif
-
-        if !didSetup {
-            didSetup = true
-            buildBuffers()
-            for _ in 0..<6 {                   // pool so rapid SFX overlap
-                let node = AVAudioPlayerNode()
-                engine.attach(node)
-                engine.connect(node, to: engine.mainMixerNode, format: format)
-                sfxPool.append(node)
-            }
-            engine.mainMixerNode.outputVolume = 0.9
+        if !isObserving {               // first, so nothing that happens while the session opens is missed
+            isObserving = true
             registerObservers()
         }
-        applySfxVolume()                       // per-channel SFX level
+        wake { $0.launch() }
+    }
+
+    /// Opening the session can take a few tenths of a second, so that happens off the main
+    /// thread. One at a time; a request that comes in meanwhile only counts if the engine
+    /// is still down afterwards, so a restart cannot loop on the notification it causes. With
+    /// `reopen` iOS may have closed the session in between, so then it always runs again.
+    private func wake(reopen: Bool = false, _ then: @escaping @MainActor (AudioEngine) -> Void) {
+        guard !isWaking else { askedAgain = true; mustReopen = mustReopen || reopen; return }
+        isWaking = true
+        Task {
+            await Task.detached(priority: .userInitiated) { Self.openSession() }.value
+            then(self)
+            isWaking = false
+            let retry = mustReopen || (askedAgain && !engine.isRunning)
+            askedAgain = false
+            mustReopen = false
+            if retry { resume() }
+        }
+    }
+    private var isWaking = false
+    private var askedAgain = false
+    private var mustReopen = false
+
+    private nonisolated static func openSession() {
+        #if canImport(UIKit)
+        // .ambient: respects the ring/silent switch and mixes politely, as a casual
+        // arcade game should.
+        let session = AVAudioSession.sharedInstance()
+        if session.category != .ambient { try? session.setCategory(.ambient, options: [.mixWithOthers]) }
+        try? session.setActive(true)
+        #endif
+    }
+
+    private func launch() {
+        if !didSetup {
+            didSetup = true
+            for node in [bus, sfxBus, limiter, soundtrack.node] as [AVAudioNode] { engine.attach(node) }
+            engine.connect(soundtrack.node, to: bus, format: format)
+            engine.connect(sfxBus, to: bus, format: format)
+            engine.connect(bus, to: limiter, format: format)
+            engine.connect(limiter, to: engine.mainMixerNode, format: format)
+            // The step to the device's own sample rate comes after the limiter and can add a hair.
+            engine.mainMixerNode.outputVolume = 0.94
+            for _ in 0..<16 {                   // a pool, so a long line's pops overlap
+                let node = AVAudioPlayerNode()
+                engine.attach(node)
+                engine.connect(node, to: sfxBus, format: format)
+                sfxPool.append(node)
+            }
+            loadEffects()
+        }
+        sfxBus.outputVolume = effectsLevel
 
         engine.prepare()
         do {
             try engine.start()
             isRunning = true
-            sfxPool.forEach { $0.play() }
+            startPool()
         } catch {
             isRunning = false      // game continues silently
         }
-
-        // Music is independent of the SFX engine (plays the player's MP3s).
-        musicPlayer.loadTracks()
-        musicPlayer.setVolume(musicVolume)
-        musicPlayer.setEnabled(enabled)
+        soundtrack.start()
+        makeRoom()
     }
 
-    private var isResuming = false
-
-    /// Self-heal: recover audio after an interruption / route or config change /
-    /// returning to the foreground — NOT on every screen navigation (that churn caused
-    /// intermittent main-thread hangs + dropped music). The reentrancy guard stops a
-    /// restart from looping via the configuration-change notification it can emit.
-    func resume() {
-        guard isRunning else { start(); return }
-        guard !isResuming else { return }
-        isResuming = true
-        defer { isResuming = false }
+    /// Someone who is already listening to music or a video keeps it: ours stays silent, the
+    /// effects play on top. iOS does not always say when the other app stops, so while we
+    /// wait we ask again every second.
+    private func makeRoom() {
         #if canImport(UIKit)
-        try? AVAudioSession.sharedInstance().setActive(true)
+        soundtrack.yields = AVAudioSession.sharedInstance().secondaryAudioShouldBeSilencedHint
+        guard soundtrack.yields, !isWaitingForRoom else { return }
+        isWaitingForRoom = true
+        Task {
+            try? await Task.sleep(for: .seconds(1))
+            isWaitingForRoom = false
+            makeRoom()
+        }
         #endif
+    }
+    private var isWaitingForRoom = false
+
+    /// Self-heal: recover audio after an interruption, a route or config change, or coming
+    /// back to the foreground, but NOT on every screen change (that churn caused
+    /// intermittent main-thread hangs).
+    func resume(reopen: Bool = false) {
+        wake(reopen: reopen) { $0.isRunning ? $0.restart() : $0.launch() }
+    }
+
+    private func restart() {
         if !engine.isRunning {
             engine.prepare()
             try? engine.start()
         }
-        if engine.isRunning {
-            sfxPool.forEach { if !$0.isPlaying { $0.play() } }
-        }
-        musicPlayer.resume()
+        startPool()
+        makeRoom()
     }
 
-    // MARK: Resilience
+    /// A player may only start while the engine runs, and the engine can stop at any moment.
+    private func startPool() {
+        for node in sfxPool where engine.isRunning && !node.isPlaying { node.play() }
+    }
 
     private func registerObservers() {
         let nc = NotificationCenter.default
-        // The SFX engine stops itself on a route/config change — restart it.
+        // The engine stops itself on a route/config change: restart it.
         nc.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.resume() }
         }
@@ -130,328 +244,72 @@ final class AudioEngine {
         nc.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
             guard let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt,
                   AVAudioSession.InterruptionType(rawValue: raw) == .ended else { return }
-            MainActor.assumeIsolated { self?.resume() }
+            MainActor.assumeIsolated { self?.resume(reopen: true) }
+        }
+        // Another app starts or stops its music while the game is open.
+        nc.addObserver(forName: AVAudioSession.silenceSecondaryAudioHintNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.makeRoom() }
         }
         // Returning to the foreground is a reliable moment to re-check audio.
         nc.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.resume() }
+            MainActor.assumeIsolated { self?.resume(reopen: true) }
         }
         #endif
     }
 
-    // MARK: Playback
+    // MARK: Effects
 
-    /// `step` selects the decode pitch (clamped to the top of the run); ignored by
-    /// every other SFX. Lets a decode chain ascend musically with the combo.
-    func play(_ sfx: SFX, step: Int = 0) {
-        guard isRunning, enabled else { return }
-        let buffer: AVAudioPCMBuffer?
-        if sfx == .decode, !decodeSteps.isEmpty {
-            buffer = decodeSteps[min(max(0, step), decodeSteps.count - 1)]
-        } else {
-            buffer = buffers[sfx]
-        }
-        guard let buffer else { return }
+    /// `step` selects the pitch (clamped to the top) of the sounds that have more than
+    /// one, so a chain climbs the scale. `gain` is relative to how the sound was mixed, `pan`
+    /// runs from -1 (left) to 1.
+    func play(_ sfx: SFX, step: Int = 0, gain: Float = 1, pan: Float = 0) {
+        guard isRunning, engine.isRunning, enabled, let family = buffers[sfx], !family.isEmpty else { return }
         let node = sfxPool[sfxIndex]
         sfxIndex = (sfxIndex + 1) % sfxPool.count
-        node.scheduleBuffer(buffer, at: nil, options: .interrupts, completionHandler: nil)
+        node.volume = gain
+        node.pan = pan
+        var index = step
+        if sfx.takes > 1 {
+            index = ((lastTake[sfx] ?? -1) + 1) % family.count
+            lastTake[sfx] = index
+        }
+        node.scheduleBuffer(family[min(max(0, index), family.count - 1)], at: nil, options: .interrupts, completionHandler: nil)
+        if let duck = sfx.duck { soundtrack.duck(to: duck.depth, release: duck.release) }
     }
 
-    // MARK: Synthesis helpers
-
-    private func buffer(seconds: Double, _ fill: (_ i: Int, _ t: Double) -> Float) -> AVAudioPCMBuffer {
-        let frames = max(1, Int(sampleRate * seconds))
-        let buf = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(frames))!
-        buf.frameLength = AVAudioFrameCount(frames)
-        let ptr = buf.floatChannelData![0]
-        for i in 0..<frames { ptr[i] = fill(i, Double(i) / sampleRate) }
-        return buf
+    /// Where a cell of the board sits between left and right. Not all the way to the sides:
+    /// with headphones on, one empty ear is unpleasant.
+    static func pan(cell: Int, columns: Int) -> Float {
+        columns > 1 ? (Float(cell % columns) / Float(columns - 1) * 2 - 1) * 0.55 : 0
     }
 
-    private func sine(_ f: Double, _ t: Double) -> Double { sin(2 * .pi * f * t) }
-    private func saw(_ f: Double, _ t: Double) -> Double { 2 * ((t * f).truncatingRemainder(dividingBy: 1)) - 1 }
-    private func square(_ f: Double, _ t: Double) -> Double { sine(f, t) >= 0 ? 1 : -1 }
-    private func decayEnv(_ t: Double, _ tau: Double) -> Double { exp(-t / tau) }
-    private func noise() -> Double { Double.random(in: -1...1) }
-    /// Analog-style warmth/limiting.
-    private func softClip(_ x: Double) -> Double { tanh(1.5 * x) }
-    /// Two slightly-detuned saws — the fat "synth stab" core of the dark set.
-    private func detSaw(_ f: Double, _ t: Double, det: Double = 0.006) -> Double {
-        (saw(f * (1 - det), t) + saw(f * (1 + det), t)) * 0.5
-    }
-
-    /// One-pole low-pass with a per-sample cutoff. A *closing* sweep is the
-    /// signature "dark pluck" of the SFX family; an opening one reads as energy
-    /// building. Reference type so render closures can drive it statefully.
-    private final class LowPass {
-        private var y = 0.0
-        private let sr: Double
-        init(sampleRate: Double) { self.sr = sampleRate }
-        func step(_ x: Double, cutoff: Double) -> Double {
-            let a = 1 - exp(-2 * .pi * max(20, cutoff) / sr)
-            y += a * (x - y)
-            return y
+    /// Decode every effect off the main thread. Until a sound is in, it is simply silent.
+    private func loadEffects() {
+        let format = format
+        Task.detached(priority: .userInitiated) {
+            for sfx in SFX.allCases {
+                let family = Loaded((0..<max(sfx.steps, sfx.takes)).compactMap { step in
+                    Self.read(max(sfx.steps, sfx.takes) == 1 ? sfx.rawValue : String(format: "%@_%02d", sfx.rawValue, step), format)
+                })
+                await MainActor.run { AudioEngine.shared.buffers[sfx] = family.buffers }
+            }
         }
     }
 
-    /// A short FM "blip" — a carrier phase-modulated by a sibling oscillator, with a
-    /// quick downward pitch glide. The FM gives a clean metallic/digital timbre
-    /// (on-theme for "decrypting") that's far more musical than a raw chirp.
-    private func fmBlip(_ f: Double, _ t: Double,
-                        glide: Double, index: Double, ratio: Double, decay: Double) -> Double {
-        let fT = f * (1 + glide * decayEnv(t, 0.012))            // pluck: starts sharp, settles
-        let mod = sine(f * ratio, t) * decayEnv(t, decay * 0.6)  // modulator fades faster
-        let carrier = sin(2 * .pi * fT * t + index * mod)
-        return carrier * decayEnv(t, decay)
+    /// Buffers are filled once and never written again, so they may cross threads.
+    private struct Loaded: @unchecked Sendable {
+        let buffers: [AVAudioPCMBuffer]
+        init(_ buffers: [AVAudioPCMBuffer]) { self.buffers = buffers }
     }
 
-    private func buildBuffers() {
-        // Dark-cyberpunk synth family (D24; prototyped as WAVs in the session's
-        // `gb_sfx.py` before this rewrite). Design language: detuned dual-saw
-        // stabs through a CLOSING one-pole low-pass (the "dark pluck"), sub-sine
-        // weight an octave down, tanh soft-clip warmth, dark minor fundamentals
-        // an octave below the old bell set. Noise is only ever a short attack
-        // transient, never the body.
-
-        // Decode hit: a dark "data pulse" rendered up a rising minor run
-        // (A3…D5). The filter opens per step, so a clean chain audibly brightens
-        // as the combo climbs (see `play(_:step:)`).
-        let decodeScale: [Double] = [220, 261.63, 293.66, 329.63, 392, 440, 523.25, 587.33]
-        decodeSteps = decodeScale.enumerated().map { step, f in
-            let lp = LowPass(sampleRate: sampleRate)
-            let baseCut = 700.0 + 350.0 * Double(step)
-            return buffer(seconds: 0.16) { _, t in
-                let x = self.detSaw(f, t) * self.decayEnv(t, 0.055) * 0.55
-                      + self.sine(f / 2, t) * self.decayEnv(t, 0.07) * 0.35
-                      + self.noise() * self.decayEnv(t, 0.004) * 0.25
-                let cut = baseCut * (0.35 + 0.65 * self.decayEnv(t, 0.03))
-                return Float(self.softClip(lp.step(x, cutoff: cut) * 1.6) * 0.6)
-            }
+    private nonisolated static func read(_ name: String, _ format: AVAudioFormat) -> AVAudioPCMBuffer? {
+        guard let url = Bundle.main.url(forResource: name, withExtension: "flac", subdirectory: "Sounds"),
+              let file = try? AVAudioFile(forReading: url), file.processingFormat == format,
+              let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(file.length)),
+              (try? file.read(into: buffer)) != nil else {
+            assertionFailure("Missing or unreadable sound: \(name)")
+            return nil
         }
-        buffers[.decode] = decodeSteps.first    // fallback for step-less callers
-        // Worm decode: a dark upward "slither" — wobbling detuned saw, low-passed.
-        buffers[.decodeWorm] = {
-            let lp = LowPass(sampleRate: sampleRate)
-            return buffer(seconds: 0.18) { _, t in
-                let wob = 1 + 0.06 * self.sine(28, t)                  // alive, squirming
-                let f = (180.0 + 140 * min(1, t / 0.10)) * wob         // dark upward slither
-                let x = self.detSaw(f, t) * self.decayEnv(t, 0.07) * 0.6
-                      + self.noise() * self.decayEnv(t, 0.004) * 0.2
-                let cut = 900 * (0.4 + 0.6 * self.decayEnv(t, 0.05))
-                return Float(self.softClip(lp.step(x, cutoff: cut) * 1.6) * 0.55)
-            }
-        }()
-        // Cache kill: a heavy, dark "haul" — sub drop + low saw stab + FM ping.
-        buffers[.decodeBig] = {
-            let lp = LowPass(sampleRate: sampleRate)
-            return buffer(seconds: 0.26) { _, t in
-                let fsub = 55 + 45 * self.decayEnv(t, 0.05)            // 100 → 55 Hz drop
-                let sub  = self.sine(fsub, t) * self.decayEnv(t, 0.16) * 0.5
-                let stab = self.detSaw(110, t) * self.decayEnv(t, 0.09) * 0.45
-                let ping = self.fmBlip(440, t, glide: 0.05, index: 2.5, ratio: 1.5, decay: 0.05) * 0.15
-                let cut = 1200 * (0.35 + 0.65 * self.decayEnv(t, 0.05))
-                return Float(self.softClip((sub + lp.step(stab, cutoff: cut) + ping) * 1.3) * 0.6)
-            }
-        }()
-        // Armored shell breach (1st tap): a muted, low "crack" that SETS UP the
-        // kill — deliberately darker/duller than `.decodeArmored` so the two taps rise.
-        buffers[.breach] = {
-            let lp = LowPass(sampleRate: sampleRate)
-            return buffer(seconds: 0.10) { _, t in
-                let thunk = self.sine(185 * (1 + 0.3 * self.decayEnv(t, 0.010)), t) * self.decayEnv(t, 0.04) * 0.55
-                let snap  = self.noise() * self.decayEnv(t, 0.012) * 0.35
-                let cut = 2500 * self.decayEnv(t, 0.03) + 300
-                return Float(self.softClip(lp.step(thunk + snap, cutoff: cut) * 1.4) * 0.5)
-            }
-        }()
-        // Armored kill (2nd tap): the dark "unlock" — the filter sweeps OPEN then
-        // shuts (a rising "zhwip"), clearly resolving above the muted breach.
-        buffers[.decodeArmored] = {
-            let lp = LowPass(sampleRate: sampleRate)
-            return buffer(seconds: 0.22) { _, t in
-                let stab = self.detSaw(220, t) * self.decayEnv(t, 0.08) * 0.55
-                let sub  = self.sine(110, t) * self.decayEnv(t, 0.12) * 0.30
-                let tick = self.noise() * self.decayEnv(t, 0.003) * 0.2
-                let cut = 500 + 1700 * min(1, t / 0.06) * self.decayEnv(t, 0.10)
-                return Float(self.softClip(lp.step(stab + tick, cutoff: cut) * 1.6 + sub) * 0.6)
-            }
-        }()
-        // Miss: "access denied" — a dark descending buzz, heavily low-passed.
-        buffers[.miss] = {
-            let lp = LowPass(sampleRate: sampleRate)
-            return buffer(seconds: 0.18) { _, t in
-                let f = 98 * pow(2.0, -t * 2)
-                let x = self.square(f, t) * self.decayEnv(t, 0.07) * 0.30
-                      + self.noise() * self.decayEnv(t, 0.05) * 0.12
-                return Float(self.softClip(lp.step(x, cutoff: 700) * 1.5) * 0.5)
-            }
-        }()
-        // Firewall detonation: sub boom + detuned tritone saw crash (130/184 Hz =
-        // alarm dissonance) + noise blast, all through a slamming-shut filter.
-        buffers[.bomb] = {
-            let lp = LowPass(sampleRate: sampleRate)
-            return buffer(seconds: 0.60) { _, t in
-                let sub   = self.sine(48 + 50 * self.decayEnv(t, 0.12), t) * self.decayEnv(t, 0.32) * 0.5
-                let crash = (self.detSaw(130, t) * 0.35 + self.detSaw(184, t) * 0.25) * self.decayEnv(t, 0.20)
-                let blast = self.noise() * self.decayEnv(t, 0.14) * 0.35
-                let cut = 300 + 2700 * self.decayEnv(t, 0.12)
-                let x = sub + lp.step(crash + blast, cutoff: cut)
-                return Float(self.softClip(x * 1.4) * 0.62 * min(1, t * 80))   // tiny attack
-            }
-        }()
-        // Fever: a dark riser — minor arp (A3 C4 E4 A4) with an OPENING filter and
-        // a swelling sub. Energy building, not a fanfare.
-        buffers[.fever] = {
-            let lp = LowPass(sampleRate: sampleRate)
-            let steps: [Double] = [220, 261.63, 329.63, 440]
-            return buffer(seconds: 0.55) { _, t in
-                let idx = min(steps.count - 1, Int(t / 0.13))
-                let local = t - Double(idx) * 0.13
-                let stab = self.detSaw(steps[idx], t) * self.decayEnv(local, 0.09) * 0.5
-                let sub  = self.sine(110, t) * 0.18 * min(1, t / 0.55)
-                let cut = 600 + 1800 * min(1, t / 0.55)
-                return Float(self.softClip(lp.step(stab, cutoff: cut) * 1.5 + sub) * 0.5)
-            }
-        }()
-        // Game over: a power-down — an accelerating "tape-stop" pitch fall with the
-        // filter dying alongside it (the connection physically winding down).
-        buffers[.gameOver] = {
-            let lp = LowPass(sampleRate: sampleRate)
-            return buffer(seconds: 0.95) { _, t in
-                let f = 196 * pow(2.0, -2.2 * t * t)
-                let x = self.detSaw(f, t) * 0.5 + self.sine(f / 2, t) * 0.3
-                      + self.noise() * self.decayEnv(t, 0.3) * 0.05
-                let cut = 1400 * pow(2.0, -2 * t)
-                return Float(self.softClip(lp.step(x, cutoff: cut) * 1.4) * self.decayEnv(t, 0.50) * 0.55)
-            }
-        }()
-        // Subtle UI blip: a quiet, dark tick.
-        buffers[.uiTap] = {
-            let lp = LowPass(sampleRate: sampleRate)
-            return buffer(seconds: 0.05) { _, t in
-                let x = self.sine(660, t) * self.decayEnv(t, 0.012) * 0.6
-                      + self.noise() * self.decayEnv(t, 0.002) * 0.2
-                return Float(self.softClip(lp.step(x, cutoff: 1800) * 1.4) * 0.30)
-            }
-        }()
-        // Low-RAM warning: two urgent low pulses — a dark "power dying" cue that
-        // cuts under the music without celebrating anything (fires once per dip).
-        buffers[.ramLow] = {
-            let lp = LowPass(sampleRate: sampleRate)
-            return buffer(seconds: 0.22) { _, t in
-                let lt = t < 0.11 ? t : t - 0.11          // pulse at 0 ms and 110 ms
-                let x = self.detSaw(147, t) * self.decayEnv(lt, 0.035) * 0.6
-                      + self.sine(73.5, t) * self.decayEnv(lt, 0.05) * 0.3
-                let cut = 900 * self.decayEnv(lt, 0.04) + 200
-                return Float(self.softClip(lp.step(x, cutoff: cut) * 1.5) * 0.45)
-            }
-        }()
-        // Purchase confirm: "transaction accepted" — two dark stabs a fifth apart
-        // (A3 → E4), weighty rather than bell-bright.
-        buffers[.purchase] = {
-            let lp = LowPass(sampleRate: sampleRate)
-            return buffer(seconds: 0.45) { _, t in
-                var out = 0.0
-                for (f, start) in [(220.0, 0.0), (330.0, 0.18)] where t >= start {
-                    let lt = t - start
-                    out += self.detSaw(f, t) * self.decayEnv(lt, 0.10) * 0.45
-                         + self.sine(f / 2, t) * self.decayEnv(lt, 0.12) * 0.25
-                }
-                let cut = 1500 * (0.4 + 0.6 * self.decayEnv(t.truncatingRemainder(dividingBy: 0.18), 0.06))
-                return Float(self.softClip(lp.step(out, cutoff: cut) * 1.4) * 0.5)
-            }
-        }()
-    }
-}
-
-// MARK: - Music (player-supplied MP3s)
-
-/// Plays the player's own background music from MP3 files bundled in the app's
-/// `Music/` folder. Drop any number of `.mp3` files in there and rebuild — no
-/// code changes needed. On each launch the tracks are shuffled (so a random one
-/// starts), and when a track finishes the next in the shuffled order plays;
-/// after the last, the list reshuffles and continues.
-///
-/// Uses AVAudioPlayer (not the SFX AVAudioEngine) — simplest path for file
-/// playback + a "finished" callback. NSObject for the delegate. Created and used
-/// on the main thread; the finish callback also fires on the main run loop.
-final class MusicPlayer: NSObject, AVAudioPlayerDelegate {
-    private var queue: [URL] = []
-    private var index = 0
-    private var player: AVAudioPlayer?
-    private var enabled = true
-    private var volume: Float = 0.85
-
-    /// Set the music level (0…1); applies live and to future tracks.
-    func setVolume(_ v: Double) {
-        volume = Float(max(0, min(1, v)))
-        player?.volume = volume
-    }
-
-    /// Discover bundled tracks and shuffle them (random first track per launch).
-    func loadTracks() {
-        var urls = Bundle.main.urls(forResourcesWithExtension: "mp3", subdirectory: "Music") ?? []
-        if urls.isEmpty {
-            // Fallback: MP3s added loose to the bundle (not in the Music folder).
-            urls = Bundle.main.urls(forResourcesWithExtension: "mp3", subdirectory: nil) ?? []
-        }
-        queue = urls.shuffled()
-        index = 0
-    }
-
-    func setEnabled(_ on: Bool) {
-        enabled = on
-        if on { play() } else { stop() }
-    }
-
-    /// Start playing if enabled and not already playing.
-    func play() {
-        guard enabled, player == nil else { return }
-        playCurrent()
-    }
-
-    func stop() {
-        player?.stop()
-        player = nil
-    }
-
-    /// Resume after an interruption. Robust against a stale player: `isPlaying` can
-    /// lie (read true after the audio was torn down by a session/engine churn), so we
-    /// force `play()` — a no-op if genuinely playing, a resume if paused — and only if
-    /// that fails do we recreate the player. This is what keeps the music from going
-    /// permanently silent after an interruption.
-    func resume() {
-        guard enabled else { return }
-        if let p = player, p.play() { return }   // (re)started or already playing
-        player = nil                             // dead player → rebuild
-        playCurrent()
-    }
-
-    private func playCurrent(attempts: Int = 0) {
-        // `attempts` guards the retry walk: if every file is unreadable, stop
-        // after one full pass instead of recursing forever (audit C6).
-        guard !queue.isEmpty, attempts < queue.count else { return }
-        if index >= queue.count { queue.shuffle(); index = 0 }   // wrap → reshuffle
-        do {
-            let p = try AVAudioPlayer(contentsOf: queue[index])
-            p.delegate = self
-            p.volume = volume
-            p.prepareToPlay()
-            p.play()
-            player = p
-        } catch {
-            // Skip an unreadable file and try the next (wrapping at the top) —
-            // failing on the *last* track no longer leaves permanent silence.
-            index += 1
-            playCurrent(attempts: attempts + 1)
-        }
-    }
-
-    /// A track finished → advance to the next (reshuffles after the last).
-    func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
-        self.player = nil
-        guard enabled else { return }
-        index += 1
-        playCurrent()
+        return buffer
     }
 }

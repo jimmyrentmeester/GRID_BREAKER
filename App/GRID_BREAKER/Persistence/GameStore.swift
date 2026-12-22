@@ -17,11 +17,13 @@ final class GameStore {
     init(config: GameConfig = .default, defaults: UserDefaults = .standard) {
         self.config = config
         self.defaults = defaults
-        if let data = defaults.data(forKey: key),
-           let decoded = try? JSONDecoder().decode(SaveData.self, from: data) {
+        let data = defaults.data(forKey: key)
+        if let data, let decoded = try? JSONDecoder().decode(SaveData.self, from: data) {
             self.save = decoded
         } else {
             self.save = .empty
+            // Not even readable as a save: keep the bytes, the next write replaces the original.
+            if let data { defaults.set(data, forKey: key + ".damaged") }
         }
     }
 
@@ -64,6 +66,26 @@ final class GameStore {
         persist()
     }
 
+    var shuffleTracks: Bool { save.shuffleTracks }
+    func setShuffleTracks(_ on: Bool) {
+        save.shuffleTracks = on
+        persist()
+    }
+
+    func playlist(seed: UInt64, turn: Int) -> MusicPlaylist {
+        MusicPlaylist(off: save.tracksOff, shuffled: save.shuffleTracks, seed: seed, turn: turn)
+    }
+    func isTrackOn(_ track: MusicSector) -> Bool { playlist(seed: 0, turn: 0).tracks.contains(track) }
+    /// Returns false when nothing changed: the last track stays on.
+    func setTrack(_ track: MusicSector, on: Bool) -> Bool {
+        var tracks = Set(playlist(seed: 0, turn: 0).tracks)
+        if on { tracks.insert(track) } else { tracks.remove(track) }
+        guard !tracks.isEmpty else { return false }
+        save.tracksOff = MusicSector.allCases.filter { !tracks.contains($0) }.map(\.rawValue)
+        persist()
+        return true
+    }
+
     var tutorialSeen: Bool { save.tutorialSeen }
     /// Whether the one-time starter Credits have been granted — also the reliable
     /// "this is a brand-new player" flag the launch flow keys off.
@@ -100,6 +122,8 @@ final class GameStore {
         fresh.hapticsEnabled = save.hapticsEnabled
         fresh.musicVolume = save.musicVolume
         fresh.sfxVolume = save.sfxVolume
+        fresh.tracksOff = save.tracksOff
+        fresh.shuffleTracks = save.shuffleTracks
         fresh.tutorialSeen = save.tutorialSeen
         // Onboarding state isn't "gameplay progress" — keep it so we don't re-grant CR.
         fresh.starterCreditsGranted = save.starterCreditsGranted
@@ -114,8 +138,8 @@ final class GameStore {
 
     // MARK: Prestige cosmetics (earn-only — Cosmetics 2.0)
 
-    /// Total campaign stars earned across all cores (0…48).
-    var totalStars: Int { save.campaignStars.reduce(0, +) }
+    /// Campaign stars (0…48). Stars from the tap campaign of before count if they were more.
+    var totalStars: Int { max(save.campaignStars.reduce(0, +), save.takedown.totalStars) }
     /// The last *counted* Daily-Hack streak, regardless of whether it has lapsed
     /// since — prestige grants are permanent, so "reached 7 at some point" counts.
     var lastDailyStreak: Int { save.dailyStreak }
@@ -209,39 +233,36 @@ final class GameStore {
 
     // MARK: Campaign
 
-    var campaignProgress: Int { save.campaignProgress }
-    /// Core 1 is always open; core N opens once the previous is cleared.
-    func isUnlocked(_ core: DataCore) -> Bool { core.id <= save.campaignProgress + 1 }
-    func isCleared(_ core: DataCore) -> Bool { core.id <= save.campaignProgress }
-    /// Best score ever decoded on this core (0 = never attempted).
-    func bestScore(for core: DataCore) -> Int {
-        let idx = core.id - 1
-        return idx >= 0 && idx < save.campaignBests.count ? save.campaignBests[idx] : 0
-    }
+    var campaign: TakedownSave { save.takedown }
+    /// Jobs done. Progress in the tap campaign of before counts if it was further.
+    var campaignProgress: Int { max(save.campaignProgress, save.takedown.finished) }
 
-    /// Best star rating (0–3) earned on this core.
-    func stars(for core: DataCore) -> Int {
-        let idx = core.id - 1
-        return idx >= 0 && idx < save.campaignStars.count ? save.campaignStars[idx] : 0
-    }
-
-    /// Record a campaign attempt: always pay Credits for the decodes (shared
-    /// economy → progress never fully stalls), track the per-core best score + best
-    /// stars, and advance the campaign if this win cleared the next locked core.
-    /// Returns Credits earned.
-    @discardableResult
-    func recordCore(_ core: DataCore, won: Bool, score: Int, stars: Int = 0, on date: Date) -> Int {
-        let earned = salvaged(forScore: score)
-        save.cyberdeck.credits += earned
-        while save.campaignBests.count < core.id { save.campaignBests.append(0) }
-        save.campaignBests[core.id - 1] = max(save.campaignBests[core.id - 1], score)
-        while save.campaignStars.count < core.id { save.campaignStars.append(0) }
-        save.campaignStars[core.id - 1] = max(save.campaignStars[core.id - 1], stars)
-        if won && core.id == save.campaignProgress + 1 {
-            save.campaignProgress = core.id
-        }
+    /// Call when a job starts, so that the next offer of exploits is a new one.
+    func startJob() {
+        save.takedown.attempts += 1
         persist()
-        return earned
+    }
+
+    /// Banks a finished job, won or lost, and pays for what got done.
+    func recordJob(_ result: JobResult) -> (first: Bool, credits: Int) {
+        let job = result.job, before = save.takedown.stars(job)
+        let first = save.takedown.bank(job, stars: result.stars, fullAlert: result.fullAlert)
+        let base = job.credits(progress: result.progress, newStars: max(0, result.stars - before))
+        let earned = Int((base * (1 + config.salvageBonusPerLevel * Double(save.cyberdeck.salvageLevel))).rounded())
+        save.cyberdeck.credits += earned
+        persist()
+        return (first, earned)
+    }
+
+    func keepLoot(_ exploit: BreachExploit, in corp: Corp) {
+        save.takedown.keep(exploit, in: corp)
+        persist()
+    }
+
+    /// nil leaves every stolen weapon at home.
+    func carry(_ weapon: StolenWeapon?) {
+        save.takedown.weapon = weapon
+        persist()
     }
 
     /// Credits a final score awards, after the Salvage-Protocol bonus.
@@ -276,6 +297,36 @@ final class GameStore {
     func recordProtocolRun(score: Int) -> Int {
         let earned = salvaged(forScore: score)
         save.cyberdeck.credits += earned
+        persist()
+        return earned
+    }
+
+    // MARK: BREACH
+
+    var breachBestScore: Int { save.breachBestScore }
+    var breachBestLayer: Int { save.breachBestLayer }
+    var breachSeenKinds: Set<BreachKind> { Set(save.breachSeenKinds.compactMap(BreachKind.init)) }
+
+    func teach(_ lesson: String) {
+        guard save.takedown.taught.insert(lesson).inserted else { return }
+        persist()
+    }
+
+    func meetBreachKind(_ kind: BreachKind) {
+        guard !save.breachSeenKinds.contains(kind.rawValue) else { return }
+        save.breachSeenKinds.append(kind.rawValue)
+        persist()
+    }
+
+    /// Record a finished BREACH run. Its scores run far higher than Endless, so they pay
+    /// on their own curve and stay off the Endless leaderboard. Returns Credits earned.
+    @discardableResult
+    func recordBreach(score: Int, layer: Int) -> Int {
+        let bonus = GameConfig().salvageBonusPerLevel * Double(save.cyberdeck.salvageLevel)
+        let earned = Int((BreachConfig().credits(forScore: score) * (1 + bonus)).rounded())
+        save.cyberdeck.credits += earned
+        save.breachBestScore = max(save.breachBestScore, score)
+        save.breachBestLayer = max(save.breachBestLayer, layer)
         persist()
         return earned
     }

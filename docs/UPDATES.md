@@ -2,6 +2,26 @@
 
 Short, human-readable changelog (newest first).
 
+## 2.0 — BREACH (in development)
+- **BREACH**, a new mode: draw one line through the daemons, let go and break the core. Dive deeper,
+  and install a new exploit after every layer.
+- **Slow motion** when a trace is about to hit your line, when a core shatters, and when your RAM is nearly gone.
+- Every kind of daemon has its own shape, movement and way of breaking, and is introduced the first time you meet it.
+- **A new outrun synth soundtrack that plays along**, with a fat, swinging bass and heavy drums. Longer lines and deeper layers bring in more of the music, Fever opens
+  everything, bosses have their own track, and slow motion slows the music too. The four tracks take turns; shuffle them or
+  switch them on and off in Settings.
+- **New sound effects**, lasers, synth toms and gated drums, played on the same synths as the music. They come from their
+  place on the board, and the Warden gets an entrance.
+- Listening to your own music or a podcast? The soundtrack steps aside, the effects stay.
+- **A whole new look.** Everything now happens inside a live 3D tunnel, on the full resolution of your screen.
+- **A new campaign: Takedown.** Four megacorps, each with three jobs and a boss. Every job plays by its own rule and
+  takes away one of the boss's defences. Keep an exploit from every job, and a weapon from every boss you beat.
+  Everything you unlocked with the old campaign stays yours.
+- Endless, Daily Hack and Protocol play in that same world, with the rules you know.
+- New menus, a new Codex, and a hands-on tutorial in Settings ▸ How to play.
+- A new app icon: a core split by your line, with its own dark and tinted versions.
+- Bug fixes: safer saves, an honest countdown and pause, correct points per tap, and tidier screens on iPhone SE and iPad.
+
 ## 1.2 — PROTOCOL mode, Codex, iPad fullscreen & fixes (2026-06-22)
 
 ### PROTOCOL — new mode
