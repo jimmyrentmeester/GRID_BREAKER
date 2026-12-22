@@ -50,7 +50,7 @@ struct CampaignView: View {
                     .transition(.opacity)
             } else {
                 NeonBackdrop(coreHeight: 0.31, showsCore: false, place: place, palette: NeonTheme.current.id,
-                             calm: reduceMotion, corp: corp, props: props)
+                             corp: corp, props: props, calm: reduceMotion)
                     .ignoresSafeArea()
                     .accessibilityHidden(true)
                 pages
@@ -79,6 +79,8 @@ struct CampaignView: View {
                          onStart: { start(job) }, onBack: { tap(); go(.corp(job.corp)) })
                 .id(job.id)
                 .transition(.opacity)
+        case .fight:
+            EmptyView()     // body draws the fight itself, on a stage of its own
         case let .result(result):
             ResultPage(result: result, reward: reward, save: store.campaign,
                        onKeep: { exploit in
@@ -155,7 +157,7 @@ private struct Spot: View {
 
 extension TakedownJob {
     /// The piece that stands for the rule.
-    fileprivate var icon: StageProp.Kind {
+    @MainActor fileprivate var icon: StageProp.Kind {
         let colors = BreachScene.Colors.equipped()
         switch rule {
         case .courier:           return .piece(.cache, BreachScene.Colors.packet)
