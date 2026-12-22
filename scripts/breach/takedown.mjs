@@ -6,17 +6,19 @@ import {Breach,CFG,EXPLOITS,EXPLOIT_IDS,RNG} from './engine.mjs';
 const FOREVER=1e9;
 // Everything a rule adds to a board: values for its own pieces, and no surprise lanes.
 // Jobs are short, so the clock is kinder than in a BREACH run.
-const BASE={...CFG,ramBase:24,drain:.72,sweepFrom:99,pts:{...CFG.pts,src:0,dst:0,seg:15}};
+const BASE={...CFG,ramBase:24,drain:.72,sweepFrom:99,pts:{...CFG.pts,src:0,dst:0,seg:15,key:20,bar:20,ice:0}};
 
 export const CORPS=[
  {id:'halcyon',name:'HALCYON',trade:'Surveillance',line:'They watch nine billion people. Go look back.',boss:'ARGUS',weapon:'overseer'},
  {id:'helix',name:'HELIX',trade:'Living code',line:'Their security has a pulse. And an appetite.',boss:'HYDRA',weapon:'fang'},
- {id:'aurum',name:'AURUM',trade:'Private banking',line:'Every vault opens for the right pattern.',boss:'MIDAS',weapon:null},
- {id:'kryos',name:'KRYOS',trade:'Cold storage',line:'Whole cities on ice. Bring heat.',boss:'ZERO',weapon:null}];
+ {id:'aurum',name:'AURUM',trade:'Private banking',line:'Every vault opens for the right pattern.',boss:'MIDAS',weapon:'touch'},
+ {id:'kryos',name:'KRYOS',trade:'Cold storage',line:'Whole cities on ice. Bring heat.',boss:'ZERO',weapon:'stasis'}];
 
 export const WEAPONS={
  overseer:{name:'OVERSEER',from:'ARGUS',detail:'At 5 links the world slows down for a moment.'},
- fang:{name:'HYDRA FANG',from:'HYDRA',detail:'Lines of 4 or more bite two extra daemons.'}};
+ fang:{name:'HYDRA FANG',from:'HYDRA',detail:'Lines of 4 or more bite two extra daemons.'},
+ touch:{name:'GOLDEN TOUCH',from:'MIDAS',detail:'The first daemon of every line turns to gold and pays 1 second of RAM.'},
+ stasis:{name:'STASIS',from:'ZERO',detail:'Once per fight, a cut freezes and your line survives.'}};
 
 // `off` names the boss defence that a job takes down.
 export const JOBS=[
@@ -26,7 +28,7 @@ export const JOBS=[
  {id:2,corp:'halcyon',name:'TUMBLERS',rule:'tumbler',cols:4,tier:2,goal:8,unit:'tumblers',par:32,
   verb:'Let go at exactly the number in the lock.',detail:'A closed loop opens any number.',
   off:'shield',cfg:{firewallChance:.05}},
- {id:3,corp:'halcyon',name:'SEARCHLIGHT',rule:'lights',cols:5,tier:2,goal:1500,unit:'damage',par:34,
+ {id:3,corp:'halcyon',name:'SEARCHLIGHT',rule:'lights',cols:5,tier:2,goal:1300,unit:'damage',par:34,
   verb:'Keep your fingertip out of the light.',detail:'Daemons caught in the light hit twice as hard.',
   off:'secondEye',cfg:{firewallChance:.03}},
  {id:4,corp:'halcyon',name:'ARGUS',rule:'argus',boss:true,cols:5,tier:3,goal:3200,unit:'damage',par:60,
@@ -37,11 +39,33 @@ export const JOBS=[
  {id:6,corp:'helix',name:'THE NEST',rule:'dark',cols:5,tier:2,goal:1500,unit:'damage',par:34,
   verb:'No lights. Your line is the lamp.',detail:'A pulse shows the whole floor every few seconds.',
   off:'dark',cfg:{firewallChance:.10,firewallLife:5.5}},
- {id:7,corp:'helix',name:'BROOD',rule:'brood',cols:5,tier:2,goal:100,unit:'segments',par:32,
+ {id:7,corp:'helix',name:'BROOD',rule:'brood',cols:5,tier:2,goal:150,unit:'segments',par:28,
   verb:'Start at the bright tail and follow the body.',detail:'Take a whole hatchling in one line and it counts double.',
   off:'brood',cfg:{firewallChance:.03,armored:0}},
  {id:8,corp:'helix',name:'HYDRA',rule:'hydra',boss:true,cols:5,tier:3,goal:5000,unit:'damage',par:50,
-  verb:'Strip the body from the tail, then hit the heart.',detail:'Never touch the head.',cfg:{firewallChance:0,armored:0,targetBase:6}}];
+  verb:'Strip the body from the tail, then hit the heart.',detail:'Never touch the head.',cfg:{firewallChance:0,armored:0,targetBase:6}},
+ {id:9,corp:'aurum',name:'COMBINATION',rule:'pattern',cols:4,tier:2,goal:36,unit:'keys',par:38,
+  verb:'Watch the keys light up, then draw them in that order.',detail:'The order hides. A wrong key costs a second and shows it again.',
+  off:'hidden',cfg:{firewallChance:.03,armored:0,targetBase:4}},
+ {id:10,corp:'aurum',name:'INTEREST',rule:'interest',cols:5,tier:2,goal:150,unit:'gold',par:40,
+  verb:'Bars grow until they are gone. Cash in late.',detail:'Three bars in one line count double.',
+  off:'interest',cfg:{firewallChance:.07,armored:0,cache:0,targetBase:4}},
+ {id:11,corp:'aurum',name:'TRIPWIRE',rule:'tripwire',cols:5,tier:2,goal:2400,unit:'damage',par:28,
+  verb:'Let go just before a tripwire fires through your line.',detail:'Playing it safe hardly leaves a scratch.',
+  off:'tripwires',cfg:{firewallChance:.02,clutchWindow:.6,sweepWarn:1.4}},
+ {id:12,corp:'aurum',name:'MIDAS',rule:'midas',boss:true,cols:5,tier:3,goal:3200,unit:'damage',par:48,
+  verb:'Draw the combination, then empty the vault.',detail:'While it stands open, everything turns to gold.',cfg:{firewallChance:.03,armored:0}},
+ {id:13,corp:'kryos',name:'THAW',rule:'thaw',cols:5,tier:2,goal:36,unit:'blocks',par:38,
+  verb:'Set lines off beside the ice.',detail:'It takes two blasts. Lines of 5 or more melt it at once.',
+  off:'armour',cfg:{firewallChance:.02,armored:0,targetBase:7}},
+ {id:14,corp:'kryos',name:'DRIFT',rule:'drift',cols:5,tier:2,goal:1500,unit:'damage',par:40,
+  verb:'The floor slides. Catch what comes past.',detail:'A row you hold stands still.',
+  off:'drift',cfg:{firewallChance:.07}},
+ {id:15,corp:'kryos',name:'COLD SNAP',rule:'snap',cols:5,tier:2,goal:1500,unit:'damage',par:32,
+  verb:'When it freezes, hold still.',detail:'A line that sits out a freeze counts double.',
+  off:'snaps',cfg:{firewallChance:.04}},
+ {id:16,corp:'kryos',name:'ZERO',rule:'zero',boss:true,cols:5,tier:3,goal:4500,unit:'damage',par:50,
+  verb:'Keep hitting it. Every hit burns hotter.',detail:'Leave it alone and it cools down and heals.',cfg:{firewallChance:.04}}];
 
 export const DEFENCES={
  unblinking:{name:'Never blinks',down:'It blinks now. Blinks take double damage.'},
@@ -49,7 +73,13 @@ export const DEFENCES={
  secondEye:{name:'Second eye',down:'One eye left.'},
  venom:{name:'Venom trail',down:'It no longer leaves firewalls behind.'},
  dark:{name:'Fights in the dark',down:'The lights stay on.'},
- brood:{name:'Calls its brood',down:'It fights alone.'}};
+ brood:{name:'Calls its brood',down:'It fights alone.'},
+ hidden:{name:'Hidden combination',down:'Its combination stays in view.'},
+ interest:{name:'Compound interest',down:'It no longer heals behind closed doors.'},
+ tripwires:{name:'Tripwires',down:'The tripwires are gone.'},
+ armour:{name:'Ice armour',down:'No more ice to soak up your hits.'},
+ drift:{name:'Sliding floor',down:'The floor stands still.'},
+ snaps:{name:'Cold snaps',down:'It can no longer freeze you.'}};
 
 export const job=id=>JOBS.find(j=>j.id===id);
 export const bossOf=corp=>JOBS.find(j=>j.corp===corp&&j.boss);
@@ -70,7 +100,7 @@ export class Takedown extends Breach{
   this.job=j;this.weapon=weapon;this.up=new Set(defences);this.ex={...ex};
   this.ramMax+=5*this.lv('buffer');this.ram=this.ramMax;
   this.layer=j.tier;this.cols=j.cols;this.cool=new Array(this.cells).fill(0);this.ghosts=this.lv('ghost');
-  this.coreMax=this.core=j.goal;this.focus=0;this.rule=RULES[j.rule](this)}
+  this.coreMax=this.core=j.goal;this.focus=0;this.stasis=weapon==='stasis';this.rule=RULES[j.rule](this)}
  get isBoss(){return !!this.job?.boss}
  // pieces that belong to the rule do not count as daemons, so the board stays equally full
  target(){return super.target()+this.nodes.filter(n=>n.fixed&&n.kind!=='firewall').length}
@@ -87,15 +117,23 @@ export class Takedown extends Breach{
   if(this.slowed()){this.focus+=dt*.35;dt*=.35}
   const ev=super.tick(dt);if(this.phase==='play'&&this.rule.tick)ev.push(...this.rule.tick(dt),...this.checkRAM());return ev}
  enter(cell){const n=this.at(cell),own=n&&this.rule.enter?this.rule.enter(n,cell):null;return own??super.enter(cell)}
+ /** One link, without asking the rule. */
+ link(cell){return super.enter(cell)}
+ cut(why,cell){if(!this.stasis)return super.cut(why,cell);this.stasis=false;return[{t:'stasis',cell}]}
+ /** The line falls apart, but nobody caught you: no cost. */
+ drop(){for(const id of this.chain)this.node(id).linked=false;this.chain=[];this.holding=false}
  resolve(circuit){const before=this.rule.before?.(circuit)??[];if(!this.chain.length){this.holding=false;return before}
   const fork=this.ex.fork,hit=this.chain.map(id=>this.node(id));
   if(this.weapon==='fang'&&hit.length>=4)this.ex.fork=(fork||0)+2;
+  const gild=this.weapon==='touch'&&hit[0].kind==='daemon';if(gild){hit[0].kind='cache';this.ram=Math.min(this.ramMax,this.ram+1)}
   const left=this.core;this.core=FOREVER;const ev=this.shelter(()=>super.resolve(circuit));this.core=left;
   if(fork===undefined)delete this.ex.fork;else this.ex.fork=fork;
   const d=ev[0],r=this.rule.hit(d,hit);d.gain=Math.max(0,Math.min(this.core,Math.round(r.gain)));d.note=r.note;d.good=r.good??d.gain>0;
   this.core-=d.gain;ev.push(...(r.ev??[]));
   if(this.core<=0){this.core=0;this.phase='breach';this.phaseT=0;this.nodes=[];this.sweeps=[];ev.push({t:'breach'})}
   return[...before,...ev]}
+ /** A random cell with nothing on it, or -1. */
+ vacant(){const free=[];for(let i=0;i<this.cells;i++)if(!this.at(i))free.push(i);return free.length?free[this.rng.int(free.length)]:-1}
  sweep(axis,index){this.sweeps.push({axis,index,t:0,fired:false});return{t:'sweepWarn',axis,index}}
 }
 
@@ -145,6 +183,67 @@ class Snakes{
   for(const s of this.list){const n=s.ids.filter(id=>gone.has(id)).length;if(!n)continue;s.ids=s.ids.filter(id=>!gone.has(id));out.push({s,taken:n,dead:!s.ids.length,whole:n===s.len})}
   for(const o of out)if(o.dead){const h=o.s.head&&this.g.node(o.s.head);if(h)this.g.nodes.splice(this.g.nodes.indexOf(h),1)}
   this.list=this.list.filter(s=>s.ids.length);return out}
+}
+
+/** Keys that must be drawn in the order they lit up. */
+class Lock{
+ constructor(g,hide){this.g=g;this.hide=hide;this.ids=[];this.t=0;this.pace=.34}
+ get lit(){return this.t>=0?Math.min(this.ids.length,1+Math.floor(this.t/this.pace)):0}
+ get shown(){return !this.hide||this.t<this.pace*this.ids.length+.7}
+ get next(){return this.ids.filter(id=>this.g.node(id).linked).length}
+ deal(len){const g=this.g;for(const id of this.ids){const n=g.node(id);if(n)g.clear(n.cell)}this.ids=[];this.t=-.35;
+  for(let tries=0;tries<60;tries++){const path=[g.rng.int(g.cells)];
+   while(path.length<len){const o=[];for(let i=0;i<g.cells;i++)if(g.near(path[path.length-1],i)&&!path.includes(i))o.push(i);if(!o.length)break;path.push(o[g.rng.int(o.length)])}
+   if(path.length===len){this.ids=path.map(c=>g.piece(c,'key').id);return}}}
+ replay(){this.t=-.2}
+ enter(n){if(n.kind!=='key'||n.linked)return null;const g=this.g,at=this.next;
+  if(this.ids[at]!==n.id){g.drop();g.ram-=1;this.replay();return[{t:'wrong',cell:n.cell}]}
+  const ev=g.link(n.cell);return at===this.ids.length-1?[...ev,...g.resolve(false)]:ev}
+ /** Letting go halfway leaves the keys where they are and shows them again. */
+ before(){const g=this.g,k=this.next;if(!k||k===this.ids.length)return[];for(const id of this.ids)g.node(id).linked=false;g.chain=g.chain.filter(id=>!this.ids.includes(id));this.replay();return[{t:'wrong',cell:-1}]}
+ opened(nodes){const n=nodes.filter(m=>m.kind==='key').length;if(!n)return 0;this.ids=[];return n}
+ tick(dt){const a=this.lit;this.t+=dt;const b=this.lit;return b>a?[{t:'show',i:b,cell:this.g.node(this.ids[b-1]).cell}]:[]}
+}
+
+/** Traces that aim at your line, or at random when there is none. */
+class Wires{
+ constructor(g,every){this.g=g;this.every=every;this.t=0}
+ tick(dt){const g=this.g;if(g.fever>0)return[];this.t+=dt;if(this.t<this.every)return[];this.t=0;const axis=g.rng.int(2);
+  const cell=g.chain.length?g.node(g.chain[g.rng.int(g.chain.length)]).cell:g.rng.int(g.cells);return[g.sweep(axis,axis===0?Math.floor(cell/g.cols):cell%g.cols)]}
+}
+
+/** Blocks that fill the floor and only break from a blast beside them. */
+class Ice{
+ constructor(g,every,limit){this.g=g;this.every=every;this.limit=limit;this.t=0}
+ all(){return this.g.nodes.filter(n=>n.kind==='ice')}
+ get count(){return this.all().length}
+ add(){const c=this.g.vacant();if(c<0)return[];this.g.piece(c,'ice',{hp:2});return[{t:'freeze',cell:c}]}
+ enter(n){return n.kind==='ice'?[]:null}
+ tick(dt){const g=this.g;this.t+=dt;if(this.t<this.every)return[];this.t=0;if(this.count<this.limit)return this.add();
+  const cells=this.all().map(n=>n.cell);g.nodes=g.nodes.filter(n=>n.kind!=='ice');g.ram-=6;return[...(g.chain.length?g.cut('overrun',null):[]),{t:'overrun',cells}]}
+ blast(d){const g=this.g,ev=[];let gone=0,hurt=0;for(const n of this.all())if(d.cells.some(c=>g.near(c,n.cell))){n.hp-=d.n>=5?2:1;if(n.hp<=0){gone++;g.clear(n.cell);ev.push({t:'melt',cell:n.cell})}else{hurt++;ev.push({t:'chip',cell:n.cell})}}return{gone,hurt,ev}}
+}
+
+/** Rows that slide one cell at a time, neighbours in opposite directions. A held row stays put. */
+class Floor{
+ constructor(g,every){this.g=g;this.every=every;this.t=0;this.dir=g.rng.int(2)}
+ way(row){return(row+this.dir)%2===0?1:-1}
+ tick(dt){const g=this.g,n=g.cols;this.t+=dt;if(this.t<this.every)return[];this.t=0;const held=new Set(g.chain.map(id=>Math.floor(g.node(id).cell/n)));
+  for(const m of g.nodes){const row=Math.floor(m.cell/n);if(!held.has(row))m.cell=row*n+(m.cell%n+this.way(row)+n)%n}
+  return[{t:'drift'}]}
+}
+
+/** Freezes that punish any movement of a held line. */
+class Cold{
+ constructor(g,every){this.g=g;this.every=every;this.t=0;this.state='calm';this.from=null;this.mult=1}
+ take(){const m=this.mult;this.mult=1;return m}
+ tick(dt){const g=this.g,live=g.holding&&g.chain.length>0;this.t+=dt;if(!live){this.mult=1;this.from=null}
+  if(this.state==='calm'){if(this.t<this.every)return[];this.t=0;this.state='warn';return[{t:'chill'}]}
+  if(this.state==='warn'){if(this.t<1)return[];this.t=0;this.state='frozen';this.from=live?{...g.finger}:null;return[{t:'snap'}]}
+  for(const n of g.nodes)if(!n.fixed)n.life+=dt; // nothing ages while it is frozen
+  if(live&&!this.from)this.from={...g.finger};
+  if(live&&dist(this.from.x,this.from.y,g.finger.x,g.finger.y)>.35){this.from={...g.finger};return g.cut('cold',null)}
+  if(this.t<1.2)return[];this.t=0;this.state='calm';if(live)this.mult=Math.min(4,this.mult*2);return[{t:'release',held:live}]}
 }
 
 // ---------- one rule per job ----------
@@ -216,5 +315,46 @@ const RULES={
    hit(d,nodes){const r=S.settle(nodes),cut=r.find(o=>o.s===main);
     if(cut?.dead){main=null;open=7;return{gain:d.dmg,note:'',ev:[{t:'expose',round}]}}
     if(open>0)return{gain:d.dmg*2,note:'HEART HIT ×2'};
-    return{gain:0,note:r.length?'-'+r.reduce((a,o)=>a+o.taken,0)+' SEGMENTS':'ARMOURED',good:r.length>0}}}}
+    return{gain:0,note:r.length?'-'+r.reduce((a,o)=>a+o.taken,0)+' SEGMENTS':'ARMOURED',good:r.length>0}}}},
+
+ pattern(g){const wave=[3,3,4,4,5,5,6];let i=0;const K=new Lock(g,true);K.deal(wave[0]);
+  return{lock:K,enter:n=>K.enter(n),before:()=>K.before(),tick:dt=>K.tick(dt),
+   hit(d,nodes){const n=K.opened(nodes);if(!n)return{gain:0,note:'',good:false};i++;g.ram=Math.min(g.ramMax,g.ram+2);K.deal(wave[Math.min(i,wave.length-1)]);return{gain:n,note:'OPEN +'+n,ev:[{t:'click',i}]}}}},
+
+ interest(g){let t=.5;const top=8,step=.55;const bars=()=>g.nodes.filter(n=>n.kind==='bar');
+  return{top,tick(dt){const ev=[];t+=dt;
+    for(const b of bars()){if(b.linked)continue;b.t+=dt;b.v=Math.min(top,1+Math.floor(b.t/step));if(b.t>=step*(top+1)){g.clear(b.cell);ev.push({t:'fade',cell:b.cell,kind:'bar'})}}
+    if(t>=.75&&bars().length<6){t=0;const c=g.vacant();if(c>=0){g.piece(c,'bar',{v:1,t:0});ev.push({t:'spawn',cell:c,kind:'bar'})}}return ev},
+   hit(d,nodes){const b=nodes.filter(n=>n.kind==='bar'),sum=b.reduce((a,n)=>a+n.v,0),two=b.length>=3?2:1;return{gain:sum*two,note:sum?'+'+sum*two+' GOLD':'NO GOLD',good:sum>0}}}},
+
+ tripwire(g){const W=new Wires(g,2.1);return{tick:dt=>W.tick(dt),hit:d=>d.clutch?(g.ram=Math.min(g.ramMax,g.ram+1),{gain:d.dmg*1.6,note:'JUST IN TIME'}):{gain:d.dmg*.2,note:'TOO SAFE',good:false}}},
+
+ midas(g){const up=g.up,K=new Lock(g,up.has('hidden')),W=new Wires(g,4.2),usual=g.c.cache;let open=0,stage=0;K.deal(4);
+  return{lock:K,get open(){return open},get stage(){return stage},enter:n=>K.enter(n),before:()=>K.before(),
+   tick(dt){const ev=[];
+    if(open>0){open-=dt;if(open<=0){open=0;g.c.cache=usual;K.deal(4+stage);ev.push({t:'shut'})}}
+    else{ev.push(...K.tick(dt));if(up.has('interest'))g.core=Math.min(g.coreMax,g.core+g.coreMax*.006*dt)}
+    if(up.has('tripwires'))ev.push(...W.tick(dt));return ev},
+   hit(d,nodes){if(K.opened(nodes)){open=7.5;g.c.cache=.45;for(const n of g.nodes)if(n.kind==='daemon'&&!n.linked)n.kind='cache';return{gain:d.dmg,note:'',ev:[{t:'vault'}]}}
+    if(open<=0)return{gain:0,note:'LOCKED',good:false};
+    const left=g.core-d.dmg,next=left<g.coreMax*.33?2:left<g.coreMax*.66?1:0,ev=[];if(next>stage&&left>0){stage=next;g.ram=Math.min(g.ramMax,g.ram+4);ev.push({t:'stage',stage})}
+    return{gain:d.dmg,note:'',ev}}}},
+
+ thaw(g){const I=new Ice(g,.95,13);I.add();I.add();I.add();return{ice:I,enter:n=>I.enter(n),tick:dt=>I.tick(dt),
+   hit(d){const r=I.blast(d);return{gain:r.gone,note:r.gone?r.gone+' MELTED':r.hurt?'CRACKED':'NO ICE NEAR',good:r.gone+r.hurt>0,ev:r.ev}}}},
+
+ drift(g){const F=new Floor(g,1.15);return{floor:F,tick:dt=>F.tick(dt),hit:d=>({gain:d.dmg})}},
+
+ snap(g){const C=new Cold(g,3.4);return{cold:C,tick:dt=>C.tick(dt),hit(d){const m=C.take();return{gain:d.dmg*m,note:m>1?'FROZEN SOLID \u00d7'+m:''}}}},
+
+ zero(g){const up=g.up,I=new Ice(g,2.1,9),F=new Floor(g,2.2),C=new Cold(g,6),W=new Wires(g,4.6);let heat=0,t=0,stage=0;const hold=()=>4.6-.5*stage;
+  return{ice:up.has('armour')?I:null,floor:up.has('drift')?F:null,cold:up.has('snaps')?C:null,get heat(){return heat},get warm(){return heat?1-t/hold():0},get stage(){return stage},get power(){return 1+.5*heat},
+   enter:n=>I.enter(n),
+   tick(dt){const ev=[];t+=dt;if(heat>0&&t>=hold()){t=0;heat--;ev.push({t:'cool',heat})}
+    if(!heat&&t>2)g.core=Math.min(g.coreMax,g.core+g.coreMax*.008*dt);
+    if(up.has('armour'))ev.push(...I.tick(dt));if(up.has('drift'))ev.push(...F.tick(dt));if(up.has('snaps'))ev.push(...C.tick(dt));if(stage>0)ev.push(...W.tick(dt));return ev},
+   hit(d){const r=up.has('armour')?I.blast(d):{ev:[]},soak=Math.max(.4,1-.1*I.count),m=C.take(),gain=d.dmg*(1+.5*heat)*soak*m,left=g.core-gain,next=left<g.coreMax*.33?2:left<g.coreMax*.66?1:0,ev=[...r.ev];
+    if(d.n>=3){heat=Math.min(4,heat+1);t=0;ev.push({t:'burn',heat})}
+    if(next>stage&&left>0){stage=next;g.ram=Math.min(g.ramMax,g.ram+4);ev.push({t:'stage',stage})}
+    return{gain,note:soak<1?'ICE SOAKS '+Math.round(100-soak*100)+'%':m>1?'FROZEN SOLID \u00d7'+m:'',ev}}}}
 };

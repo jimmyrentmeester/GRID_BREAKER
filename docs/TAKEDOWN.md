@@ -1,6 +1,7 @@
-# TAKEDOWN: a campaign for BREACH (proposal, 2026-12-22)
+# TAKEDOWN: the campaign for BREACH (2026-12-22)
 
-Status: playable web prototype with two of four corps. Nothing in the app has changed yet.
+Status: all four corps are playable in the web version. Jimmy liked the first two (2026-12-22); the
+app port is next. Nothing in the app has changed yet.
 
 ## Why
 The 16 cores all ask the same thing: reach a number before the clock runs out. They also still use
@@ -23,8 +24,12 @@ the one verb BREACH has: the line.
 | HELIX, living code | QUARANTINE: close loops around spreading spores → venom trail | HYDRA: strip the body from the tail, then hit the heart | HYDRA FANG: lines of 4+ bite two more |
 | | THE NEST: a dark floor, your line is the lamp → fights in the dark | | |
 | | BROOD: trace crawling hatchlings tail first → calls its brood | | |
-| AURUM, private banking | not designed in detail; pattern locks | MIDAS | open |
-| KRYOS, cold storage | not designed in detail; freezing cells | ZERO | open |
+| AURUM, private banking | COMBINATION: watch keys light up, draw them in that order → hidden combination | MIDAS: draw the combination, then hit the open vault while everything is gold | GOLDEN TOUCH: the first daemon of a line turns to gold and pays RAM |
+| | INTEREST: bars grow until they vanish, cash in late → heals behind closed doors | | |
+| | TRIPWIRE: let go just before a trace fires through your line → tripwires | | |
+| KRYOS, cold storage | THAW: blast beside ice before it fills the floor → ice armour | ZERO: every hit heats it up and makes the next one stronger; leave it alone and it heals | STASIS: once per fight, a cut freezes and the line survives |
+| | DRIFT: rows slide, a held row stands still → sliding floor | | |
+| | COLD SNAP: hold still through a freeze and the line doubles → cold snaps | | |
 
 ## Existing players
 Still 4 × 4 = 16 levels with up to 3 stars, so `campaignProgress`, `campaignStars` and every
@@ -38,6 +43,6 @@ play decides. Goals and par times are in `JOBS` in `scripts/breach/takedown.mjs`
 
 ## To the app
 The rules are deterministic and separate from drawing, like BREACH itself. A port needs the rules in
-`Core/Engine` with recorded traces as a check, four new shapes in `BreachShaders.metal`, the corp and
+`Core/Engine` with recorded traces as a check, ten new shapes in `BreachShaders.metal`, the corp and
 briefing screens, and the save migration above. The prototype still shows the daemons as they were
 before their redesign on 2026-12-22.

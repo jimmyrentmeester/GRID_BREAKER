@@ -4,7 +4,8 @@ import {snd} from './audio.js';
 
 const FONT='ui-monospace,"SF Mono",Menlo,"Roboto Mono",monospace',$=id=>document.getElementById(id);
 export const ICE=[.36,.72,1],HEART=[1,.16,.34];
-export const TINT={halcyon:ICE,helix:PAL.worm,aurum:PAL.c,kryos:[.75,.92,1]};
+export const TINT={halcyon:ICE,helix:PAL.worm,aurum:[1,.70,.18],kryos:[.62,.86,1]};
+const GOLD=TINT.aurum,FROST=TINT.kryos,EMBER=[1,.52,.16];
 /** What the scene draws. `props` are 3D objects that sit on top of menu elements. */
 export const S={G:null,corp:'halcyon',finger:null,props:[],over:false,onDone:null,hint:false};
 export const L={};
@@ -20,7 +21,7 @@ const gridXY=(x,y)=>[L.bx+x*L.cell,L.by+y*L.cell];
 
 // ---------- effect state ----------
 let T=0,camZ=0,warp=0,warpGo=0,flash=0,flashC=[1,1,1],ca=0,shake=0,feverV=0,danger=0,recoil=0,recoilV=0,stop=0;
-let coreShow=1,coreHit=0,coreIn=0,shardT=9,fuse=null,lid=1,expose=0,dim=0,sinceP=9,look=[0,0],stareT=0,lastWant=0,wantPop=0;
+let coreShow=1,coreHit=0,coreIn=0,shardT=9,fuse=null,lid=1,expose=0,dim=0,sinceP=9,look=[0,0],stareT=0,wantPop=0,frost=0,frozen=0,heat=0,vault=0,wheel=0,wheelTo=0;
 const rings=[],parts=[],ghosts=[],bolts=[],waves=[],texts=[],later=[],seen=new Map(),pulse={};
 export const after=(s,f)=>later.push({t:s,f});
 const ring=(x,y,c,r=40,l=.32)=>{rings.push({x,y,c,r,l,t:0});if(rings.length>24)rings.shift()};
@@ -30,20 +31,38 @@ export function burst(x,y,c,n,sp,sz=1){if(calm)n=Math.ceil(n*.3);for(let i=0;i<n
 /** A defence shard on the corp screen going dark. */
 export function shatterAt(x,y){burst(x,y,PAL.red,46,520,1.5);burst(x,y,[1,1,1],14,300);wave(x,y,1.5,760,.8);flash=.25;flashC=PAL.red;ca=1.4;shake=calm?0:9;snd.cut();snd.click()}
 
-export function enter(){for(const a of[rings,parts,ghosts,bolts,waves,texts,later])a.length=0;seen.clear();for(const k in pulse)delete pulse[k];fuse=null;coreShow=1;coreIn=-.2;shardT=9;warpGo=.95;stop=0;lid=1;expose=0;sinceP=9;S.over=false;layout()}
+export function enter(){for(const a of[rings,parts,ghosts,bolts,waves,texts,later])a.length=0;seen.clear();for(const k in pulse)delete pulse[k];fuse=null;coreShow=1;coreIn=-.2;shardT=9;warpGo=.95;stop=0;lid=1;expose=0;frost=frozen=heat=vault=0;sinceP=9;S.over=false;layout()}
 export const dive=()=>{warpGo=.8};
 
-const KC={daemon:PAL.a,armored:PAL.b,cache:PAL.c,worm:PAL.worm,firewall:PAL.red,src:[.9,.96,1],dst:PAL.c,seg:PAL.worm},KS={daemon:0,armored:1,cache:2,firewall:3,worm:4,src:2,seg:0};
+const KC={daemon:PAL.a,armored:PAL.b,cache:PAL.c,worm:PAL.worm,firewall:PAL.red,key:GOLD,bar:GOLD,ice:FROST,src:[.9,.96,1],dst:PAL.c,seg:PAL.worm},KS={daemon:0,armored:1,cache:2,firewall:3,worm:4,src:2,seg:0,key:5,bar:6,ice:7};
 const rgb=c=>`rgb(${c.map(v=>Math.round(Math.min(1,v)*255))})`;
 const big=(s,c,z=30)=>text(L.cx,L.by-84,s,c,z,1.15,-14);
-const LABEL={sweep:'TRACED',light:'SPOTTED',bite:'BITTEN',overrun:'OVERRUN',wall:'CUT'};
+const RAGE={halcyon:['NOW IT IS ANGRY','IT SEES EVERYTHING'],aurum:['A LONGER CODE','EVERY LAST KEY'],kryos:['IT FIGHTS BACK','ABSOLUTE ZERO']};
+const LABEL={sweep:'TRACED',light:'SPOTTED',bite:'BITTEN',overrun:'OVERRUN',wall:'CUT',cold:'YOU MOVED'};
 
-export function juice(ev){for(const e of ev){const p=e.cell!=null&&e.cell>=0?cellXY(e.cell):null;switch(e.t){
+export function juice(ev){const g0=S.G;for(const e of ev){const p=e.cell!=null&&e.cell>=0?cellXY(e.cell):null;switch(e.t){
  case'link':{const c=KC[e.kind];pulse[e.cell]=1;burst(...p,c,7,170,.7);ring(...p,c,L.cell*.62+e.n*3);snd.link(e.n);if(e.n>=3)ca=Math.max(ca,.12*Math.min(6,e.n));
   if(S.G.rule.want&&e.n===S.G.rule.want){ring(...p,PAL.c,L.cell*1.1,.45);snd.star(0)}break}
  case'crack':burst(...p,PAL.b,16,260);snd.crack();shake=Math.max(shake,3);break;
  case'ghost':burst(...p,[.8,.9,1],26,320);wave(...p,.7);text(p[0],p[1]-20,'GHOSTED',[.85,.95,1],17);snd.crack();break;
  case'corrupt':burst(...p,PAL.red,9,150,.8);snd.corrupt();break;
+ // AURUM
+ case'show':pulse[e.cell]=1.4;ring(...p,GOLD,L.cell*.8,.4);snd.note(e.i);break;
+ case'wrong':if(p){burst(...p,PAL.red,16,280);text(p[0],p[1]-24,'WRONG KEY',PAL.red,20);shake=Math.max(shake,calm?0:6)}snd.jam();break;
+ case'vault':after(.4,()=>{flash=.35;flashC=GOLD;wave(L.cx,L.cy,1.9,900,.9);burst(L.cx,L.cy,GOLD,70,640,1.5);shake=calm?0:12;big('VAULT OPEN',GOLD,30);snd.vault()});break;
+ case'shut':shake=Math.max(shake,calm?0:8);ring(L.cx,L.cy,GOLD,L.R*1.6,.5);big('LOCKED AGAIN',[1,.8,.6],20);snd.clank();snd.jam();break;
+ case'fade':burst(...p,[.6,.5,.3],8,120,.8);text(p[0],p[1],'GONE',[1,.62,.5],15,.7,-24);break;
+ // KRYOS
+ case'freeze':ring(...p,FROST,L.cell*.7);snd.frost();break;
+ case'chip':burst(...p,FROST,12,240);snd.crack();break;
+ case'melt':burst(...p,FROST,26,380,1.2);burst(...p,EMBER,8,200);wave(...p,.5,460,.4);snd.melt();break;
+ case'drift':snd.slide();break;
+ case'chill':snd.chill();if(!g0.isBoss||g0.holding)text(L.cx,L.by-84,'FREEZING',FROST,22,.9,-6);break;
+ case'snap':frozen=1;flash=.22;flashC=FROST;wave(L.cx,L.by+L.S/2,1.1,900,.7);big('HOLD STILL',[1,1,1],30);snd.snap();break;
+ case'release':if(e.held){big('NOW LET GO \u00d7'+g0.rule.cold.mult,PAL.c,28);wave(L.cx,L.by+L.S/2,.9);snd.star(1)}burst(L.cx,L.by+L.S/2,FROST,30,520,1.1);snd.melt();break;
+ case'burn':after(.45,()=>{burst(L.cx,L.cy,EMBER,10+e.heat*8,300+e.heat*70,1.2);ring(L.cx,L.cy,EMBER,L.R*(1+.15*e.heat),.5);snd.ember(e.heat)});break;
+ case'cool':ring(L.cx,L.cy,FROST,L.R*1.3,.6);snd.frost();break;
+ case'stasis':stop=calm?.05:.35;flash=.3;flashC=FROST;wave(L.cx,L.by+L.S/2,1.8);big('STASIS',FROST,40);snd.snap();break;
  case'hop':case'slither':if(e.t==='slither')snd.slither();break;
  case'clank':ring(...p,[.7,.8,.8],L.cell*.6);burst(...p,[.7,.9,.8],6,160,.7);snd.clank();break;
  case'hatch':burst(...p,PAL.worm,16,240);ring(...p,PAL.worm,L.cell);snd.hiss();break;
@@ -58,7 +77,7 @@ export function juice(ev){for(const e of ev){const p=e.cell!=null&&e.cell>=0?cel
  case'open':snd.blink();break;
  case'shieldDown':after(.35,()=>{big('SHIELD DOWN',PAL.c);burst(L.cx,L.cy,[.8,.92,1],50,560,1.4);wave(L.cx,L.cy,1.2);snd.crack();snd.click()});break;
  case'shieldUp':ring(L.cx,L.cy,[.8,.92,1],L.R*1.9,.6);snd.jam();break;
- case'stage':after(.5,()=>{flash=.35;flashC=PAL.red;shake=calm?0:16;ca=1.6;wave(L.cx,L.cy,1.8,900,.9);snd.boss();text(L.cx,L.by-84,e.stage===1?'NOW IT IS ANGRY':'IT SEES EVERYTHING',PAL.red,24,1.5,-10)});break;
+ case'stage':after(.5,()=>{flash=.35;flashC=PAL.red;shake=calm?0:16;ca=1.6;wave(L.cx,L.cy,1.8,900,.9);snd.boss();text(L.cx,L.by-84,RAGE[S.corp]?.[e.stage-1]??'IT IS ANGRY',PAL.red,24,1.5,-10)});break;
  case'expose':after(.45,()=>{flash=.3;flashC=HEART;wave(L.cx,L.cy,2,900,.9);shake=calm?0:14;snd.boss();big('HEART EXPOSED',HEART,28)});break;
  case'rise':snd.hiss();big('IT GROWS BACK',PAL.worm,24);break;
  case'heal':ring(L.cx,L.cy,PAL.worm,L.R*1.8,.6);big('FED BY ITS BROOD',PAL.worm,20);snd.hiss();break;
@@ -95,7 +114,8 @@ function kill(){const boss=S.G.isBoss,c=TINT[S.corp];coreShow=0;coreIn=-99;shard
 export function drawBoss(id,x,y,r,o={}){const{hit=0,dmg=0,open=1,gaze=null,ex=0,a=1}=o,c=TINT[id];
  if(id==='halcyon'){const g=gaze??[Math.sin(T*.7)*.5,Math.sin(T*.43)*.35];put(x,y,r*1.52,r*1.52,0,9,dmg,mix(c,PAL.red,dmg*.45),a,...g,open,hit)}
  else if(id==='helix')put(x,y,r*1.72,r*1.72,0,12,1,c,a,ex,hit,dmg,2.2+ex*3);
- else put(x,y,r*1.5,r*1.5,0,6,1,c,a,id==='aurum'?1:3,.18,hit,0)}
+ else if(id==='aurum')put(x,y,r*1.42,r*1.42,0,13,1,c,a,o.vault??0,hit,dmg,o.wheel??T*.25)
+ else put(x,y,r*1.62,r*1.62,0,14,1,c,a,o.heat??.12+.1*Math.sin(T*.8),hit,dmg)}
 const node=(x,y,r,shape,c,{a=1,life=-1,linked=0,pop=1,seed=0}={})=>put(x,y,r,r,0,1,seed,c,a,shape,life,linked,Math.max(.01,pop));
 const wire=(a,b,c,al,w=1.6,j=.6,i=0)=>{const dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy);if(l>2)put((a[0]+b[0])/2,(a[1]+b[1])/2,l/2+3,22,Math.atan2(dy,dx),5,i,c,al,w,j)};
 
@@ -114,11 +134,13 @@ function drawCore(g,dt){const boss=g.isBoss,R0=g.rule,c=TINT[S.corp];
  coreIn=Math.min(1,coreIn+dt*1.6);if(coreIn<=0)return;const e=1-Math.pow(1-coreIn,3),R=L.R*e*(1+coreHit*.07),want=g.core/g.coreMax;coreShow=Math.max(want,coreShow);
  const x=L.cx+(Math.random()-.5)*coreHit*7,y=L.cy+(Math.random()-.5)*coreHit*7,dmg=1-coreShow;
  lid+=((R0.shut>0?0:1)-lid)*Math.min(1,dt*14);expose+=((R0.open>0?1:0)-expose)*Math.min(1,dt*6);
+ vault+=((S.corp==='aurum'&&boss&&R0.open>0?1:0)-vault)*Math.min(1,dt*7);wheelTo=R0.lock?.ids.length?R0.lock.next*1.05+R0.lock.lit*.25:wheelTo;wheel+=(wheelTo-wheel)*Math.min(1,dt*10);heat+=((R0.heat??0)/4-heat)*Math.min(1,dt*5);
  const f=S.finger,to=f&&g.holding?[(f.x-L.cx)/view.W*1.7,Math.min(1,(f.y-L.cy)/view.H*1.6)]:R0.eye?[(gridXY(R0.eye.x,0)[0]-L.cx)/view.W*1.5,.45]:[Math.sin(T*.7)*.4,.3];look=look.map((v,i)=>v+(to[i]-v)*Math.min(1,dt*9));
- if(boss)drawBoss(S.corp,x,y,R*1.02,{hit:coreHit,dmg,open:lid,gaze:look,ex:expose});
+ if(boss)drawBoss(S.corp,x,y,R*1.02,{hit:coreHit,dmg,open:lid,gaze:look,ex:expose,vault,wheel,heat});
  else put(x,y,R*1.4,R*1.4,0,6,1,mix(c,PAL.a,.25),e,(g.job.id-1)%4,dmg,coreHit,0);
  if(R0.shield?.on){for(let i=0;i<3;i++)put(L.cx,L.cy,R*(1.24+.09*i),R*(1.24+.09*i),0,4,0,[.75,.9,1],.24+.12*Math.sin(T*3+i*2),.93,.022)}
- let pv=0;if(g.chain.length&&g.job.unit==='damage'&&!R0.want&&!(R0.snakes&&!R0.open)){let s=0;for(const id of g.chain)s+=g.c.pts[g.node(id).kind];pv=s*g.mult*(g.fever>0?2:1)*(R0.shut>0||R0.open>0?2:1)/g.coreMax}
+ let pv=0;if(g.chain.length&&g.job.unit==='damage'&&!R0.want&&!(R0.snakes&&!R0.open)){let s=0;for(const id of g.chain)s+=g.c.pts[g.node(id).kind];pv=s*g.mult*(g.fever>0?2:1)*(R0.shut>0||S.corp==='helix'&&R0.open>0?2:1)/g.coreMax;
+  if(R0.power)pv*=R0.power*Math.max(.4,1-.1*(R0.ice?.count??0));if(R0.cold)pv*=R0.cold.mult;if(boss&&R0.lock&&!(R0.open>0))pv=0;if(g.job.rule==='tripwire')pv*=g.sweeps.some(s=>!s.fired&&s.t>=g.c.sweepWarn-g.c.clutchWindow&&g.chain.some(id=>g.onLine(g.node(id).cell,s)))?2.4:.2}
  put(L.cx,L.cy,L.R*1.5+8,L.R*1.5+8,0,8,0,boss?mix(c,PAL.red,dmg):c,1,coreShow,Math.min(pv,coreShow))}
 
 function drawBoard(g,dt){const n=g.cols,cs=L.cell,R0=g.rule,A=mix(PAL.a,PAL.c,feverV);sinceP+=dt;
@@ -128,6 +150,13 @@ function drawBoard(g,dt){const n=g.cols,cs=L.cell,R0=g.rule,A=mix(PAL.a,PAL.c,fe
   if(l.chase)put((x+L.cx)/2,(y+L.cy)/2,Math.hypot(x-L.cx,y-L.cy)/2,cs*.55,Math.atan2(y-L.cy,x-L.cx),2,0,ICE,.22+.3*R0.lights.seen)}
  for(const s of g.sweeps){const w=Math.min(1,s.t/g.c.sweepWarn),f=s.fired?1:0,z=Math.max(0,1-(s.t-g.c.sweepWarn)/g.c.sweepLive);
   if(s.axis===0)put(L.cx,L.by+(s.index+.5)*cs,L.S/2,cs*.5,0,7,0,PAL.red,1,w,f,z);else put(L.bx+(s.index+.5)*cs,L.by+L.S/2,L.S/2,cs*.5,Math.PI/2,7,0,PAL.red,1,w,f,z)}
+ // the floor slides: arrows run the way each row goes, and a held row lights up instead
+ if(R0.floor){const held=new Set(g.chain.map(id=>Math.floor(g.node(id).cell/n))),k=R0.floor.t/R0.floor.every;for(let r=0;r<n;r++){const y=L.by+(r+.5)*cs,w=R0.floor.way(r);if(held.has(r)){put(L.cx,y,L.S/2,cs*.5,0,2,0,PAL.a,.35);continue}
+   for(let i=0;i<3;i++){const f=((i/3+T*.16)%1),x=L.bx+(w>0?f:1-f)*L.S,a=Math.sin(f*3.14159)*(.35+.9*k*k);for(const q of[-1,1])put(x-w*cs*.07,y+q*cs*.07,cs*.12,2.6,q*w*-.8,3,0,FROST,a)}}}
+ // the order of the keys, as long as the lock shows it
+ const K=R0.lock;if(K?.ids.length&&K.shown)for(let i=1;i<K.lit;i++)wire(cellXY(g.node(K.ids[i-1]).cell),cellXY(g.node(K.ids[i]).cell),GOLD,.55,1.8,.2,i);
+ // cold creeps in from the edges before it snaps
+ const Cd=R0.cold;frozen=Cd?.state==='frozen'?1:frozen*Math.exp(-dt*7);const creep=Cd?Cd.state==='warn'?Cd.t:Cd.state==='frozen'?1.15:0:0;frost+=(creep-frost)*Math.min(1,dt*(creep>frost?9:5));if(frost>.02)put(L.cx,L.by+L.S/2,L.S/2,L.S/2,0,15,0,FROST,1,frost,frozen);
  // bodies: a cord from tail to head
  const at=m=>{const s=seen.get(m.id);return s?[s.x,s.y]:cellXY(m.cell)};
  for(const s of R0.snakes?.list??[]){const ids=[...s.ids,...(s.head?[s.head]:[])].map(id=>g.node(id)).filter(Boolean);for(let i=1;i<ids.length;i++)wire(at(ids[i-1]),at(ids[i]),i===ids.length-1&&s.head?PAL.red:PAL.worm,.75*show(ids[i].cell,.12),3.2,.25,i)}
@@ -143,12 +172,15 @@ function drawBoard(g,dt){const n=g.cols,cs=L.cell,R0=g.rule,A=mix(PAL.a,PAL.c,fe
   if(g.chain.length>=g.circuitMin()&&!R0.carrying?.()){const q=pts[0];put(q[0],q[1],cs*.62,cs*.62,0,4,0,PAL.c,.6+.4*Math.sin(T*12),.80+.08*Math.sin(T*8),.05)}}
  // pieces
  const carry=R0.carrying?.();
- for(const m of g.nodes){let s=seen.get(m.id);const[x,y]=cellXY(m.cell);if(!s){s={x,y,b:0,k:m.kind};seen.set(m.id,s)}if(s.k!==m.kind){s.k=m.kind;s.b=.4}let gx=x,gy=y,near=0;
-  if(S.finger&&g.holding&&m.kind!=='firewall'&&!m.fixed){const dx=S.finger.x-x,dy=S.finger.y-y,d=Math.hypot(dx,dy),R=cs*1.75;if(d<R){near=(1-d/R)**2;const pull=(m.linked?.10:.24)*(calm?0:1);gx+=dx*pull*near;gy+=dy*pull*near}}
+ for(const m of g.nodes){let s=seen.get(m.id);const[x,y]=cellXY(m.cell);if(!s){s={x,y,b:0,k:m.kind};seen.set(m.id,s)}if(s.k!==m.kind){s.k=m.kind;s.b=.4}if(R0.floor&&Math.abs(x-s.x)>L.S*.5)s.x=x<s.x?L.bx-cs*.5:L.bx+L.S+cs*.5;let gx=x,gy=y,near=0;
+  if(S.finger&&g.holding&&m.kind!=='firewall'&&!m.fixed&&frozen<.5){const dx=S.finger.x-x,dy=S.finger.y-y,d=Math.hypot(dx,dy),R=cs*1.75;if(d<R){near=(1-d/R)**2;const pull=(m.linked?.10:.24)*(calm?0:1);gx+=dx*pull*near;gy+=dy*pull*near}}
   s.b=Math.min(1,s.b+dt*5.5);const e=s.b<1?1+2.2*Math.pow(s.b-1,3)+1.2*Math.pow(s.b-1,2):1,f=1-Math.exp(-dt*(m.fixed?13:22));s.x+=(gx-s.x)*f;s.y+=(gy-s.y)*f;s.live=T;
   const v=show(m.cell,m.linked?1:.05);
   if(m.kind==='dst'){put(s.x,s.y,cs*.5,cs*.5,0,11,0,PAL.c,1,1,carry?1:.25);continue}
   if(m.kind==='src'){put(s.x,s.y,cs*.54,cs*.54,0,11,0,[.8,.92,1],1,-1,carry?.3:.9);node(s.x,s.y,cs*.42,2,[.85,.95,1],{linked:m.linked?1:0,pop:e});continue}
+  if(m.kind==='key'){const i=K?.ids.indexOf(m.id)??-1,lit=m.linked||i>=0&&i<K.lit&&K.shown?1:0;node(s.x,s.y,cs*(.60+.05*lit),5,GOLD,{life:lit,linked:m.linked?1:0,pop:e});continue}
+  if(m.kind==='bar'){const v=m.v/R0.top,late=m.t>R0.top*.55?.55+.45*Math.sin(T*24):1;node(s.x,s.y,cs*(.36+.30*v),6,mix(mix(GOLD,[.75,.5,.3],.6*(1-v)),[1,1,.85],v*.25),{seed:m.id*1.7,linked:m.linked?1:0,pop:e,a:late});continue}
+  if(m.kind==='ice'){node(s.x,s.y,cs*.70,7,FROST,{seed:m.id*1.7%9,life:m.hp>1?1:0,pop:e});continue}
   if(m.kind==='seg'){const S1=R0.snakes.of(m.id),tail=S1&&R0.snakes.tail(S1)===m.id,main=S1?.head;const c=m.linked?mix(PAL.worm,[1,1,1],.4):tail?mix(PAL.worm,[1,1,.7],.45):mix(PAL.worm,[.1,.5,.3],.35);
    node(s.x,s.y,cs*(tail?.56:main?.52:.46),0,c,{a:v,seed:m.id*1.7,linked:m.linked?1:0,pop:e});if(tail)put(s.x,s.y,cs*.6,cs*.6,0,4,0,mix(PAL.worm,[1,1,.6],.5),v*(.75+.35*Math.sin(T*7)),.78+.06*Math.sin(T*7),.045);continue}
   const shp=m.kind==='armored'&&!m.shell?0:KS[m.kind],lit=R0.lit?.(m.cell)&&m.kind!=='firewall',col=m.kind==='firewall'?PAL.red:mix(KC[m.kind],PAL.c,Math.max(feverV,lit?.75:0)),z=cs*(m.head?.70:.56+.07*near);
@@ -172,8 +204,11 @@ function drawFx(g,dt,A){
 function label(s,x,y,z,c,glow=c){c2.font=`italic 900 ${z}px ${FONT}`;c2.lineJoin='round';c2.lineWidth=z*.2;c2.strokeStyle='rgba(3,4,12,.8)';c2.strokeText(s,x,y);c2.shadowColor=rgb(glow);c2.shadowBlur=14;c2.fillStyle=rgb(c);c2.fillText(s,x,y);c2.shadowBlur=0}
 function drawText(g,dt){const{W,H}=view;c2.clearRect(0,0,W,H);c2.textAlign='center';c2.textBaseline='middle';c2.globalAlpha=1;wantPop*=Math.exp(-dt*6);
  if(g&&g.phase==='play'){const w=g.rule.want;if(w&&coreIn>.6){const ok=g.chain.length===w;label(String(w),L.cx,L.cy+2,L.R*(1.05+.35*wantPop+(ok?.12*Math.sin(T*22):0)),ok?[1,.9,.55]:[1,1,1],ok?PAL.c:TINT[S.corp])}
+  const K=g.rule.lock;if(K)for(const[i,id]of K.ids.entries()){const m=g.node(id);if(m&&(m.linked||K.shown&&i<K.lit)){const[x,y]=cellXY(m.cell);label(String(i+1),x+L.cell*.30,y-L.cell*.28,17,[1,1,1],GOLD)}}
+  for(const m of g.nodes)if(m.kind==='bar'){const[x,y]=cellXY(m.cell);label(String(m.v),x,y+2,15+m.v*1.6,m.v>=6?[1,1,1]:[1,.93,.75],m.v>=6?PAL.c:[.5,.3,.1])}
+  if(g.rule.power>1&&coreIn>.6)label('\u00d7'+g.rule.power.toFixed(1),L.cx,L.cy,24+4*g.rule.heat,[1,.95,.85],EMBER);
   for(const m of g.nodes)if(m.kind==='src'||m.kind==='dst'){const[x,y]=cellXY(m.cell);if(!m.linked)label(m.kind==='src'?'IN':'OUT',x,y+(m.kind==='src'?L.cell*.36:0),m.kind==='src'?13:17,[1,1,1],m.kind==='src'?PAL.a:PAL.c)}
-  if(g.rule.shut>0||g.rule.open>0){const k=g.rule.open>0?g.rule.open/7:g.rule.shut/2.4;label('\u00d72 '+Math.ceil((g.rule.open||g.rule.shut)*10)/10,L.cx,L.cy,26,[1,.9,.6],PAL.c)}
+  if(g.rule.shut>0||g.rule.open>0){label((S.corp==='aurum'?'':'\u00d72 ')+Math.ceil((g.rule.open||g.rule.shut)*10)/10,L.cx,L.cy,26,[1,.9,.6],PAL.c)}
   if(g.chain.length&&S.finger&&(g.chain.length>1||w)){const n=g.chain.length,x=Math.max(46,Math.min(W-46,S.finger.x)),y=Math.max(L.by-6,S.finger.y-84),z=26+Math.min(26,n*3);label(w?n+'/'+w:n,x,y,z,w&&n===w?[1,.9,.5]:w&&n>w?[1,.5,.55]:[1,1,1],PAL.a);
    if(g.job.unit==='damage'&&!w){c2.font=`italic 800 13px ${FONT}`;c2.fillStyle=rgb(PAL.c);c2.fillText('\u00d7'+g.mult.toFixed(1),x,y+z*.5+9)}}}
  for(let i=texts.length-1;i>=0;i--){const t=texts[i];t.t+=dt;if(t.t>t.l){texts.splice(i,1);continue}const k=t.t/t.l,s=k<.12?1.5-k/.12*.5:1;c2.globalAlpha=k<.65?1:1-(k-.65)/.35;c2.font=`italic 900 ${t.z}px ${FONT}`;const hw=c2.measureText(t.s).width/2+10;label(t.s,Math.max(hw,Math.min(W-hw,t.x)),t.y+t.vy*k,t.z*s,mix(t.c,[1,1,1],.4),t.c)}

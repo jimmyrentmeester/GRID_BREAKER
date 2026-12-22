@@ -1,5 +1,6 @@
 // WebGL2 renderer from the BREACH web version, plus the shapes TAKEDOWN needs:
-// 9 = Argus' eye, 10 = searchlight, 11 = port, 12 = Hydra's heart.
+// 9 = Argus' eye, 10 = searchlight, 11 = port, 12 = Hydra's heart, 13 = Midas' vault door, 14 = Zero's star,
+// 15 = frost over the board. Pieces: 5 = key, 6 = gold bar, 7 = ice.
 export const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const view={W:0,H:0};
 const COMMON=`#version 300 es
@@ -74,6 +75,9 @@ vec4 solid(int s,float h,mat3 R,vec2 p,vec3 c,float lw,float heat){vec3 ro=vec3(
  float E=smoothstep(lw,lw*.25,ef),B=smoothstep(lw*1.3,0.,eb);float th=b-a;
  float li=max(0.,dot(N,normalize(vec3(-.5,-.75,-.45))));vec3 q=env(reflect(rd,N),c)*(.10+.7*fr);q+=c*(.04+.34*li*li+.16*fr);q+=c*exp(-dot(pa+pb,pa+pb)*.25*9.)*(.30+heat*.7);
  q+=c*B*.30;q+=c*E*1.7+vec3(1)*E*E*.45;return vec4(q,.86+.14*E);}
+// Zero's body: long spikes on the axes, shorter ones between them, a faceted middle
+float star(vec3 h,float len){vec3 b=abs(h),a=b;a=a.x<a.y?a.yxz:a;a=a.x<a.z?a.zyx:a;float s1=(a.x/len+(a.y+a.z)*2.6-1.)*.27;float s2=(dot(b,vec3(.57735))+max(b.x,max(b.y,b.z))*.35-.72)*.8;
+ float u=abs(h.x+h.y)*.7071,v=abs(h.x-h.y)*.7071;float s3=(max(u,v)/(len*.74)+(min(u,v)+b.z)*3.1-1.)*.23;return min(min(s1,s2),s3);}
 void ink(inout vec4 a,vec3 c,float al){a.rgb+=c;a.a=max(a.a,al);}
 float arc(vec2 p,float r,float w,float fr){float d=abs(length(p)-r);float an=atan(p.x,-p.y)/6.28318;an=an<0.?an+1.:an;return smoothstep(w,w*.3,d)*step(an,fr);}
 void main(){int k=int(K.y+.5);vec4 q=vec4(0);vec3 c=C.rgb;vec2 px=uv*hs;
@@ -93,11 +97,25 @@ void main(){int k=int(K.y+.5);vec4 q=vec4(0);vec3 c=C.rgb;vec2 px=uv*hs;
   else if(s==3){float pu=1.+.07*sin(T*8.+K.z);vec3 ro=vec3(p/pu,-3.),rd=vec3(0,0,1);mat3 R=rot(vec3(T*.8+K.z,T*1.1,T*.5));vec3 l=ro*R,d=rd*R;float a,b,a2,b2;vec3 n,n2;bool h1=tet(1.,.31,l,d,a,b,n),h2=tet(-1.,.31,l,d,a2,b2,n2);
     if(h1||h2){float sg=1.;if(!h1||(h2&&a2<a)){a=a2;n=n2;sg=-1.;}vec3 pa=l+d*a;float E=smoothstep(.085,.02,tedge(sg,.31,pa));vec3 N=R*n;float fr=1.-abs(N.z);
      m=vec4(c*(.05+.35*fr*fr)+c*E*2.3+vec3(1,.6,.5)*E*E*.5+c*.8*exp(-dot(pa,pa)*7.),.92);}}
+  else if(s==5){ // key: life = how brightly it is lit
+    vec2 e=abs(p);float dm=(e.x+e.y)*.7071,li=max(life,ln);float d=dm-.62;float in_=smoothstep(.02,-.02,d);float hole=min(length(p-vec2(0,-.12))-.13,max(abs(p.x)-.055-.05*(p.y),abs(p.y-.12)-.2));
+    float sh=.5+.5*dot(normalize(p+.001),vec2(-.6,-.8));vec3 g=cc*(.10+.22*sh*smoothstep(.2,.62,dm)+.55*li);g+=cc*smoothstep(.05,.0,abs(d+.03))*(1.1+1.5*li)+cc*smoothstep(.03,.0,abs(d+.14))*.5+vec3(1)*smoothstep(.03,.0,abs(d+.03))*li;
+    g=mix(g,cc*.02+vec3(1)*li*.9,smoothstep(.02,-.02,hole));m=vec4(g*in_,in_);}
+  else if(s==6){ // gold bar
+    mat3 R=rot(vec3(.62+.08*sin(T*.9+K.z),.55+.35*sin(T*.7+K.z),0.));vec3 sc3=vec3(1.,1.9,1.35);vec3 l=(vec3(p,-3.)*R)*sc3,d3=(vec3(0,0,1)*R)*sc3;float a,b;vec3 n;
+    if(hit(1,.62,l,d3,a,b,n)){vec3 pa=l+d3*a;vec3 N=normalize(R*(n*sc3));float ef=edge(1,.62,pa);float li=max(0.,dot(N,normalize(vec3(-.4,-.8,-.45))));float gl2=smoothstep(.10,.0,abs(fract((pa.x+pa.y*.4)*.35-T*.35+K.z*.1)-.5)*2.-.0);
+     m=vec4(cc*(.12+.75*li)+cc*smoothstep(.08,.01,ef)*1.5+vec3(1)*smoothstep(.035,.0,ef)*.6+vec3(1.,.9,.6)*gl2*.35,1.);}}
+  else if(s==7){ // ice: life = how whole it still is
+    vec2 e=abs(p);float d=max(max(e.x,e.y),(e.x+e.y)*.76)-.70;float in_=smoothstep(.02,-.02,d);vec2 g=p*2.3+K.z;vec2 ip=floor(g),fp=fract(g);float m1=9.,m2=9.,id=0.;
+    for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 of=vec2(x,y);vec3 h=h33(vec3(ip+of,K.z));float dd=length(of+h.xy-fp);if(dd<m1){m2=m1;m1=dd;id=h.z;}else m2=min(m2,dd);}
+    float fc=smoothstep(.10,.0,m2-m1);float br=life<0.?0.:1.-life;vec3 g3=cc*(.10+.30*id+.22*max(0.,-p.y+.2))+cc*fc*(.25+1.6*br)+vec3(1)*fc*br*.7;
+    g3+=mix(cc,vec3(1),.5)*smoothstep(.06,.0,abs(d+.035))*1.1+vec3(1)*smoothstep(.12,.0,abs(p.x+p.y*.8+.42))*.22;m=vec4(g3*in_,in_*.93);}
   else{for(int i=0;i<4;i++){float f=float(i);vec2 o2=vec2((f-1.5)*.36,.20*sin(T*7.-f*1.25+K.z));vec4 b=solid(0,.27-.03*f,rot(vec3(T*2.+f,T*1.4+f,0.)),p-o2,cc,.055,.4);m.rgb=m.rgb*(1.-b.a)+b.rgb;m.a=max(m.a,b.a);}}
   q=m;
   float rr=1.22;float base=smoothstep(.035,.0,abs(length(uv*1.5)-rr));vec3 rc=mix(vec3(1.,.13,.2),c,smoothstep(.12,.45,life));
   float bl=life<.3?.6+.4*sin(T*26.):1.;
-  if(ln<.5){q.rgb+=c*base*.10*ap;q.rgb+=rc*arc(uv*1.5,rr,.05,life)*1.0*bl*ap;}
+  if(s>4){q.rgb+=c*exp(-dot(uv,uv)*4.)*.12*ap;}
+  else if(ln<.5){q.rgb+=c*base*.10*ap;q.rgb+=rc*arc(uv*1.5,rr,.05,life)*1.0*bl*ap;}
   else{q.rgb+=mix(c,vec3(1),.5)*smoothstep(.06,.0,abs(length(uv*1.5)-rr))*1.2;}
   q.rgb+=c*exp(-dot(uv,uv)*3.2)*(.08+.10*ln)*ap*smoothstep(1.,.75,length(uv));q*=smoothstep(0.,.1,ap)*C.a;}
  else if(k==2){float d=length(uv);q.rgb=c*C.a*pow(max(0.,1.-d),2.2);}
@@ -176,6 +194,42 @@ void main(){int k=int(K.y+.5);vec4 q=vec4(0);vec3 c=C.rgb;vec2 px=uv*hs;
    vec2 g=vec2(atan(hp.z,hp.x)*3.2,hp.y*6.);g.x+=step(1.,mod(g.y,2.))*.5;vec2 f=fract(g)-.5;float sc=smoothstep(.36,.5,length(f*vec2(1.,.9)));q.rgb=mix(q.rgb,c*(.05+.30*sh*sh)*(1.-sc*.8)+c*sc*.38*sh,(1.-ex)*.85);
    float cr=smoothstep(.07,.0,abs(n11(hp.x*4.+n11(hp.y*6.)*2.+9.)-.5))*smoothstep(.02,.5,P.z);q.rgb+=cC*cr*1.3;q.rgb+=mix(body,vec3(1),.4)*P.y*.5;q.a=1.;}
   q.rgb+=body*glow*(.5+.7*ex)*(1.+bt*.6);q.rgb*=smoothstep(1.55,1.3,length(p));q*=C.a;}
+ else if(k==13){ // Midas: P = open 0..1, hit, damage, wheel angle
+  vec2 p=uv*1.3;float r=length(p),an=atan(p.y,p.x),op=P.x;float px1=fwidth(r)*1.5;
+  // what is inside: molten gold
+  vec2 mp=p*2.6;mp+=.55*sin(mp.yx*1.7+vec2(T*.7,-T*.5));mp+=.40*sin(mp.yx*3.1+vec2(-T*.9,T*.8));float mg=.5+.5*sin(mp.x*1.9+mp.y*2.3+T*.6),mv=smoothstep(.72,1.,mg)+.5*smoothstep(.10,.0,abs(mg-.4));vec3 melt=(c*vec3(.75,.42,.25)*(.55+.5*mg)+vec3(1.,.72,.28)*mv*.75)*(1.35-.9*r)*(1.+P.y);
+  float in_=smoothstep(.80,.79,r);q=vec4(melt*in_*op,in_);
+  // the door: two half discs that slide apart
+  float sl=op*.62;vec2 dp=p;dp.x-=sign(p.x)*sl;float side=step(0.,dp.x*sign(p.x));float dr=length(dp),da=atan(dp.y,dp.x);float door=smoothstep(.79,.78,dr)*side*in_;
+  float li=.5+.5*dot(normalize(dp+1e-3),vec2(-.55,-.83));vec3 g=c*(.07+.13*li)+c*.05*sin(dr*150.);
+  g+=c*smoothstep(.025,.0,abs(dr-.70))*(.5+1.2*li)+c*smoothstep(.02,.0,abs(dr-.50))*(.4+.9*li);
+  float bl=abs(fract(da*1.90986)-.5);g+=c*smoothstep(.10,.06,length(vec2(bl*.33*dr/.6*1.6,dr-.60))*1.6)*(.4+1.1*li);
+  // wheel
+  float wa=an+P.w;vec2 w=vec2(cos(wa),sin(wa))*r;float sp=min(min(abs(w.y),abs(dot(w,vec2(.866,.5)))),abs(dot(w,vec2(.866,-.5))));float wl=min(max(sp-.028,r-.40),abs(r-.33)-.034);wl=min(wl,r-.11);
+  g=mix(g,c*(.25+.75*li)+vec3(1)*smoothstep(.02,.0,abs(wl))*.55,smoothstep(.01,-.01,wl)*(1.-op));
+  g+=vec3(1.,.95,.7)*smoothstep(.02,.0,abs(p.x))*op*3.*(1.-op);
+  float cr=smoothstep(.05,.0,abs(n11(da*2.2+n11(dr*9.)*2.+3.)-.5))*smoothstep(.05,.7,P.z)*smoothstep(.1,.5,dr);g+=vec3(1.,.55,.2)*cr*1.5;g+=mix(c,vec3(1),.4)*P.y*.4;
+  q=mix(q,vec4(g,1.),door);
+  // frame with bolts that pull back
+  float fr=smoothstep(.79,.80,r)*smoothstep(1.02,1.01,r);float seg=abs(fract(an*1.27324+.5)-.5);vec3 f=c*(.06+.12*(.5+.5*dot(p/r,vec2(-.55,-.83))));f+=c*smoothstep(.02,.0,abs(r-.81))*1.6+c*smoothstep(.02,.0,abs(r-1.))*1.3;
+  f+=mix(c,vec3(1),.3)*smoothstep(.13,.10,seg)*smoothstep(.055,.04,abs(r-.905-.05*op))*.9;q=mix(q,vec4(f,1.),fr);
+  q.rgb+=c*exp(-r*r*1.3)*(.05+.5*op)*(1.-q.a)+c*exp(-abs(r-1.)*7.)*.16*(1.+2.*op)*step(1.,r);q.rgb*=smoothstep(1.3,1.18,r);q*=C.a;}
+ else if(k==14){ // Zero: P = heat 0..1, hit, damage
+  vec2 p=uv*1.75;float ht=P.x;vec3 ro=vec3(p,-3.4);float t=1.5,d=1.,gl2=0.;mat3 R=rot(vec3(.3*sin(T*.4),T*(.22+ht*.9),.25*cos(T*.3)));vec3 hp=vec3(0);float len=mix(1.46,1.12,ht);
+  for(int i=0;i<40;i++){hp=vec3(ro.xy,ro.z+t)*R;d=star(hp,len);gl2+=exp(-max(d,0.)*7.)*.018;if(d<.003||t>5.4)break;t+=d*.8;}
+  vec3 hot=mix(vec3(1.,.26,.05),vec3(1.,.44,.10),ht),ic=c*vec3(.75,.95,1.1);float l2=length(p);
+  if(d<.012){vec2 e=vec2(.004,-.004);vec3 n=normalize(e.xyy*star(hp+e.xyy,len)+e.yyx*star(hp+e.yyx,len)+e.yxy*star(hp+e.yxy,len)+e.xxx*star(hp+e.xxx,len));vec3 N=R*n;float r3=length(hp);
+   // where two facets meet, the light catches
+   vec3 n2=normalize(e.xyy*star(hp+e.xyy*7.,len)+e.yyx*star(hp+e.yyx*7.,len)+e.yxy*star(hp+e.yxy*7.,len)+e.xxx*star(hp+e.xxx*7.,len));float ed=smoothstep(.02,.35,length(n-n2));
+   float fre=pow(1.-abs(N.z),3.);float li=max(0.,dot(N,normalize(vec3(-.5,-.75,-.45))));
+   q.rgb=ic*(.03+.20*li*li)+ic*ic*.10*smoothstep(1.4,.3,r3)+ic*fre*.55+vec3(1)*pow(li,22.)*.5+mix(ic,vec3(1),.35)*ed*.75*(1.-.4*ht);
+   float in2=exp(-r3*r3*mix(4.2,1.5,ht));q.rgb*=1.-.8*min(1.,ht*1.6)*in2;q.rgb+=hot*in2*(.10+.95*ht)*(.55+.75*max(0.,N.z*-1.))*(1.+.12*sin(T*9.));
+   float cr=smoothstep(.06,.0,abs(n11(hp.x*5.+n11(hp.y*6.+hp.z*5.)*2.4+7.)-.5));q.rgb+=mix(ic,hot,min(1.,ht*2.))*cr*(ht*.8+P.z*.6);q.rgb+=mix(ic,vec3(1),.5)*P.y*.4;q.a=.97;}
+  q.rgb+=mix(ic,hot,ht)*gl2*(.35+.7*ht);
+  q.rgb*=smoothstep(1.75,1.6,l2);q*=C.a;}
+ else if(k==15){ // frost over the board: P.x = how far it has crept in, P.y = frozen
+  vec2 e=abs(uv);float d=max(e.x,e.y);float ns=n11(uv.x*7.+3.*n11(uv.y*9.))*.5+n11(uv.y*13.+2.*n11(uv.x*17.))*.35+n11((uv.x-uv.y)*41.)*.25;float edge2=1.05-P.x*.62+ns*.42-.2;
+  float f=smoothstep(edge2,edge2+.22,d);float vein=smoothstep(.09,.0,abs(ns-.52))*smoothstep(edge2-.12,edge2+.1,d);q.rgb=c*(f*.26+vein*.5+P.y*.10)+vec3(1)*vein*f*.3;q.a=f*.18;q*=C.a*smoothstep(1.,.985,d);}
  o=vec4(max(q.rgb,0.),q.a);}`;
 const FS_DOWN=COMMON+`in vec2 v;out vec4 o;uniform sampler2D s;uniform vec3 p;void main(){vec2 e=p.xy;vec3 a=texture(s,v+e*vec2(-1,-1)).rgb,b=texture(s,v+e*vec2(1,-1)).rgb,c=texture(s,v+e*vec2(-1,1)).rgb,d=texture(s,v+e*vec2(1,1)).rgb;vec3 m=(a+b+c+d)*.25;
  if(p.z>0.){float l=max(m.r,max(m.g,m.b));m*=smoothstep(.38,1.2,l);m=min(m,vec3(7.));}o=vec4(m,1);}`;

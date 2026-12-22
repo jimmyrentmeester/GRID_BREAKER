@@ -19,4 +19,12 @@ Object.assign(snd,{
  boss:()=>{osc(41,1.6,{v:.4,cut:500,to:36,q:8});osc(61.5,1.6,{v:.25,cut:420,q:8});noise(.9,{v:.14,cut:500,to:90})},
  steal:()=>{[0,3,5,7,9,11].forEach((k,i)=>osc(nt(k,220),.6,{v:.13,cut:3800,at:i*.09}));osc(55,1.4,{type:'sine',v:.5,to:110})},
  star:i=>{osc(nt(5+i*2,440),.4,{type:'sine',v:.18});osc(nt(7+i*2,440),.5,{type:'sine',v:.10,at:.05});noise(.08,{v:.12,cut:9000,to:2000})},
- tap:()=>osc(660,.06,{type:'sine',v:.10,to:880})});
+ tap:()=>osc(660,.06,{type:'sine',v:.10,to:880}),
+ note:i=>{osc(nt(i+4,220),.30,{type:'triangle',v:.16,cut:4200});osc(nt(i+4,440),.45,{type:'sine',v:.07})},
+ vault:()=>{osc(55,1.1,{v:.4,cut:600,to:41,q:6});noise(.8,{v:.2,cut:600,to:4200});[2,4,5,7,9].forEach((k,i)=>osc(nt(k,330),.7,{v:.09,cut:5200,at:.12+i*.06}))},
+ frost:()=>{osc(2100,.18,{type:'sine',v:.035,to:2500});noise(.12,{v:.05,cut:9000,to:6000,type:'highpass'})},
+ melt:()=>{noise(.22,{v:.16,cut:8000,to:900});osc(1560,.16,{type:'triangle',v:.06,to:700,cut:6000})},
+ slide:()=>noise(.13,{v:.045,cut:900,to:260}),
+ chill:()=>{osc(1240,.9,{type:'sine',v:.05,to:1660});noise(.9,{v:.09,cut:1500,to:7000,type:'highpass'})},
+ snap:()=>{noise(.16,{v:.34,cut:9000,to:2500,type:'highpass'});osc(1870,.5,{type:'triangle',v:.08,cut:7000,to:1780});osc(62,.4,{type:'sine',v:.4,to:40})},
+ ember:n=>{noise(.3,{v:.10+.03*n,cut:700+n*500,to:180});osc(nt(n+2,110),.35,{v:.14,cut:900+n*500})}});

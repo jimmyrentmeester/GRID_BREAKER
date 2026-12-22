@@ -15,7 +15,7 @@ button:focus-visible{outline:2px solid #fff;outline-offset:3px}
 .quiet,.back,.row button{color:var(--soft);font-size:14px}
 .quiet{width:100%;text-align:center}
 
-.sheet{position:fixed;inset:0;display:flex;flex-direction:column;padding:max(16px,env(safe-area-inset-top)) 20px max(20px,env(safe-area-inset-bottom));max-width:520px;margin:auto;overflow-y:auto}
+.sheet{position:fixed;inset:0;display:flex;flex-direction:column;padding:max(16px,env(safe-area-inset-top)) 20px max(20px,env(safe-area-inset-bottom));max-width:520px;margin:auto;overflow:hidden auto;overscroll-behavior:contain}
 .sheet p{color:var(--soft)}
 h1{font:italic 900 clamp(40px,12.5vw,60px)/.95 var(--f);letter-spacing:-.05em;text-shadow:0 0 28px var(--a),-3px 0 var(--b),3px 0 var(--a)}
 h2{font:italic 900 clamp(32px,9.5vw,44px)/1 var(--f);letter-spacing:-.04em;text-shadow:0 0 22px var(--t)}
