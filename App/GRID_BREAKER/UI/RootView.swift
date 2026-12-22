@@ -92,6 +92,7 @@ struct RootView: View {
                 titleScreen.playColumn().opacity(showBoot ? 0 : 1).transition(.opacity)
             case .breach:
                 BreachView(deck: store.cyberdeck, teaching: store.breachBestScore == 0,
+                           known: store.breachSeenKinds, onMeet: { store.meetBreachKind($0) },
                            onExit: { screen = .menu }) { run in
                     let isBest = run.score > store.breachBestScore
                     let earned = store.recordBreach(score: run.score, layer: run.layer)

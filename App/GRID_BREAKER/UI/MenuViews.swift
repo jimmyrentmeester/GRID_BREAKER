@@ -278,6 +278,8 @@ struct CodexView: View {
                   text: "A red lane lights up, then fires. It cuts any line in its way."),
             Entry(icon: "stopwatch.fill", color: NeonTheme.gold, name: "Clutch",
                   text: "Let go in the last instant before a trace hits your line: damage times 1.5."),
+            Entry(icon: "slowmo", color: NeonTheme.cyan, name: "Slow motion",
+                  text: "Time slows down when a trace is about to hit your line, and once per layer when your RAM is nearly gone. Use it."),
             Entry(icon: "arrow.down.to.line", color: NeonTheme.cyan, name: "Overkill",
                   text: "Damage left over when a core breaks carries into the next one."),
             Entry(icon: "square.stack.fill", color: NeonTheme.magenta, name: "Exploits",
@@ -288,17 +290,18 @@ struct CodexView: View {
     }
 
     private var targets: [Entry] {
-        [
+        let colors = BreachScene.Colors.equipped()
+        return [
             Entry(icon: "circle.grid.cross.fill", color: NeonTheme.cyan, name: "Daemon",
-                  text: "The basic target. Gives score and RAM."),
-            Entry(icon: "lock.shield.fill", color: NeonTheme.magenta, name: "Armored daemon",
-                  text: "In Breach its shell breaks once your line has two links. In the tap modes it takes two taps."),
-            Entry(icon: "square.stack.3d.up.fill", color: NeonTheme.gold, name: "Data cache",
-                  text: "Short-lived gold. Worth a lot of score and RAM, harmless to miss."),
-            Entry(icon: "scribble.variable", color: NeonTheme.worm, name: "Worm",
-                  text: "Hops to a nearby cell every so often."),
+                  text: "A single crystal, the basic target. Gives score and RAM."),
+            Entry(icon: "lock.square.fill", color: Color(colors.armored), name: "Armored daemon",
+                  text: "A locked cube with two clamps. In Breach each link you hold opens one, in the tap modes each tap does."),
+            Entry(icon: "sparkles", color: Color(colors.cache), name: "Data cache",
+                  text: "A gem that throws rays, gone in no time. Worth a lot of score and RAM, harmless to miss."),
+            Entry(icon: "scribble.variable", color: Color(colors.worm), name: "Worm",
+                  text: "Crawls in circles and coils up right before it hops to a cell nearby."),
             Entry(icon: "exclamationmark.triangle.fill", color: NeonTheme.danger, name: "Firewall",
-                  text: "Never touch it. In the tap modes it ends the run at once."),
+                  text: "A red star on striped ground. Never touch it. In the tap modes it ends the run at once."),
         ]
     }
 

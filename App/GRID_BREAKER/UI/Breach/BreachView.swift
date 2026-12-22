@@ -13,9 +13,10 @@ struct BreachView: View {
     var onCosmetics: () -> Void = {}
     var onPlay: () -> Void = {}
 
-    init(deck: Cyberdeck, teaching: Bool, onExit: @escaping () -> Void,
-         record: @escaping (BreachSnapshot) -> BreachOutcome) {
-        _model = State(initialValue: BreachModel(deck: deck, teaching: teaching, record: record))
+    init(deck: Cyberdeck, teaching: Bool, known: Set<BreachKind>, onMeet: @escaping (BreachKind) -> Void,
+         onExit: @escaping () -> Void, record: @escaping (BreachSnapshot) -> BreachOutcome) {
+        _model = State(initialValue: BreachModel(deck: deck, teaching: teaching, known: known, onMeet: onMeet,
+                                                 record: record))
         self.onExit = onExit
     }
 

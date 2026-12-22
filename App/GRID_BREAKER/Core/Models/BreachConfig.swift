@@ -4,6 +4,27 @@ import Foundation
 /// shape index the renderer uses, so the order is part of the contract.
 enum BreachKind: Int, Sendable, Equatable {
     case daemon, armored, cache, firewall, worm
+
+    var title: String {
+        switch self {
+        case .daemon:   return "DAEMON"
+        case .armored:  return "ARMORED"
+        case .cache:    return "DATA CACHE"
+        case .firewall: return "FIREWALL"
+        case .worm:     return "WORM"
+        }
+    }
+
+    /// One line for the first time you meet it in a run. A daemon needs none.
+    var introduction: String? {
+        switch self {
+        case .daemon:   return nil
+        case .armored:  return "Link two others first, then this one"
+        case .cache:    return "Pays the most, leaves the soonest"
+        case .firewall: return "Cuts your line. Draw around it"
+        case .worm:     return "Coils up, then hops one cell"
+        }
+    }
 }
 
 /// Roguelite upgrades for a single BREACH run: after every breached core you draft

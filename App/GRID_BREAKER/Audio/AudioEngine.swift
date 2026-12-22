@@ -17,7 +17,7 @@ final class AudioEngine {
     /// One-shot SFX, each traced to a real game event (mirrors the juice layer).
     enum SFX { case decode, decodeWorm, decodeBig, decodeArmored, breach, miss, bomb, fever, gameOver, uiTap, purchase, ramLow
         // BREACH
-        case link, pop, corrupt, coreHit, coreBreach, sweepWarn, sweepFire, clutch }
+        case link, pop, popSlow, slowDown, corrupt, coreHit, coreBreach, sweepWarn, sweepFire, clutch }
 
     private let engine = AVAudioEngine()
     private let musicPlayer = MusicPlayer()
@@ -32,6 +32,7 @@ final class AudioEngine {
     /// answers with the same scale, louder.
     private var linkSteps: [AVAudioPCMBuffer] = []
     private var popSteps: [AVAudioPCMBuffer] = []
+    private var popSlowSteps: [AVAudioPCMBuffer] = []
 
     private(set) var isRunning = false
     /// Master toggle (persisted in settings). Stops/starts SFX and the music.
@@ -45,6 +46,17 @@ final class AudioEngine {
     /// little quieter than music so hits don't dominate the mix.
     var sfxVolume: Double = 0.7 { didSet { applySfxVolume() } }
     var musicVolume: Double = 0.85 { didSet { musicPlayer.setVolume(musicVolume) } }
+
+    /// How deep in slow motion the game is (0…1): the music steps back so the moment is
+    /// about the hit. Set every frame; only real changes reach the player.
+    var slow: Double = 0 {
+        didSet {
+            guard abs(slow - appliedSlow) > 0.04 || (slow == 0 && appliedSlow != 0) else { return }
+            appliedSlow = slow
+            musicPlayer.duck(slow)
+        }
+    }
+    private var appliedSlow = 0.0
 
     private func applySfxVolume() {
         let v = Float(max(0, min(1, sfxVolume)))
@@ -156,6 +168,7 @@ final class AudioEngine {
         case .decode: steps = decodeSteps
         case .link:   steps = linkSteps
         case .pop:    steps = popSteps
+        case .popSlow: steps = popSlowSteps
         default:      steps = []
         }
         let buffer = steps.isEmpty ? buffers[sfx] : steps[min(max(0, step), steps.count - 1)]
@@ -386,6 +399,29 @@ final class AudioEngine {
                 return Float(self.softClip(lp.step(x, cutoff: cut) * 1.6) * 0.42)
             }
         }
+        // The same explosion in slow motion: an octave down, long and heavy.
+        popSlowSteps = scale.enumerated().map { step, f in
+            let lp = LowPass(sampleRate: sampleRate)
+            let open = 1300.0 + 200 * Double(step)
+            return buffer(seconds: 0.62) { _, t in
+                let kick = self.sine(34 + 44 * self.decayEnv(t, 0.07), t) * self.decayEnv(t, 0.17) * 0.75
+                let stab = self.detSaw(f * 0.75, t) * self.decayEnv(t, 0.20) * 0.5
+                         + self.noise() * self.decayEnv(t, 0.03) * 0.3
+                let cut = open * (0.22 + 0.78 * self.decayEnv(t, 0.12))
+                return Float(self.softClip((lp.step(stab, cutoff: cut) + kick) * 1.4) * 0.55)
+            }
+        }
+        // Time itself braking: a tone and a breath of air that both sink away.
+        buffers[.slowDown] = {
+            let lp = LowPass(sampleRate: sampleRate)
+            var phase = 0.0
+            return buffer(seconds: 0.70) { _, t in
+                phase += (48 + 260 * self.decayEnv(t, 0.16)) / self.sampleRate
+                let tone = sin(2 * .pi * phase) * 0.5
+                let air = lp.step(self.noise(), cutoff: 180 + 2600 * self.decayEnv(t, 0.14)) * 0.55
+                return Float(self.softClip(tone + air) * min(1, t * 60) * self.decayEnv(t, 0.24) * 0.5)
+            }
+        }()
         popSteps = scale.enumerated().map { step, f in
             let lp = LowPass(sampleRate: sampleRate)
             let open = 2200.0 + 350 * Double(step)
@@ -465,8 +501,17 @@ final class MusicPlayer: NSObject, AVAudioPlayerDelegate {
     /// Set the music level (0…1); applies live and to future tracks.
     func setVolume(_ v: Double) {
         volume = Float(max(0, min(1, v)))
-        player?.volume = volume
+        applyVolume()
     }
+
+    /// Step back for slow motion: 0 is full level, 1 is a third of it.
+    func duck(_ depth: Double) {
+        ducking = Float(1 - 0.67 * max(0, min(1, depth)))
+        applyVolume()
+    }
+
+    private var ducking: Float = 1
+    private func applyVolume() { player?.volume = volume * ducking }
 
     /// Discover bundled tracks and shuffle them (random first track per launch).
     func loadTracks() {
@@ -515,7 +560,7 @@ final class MusicPlayer: NSObject, AVAudioPlayerDelegate {
         do {
             let p = try AVAudioPlayer(contentsOf: queue[index])
             p.delegate = self
-            p.volume = volume
+            p.volume = volume * ducking
             p.prepareToPlay()
             p.play()
             player = p

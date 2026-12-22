@@ -41,7 +41,7 @@ App/GRID_BREAKER/
   GridBreakerApp.swift          @main entry
   Core/                         shared, platform-agnostic spec (reusable)
     Models/  NodeType, GridNode, Cyberdeck, GameConfig (tap modes); BreachConfig, BreachTraining
-    Engine/  GridEngine (tap modes), BreachEngine (BREACH) — the authorities
+    Engine/  GridEngine (tap modes), BreachEngine (BREACH) — the authorities; BreachTempo (slow motion)
   UI/                           SwiftUI shell (not reusable)
     NeonTheme.swift             palettes + colour tokens
     Kit/NeonKit.swift           shared parts of every screen: panels, headers, buttons

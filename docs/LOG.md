@@ -3,6 +3,20 @@
 Append-only record of completed runs (newest first). This file — not commit
 prefixes — is the sole record of what's done.
 
+## Run #115 — BREACH: slow motion, and five kinds you cannot mix up (2026-12-22)
+Maintainer after the first TestFlight builds: plays and looks good, wants effects like slow motion and
+clearer daemon kinds.
+- **Slow motion** (`Core/Engine/BreachTempo`): dodging a trace, a clutch, the last link of a huge line, the
+  killing blow and the shattering core, a last chance when RAM is nearly gone, game over. The tunnel loses
+  its colour, the music steps back, explosions get a slow, low version.
+- **Kinds**: daemon = one crystal; armored = plated cube with two clamps that open per link (or tap); cache = gem
+  with rays; worm = a crawler with eyes that coils up before it hops; firewall = star on hazard stripes.
+  Their colours are now kept apart in every palette (`BreachScene.Colors`). Fever tints them 60%, not 100%.
+- **First meeting**: time slows down, the node is named and one line explains it. Once per kind
+  (`breachSeenKinds`, tolerant decode).
+- **Breaking**: every kind falls apart in its own way, and the core comes apart in real crystal pieces.
+- Rules and balance numbers of `BreachEngine` did not change. New check: `scripts/enginecheck/run.sh tempo`.
+
 ## Run #114 — New app icon: the split crystal (2026-12-22)
 - Replaces the `>_` prompt: a core crystal cut in two by the line you draw, over the tunnel. Same objects
   as BREACH, cyan and magenta as before.

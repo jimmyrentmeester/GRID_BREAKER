@@ -377,3 +377,12 @@ version and approved it, so JACK IN starts BREACH.
 **2026-12-22.** The old training imitated the rules in view code and could drift from them. The lessons
 are now data (`BreachTraining`) played on `BreachEngine` with its clocks stopped. It is still optional:
 the first BREACH run shows the verb with a ghost finger, the lessons are in Settings ▸ How to play.
+
+## D32 — Slow motion lives outside the engine
+**2026-12-22.** `BreachTempo` turns real seconds into game seconds before `BreachEngine.tick` sees them.
+- The engine cannot tell the difference, so recorded runs stay valid and balance bots need no change.
+- It does make a trace easier to dodge: the clutch window lasts about 0.9 s on the clock instead of 0.4 s.
+  That is on purpose. The clutch was the best trick in the game and few hands could hit it.
+- It stays on under Reduce Motion: slower is calmer. The camera zoom and most of the debris do not.
+- Only big lines have a rest period (5 s). The other moments are rare by themselves.
+- The tap modes do not have it; their rules and timing are unchanged.

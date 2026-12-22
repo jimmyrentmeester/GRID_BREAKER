@@ -284,6 +284,13 @@ final class GameStore {
 
     var breachBestScore: Int { save.breachBestScore }
     var breachBestLayer: Int { save.breachBestLayer }
+    var breachSeenKinds: Set<BreachKind> { Set(save.breachSeenKinds.compactMap(BreachKind.init)) }
+
+    func meetBreachKind(_ kind: BreachKind) {
+        guard !save.breachSeenKinds.contains(kind.rawValue) else { return }
+        save.breachSeenKinds.append(kind.rawValue)
+        persist()
+    }
 
     /// Record a finished BREACH run. Its scores run far higher than Endless, so they pay
     /// on their own curve and stay off the Endless leaderboard. Returns Credits earned.
