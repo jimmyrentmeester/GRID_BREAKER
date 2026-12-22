@@ -33,7 +33,12 @@ final class BreachModel {
     private(set) var lesson: Int?
     private(set) var lessonNote = ""
     private(set) var lessonDone = false
-    var paused = false { didSet { if paused { dropLine() } } }
+    var paused = false {
+        didSet {
+            if paused { dropLine() }
+            listen()            // no frames arrive while the stage stands still
+        }
+    }
 
     @ObservationIgnored let scene: BreachScene
     @ObservationIgnored private var engine: BreachEngine
@@ -50,6 +55,7 @@ final class BreachModel {
     @ObservationIgnored private var tipTime = 0.0
     @ObservationIgnored private var overIn: Double?
     @ObservationIgnored private var warnedLow = false
+    @ObservationIgnored private var wasSlow = false
     @ObservationIgnored private var teaching: Bool
     /// Seconds until the next lesson (or the same one again) is laid out.
     @ObservationIgnored private var lessonIn: Double?
@@ -92,7 +98,7 @@ final class BreachModel {
     func restart() {
         engine = BreachEngine(seed: .random(in: .min ... .max), deck: deck)
         begin()
-        AudioEngine.shared.play(.fever)
+        AudioEngine.shared.play(.start)
     }
 
     private func begin() {
@@ -104,6 +110,7 @@ final class BreachModel {
         shownScore = 0
         texts = []
         warnedLow = false
+        wasSlow = false
         tip = teaching ? "Drag through the crystals, let go" : ""
         tipTime = teaching ? .infinity : 0
         scene.showsHint = teaching
@@ -121,13 +128,26 @@ final class BreachModel {
             dt = Double(scene.warpTime(Float(tempo.advance(elapsed))))
         }
         scene.slow = Float(tempo.depth)
-        AudioEngine.shared.slow = paused ? 0 : tempo.depth
+        listen()
         if dt > 0 {
             apply(engine.tick(dt))
             refresh(dt)
             meet()
         }
         return scene.frame(Float(dt), snapshot)
+    }
+
+    /// The soundtrack follows the run, and brakes when time does.
+    private func listen() {
+        let audio = AudioEngine.shared
+        let depth = paused ? 0 : tempo.depth
+        audio.score = paused ? MusicScore.breach(snapshot).paused() : .breach(snapshot)
+        audio.slow = depth
+        if depth > 0.6 { wasSlow = true }
+        if wasSlow && depth < 0.45 {
+            wasSlow = false
+            if !paused && snapshot.phase == .play { audio.play(.speedUp) }
+        }
     }
 
     /// The first time a new kind is on the board, time slows down to show what it does.
@@ -277,7 +297,8 @@ final class BreachModel {
         guard stage == .draft else { return }
         let events = engine.pick(index)
         guard !events.isEmpty else { return }
-        AudioEngine.shared.play(.purchase)
+        AudioEngine.shared.play(.install)
+        AudioEngine.shared.play(.dive)
         haptics.success()
         stage = .playing
         draft = []
@@ -306,11 +327,17 @@ final class BreachModel {
     private func feel(_ event: BreachEvent) {
         let audio = AudioEngine.shared
         switch event {
-        case let .linked(_, _, count):
+        case let .linked(_, kind, count):
             audio.play(.link, step: count - 1)
+            switch kind {
+            case .armored: audio.play(.linkArmored)
+            case .cache:   audio.play(.linkCache)
+            case .worm:    audio.play(.linkWorm)
+            case .daemon, .firewall: break
+            }
             haptics.decodeStreak(count, threshold: 7, fever: snapshot.fever > 0)
         case .cracked, .ghosted:
-            audio.play(.breach)
+            audio.play(.crack)
             haptics.impact(.rigid, intensity: 0.7)
         case .corrupted:
             audio.play(.corrupt)
@@ -320,7 +347,7 @@ final class BreachModel {
         case .sweepFired:
             audio.play(.sweepFire)
         case .cut:
-            audio.play(.bomb)
+            audio.play(.cut)
             haptics.error()
         case let .detonated(blast):
             if blast.clutch {
@@ -328,10 +355,16 @@ final class BreachModel {
                 haptics.success()
                 slowDown(.clutch)
             }
-        case .feverStarted, .rebooted:
+        case .feverStarted:
             audio.play(.fever)
             haptics.success()
+        case .feverEnded:
+            audio.play(.feverEnd)
+        case .rebooted:
+            audio.play(.powerUp)
+            haptics.success()
         case .draftReady:
+            audio.play(.draft)
             draft = snapshot.draft
             stage = .draft
         case .gameOver:
@@ -339,7 +372,7 @@ final class BreachModel {
             haptics.error()
             overIn = 0.55
             tempo.start(.gameOver)
-        case .spawned, .faded, .hopped, .feverEnded, .breached, .layerStarted:
+        case .spawned, .faded, .hopped, .breached, .layerStarted:
             break
         }
     }

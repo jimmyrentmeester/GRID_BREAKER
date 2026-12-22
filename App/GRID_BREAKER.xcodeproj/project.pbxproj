@@ -22,6 +22,10 @@
 		GB000000000000000000001C /* GameStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = GB000000000000000000000E /* GameStore.swift */; };
 		GB000000000000000000001D /* MenuViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = GB000000000000000000000F /* MenuViews.swift */; };
 		GB000000000000000000001E /* AudioEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = GB0000000000000000000100 /* AudioEngine.swift */; };
+		GBC100000000000000000011 /* LoopMixer.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBC100000000000000000001 /* LoopMixer.swift */; };
+		GBC100000000000000000012 /* Soundtrack.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBC100000000000000000002 /* Soundtrack.swift */; };
+		GBC100000000000000000013 /* MusicScore.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBC100000000000000000003 /* MusicScore.swift */; };
+		GBC100000000000000000014 /* Sounds in Resources */ = {isa = PBXBuildFile; fileRef = GBC100000000000000000004 /* Sounds */; };
 		GB000000000000000000001F /* Music in Resources */ = {isa = PBXBuildFile; fileRef = GB0000000000000000000101 /* Music */; };
 		GB0000000000000000000103 /* Campaign.swift in Sources */ = {isa = PBXBuildFile; fileRef = GB0000000000000000000102 /* Campaign.swift */; };
 		GB0000000000000000000202 /* RunModifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = GB0000000000000000000201 /* RunModifier.swift */; };
@@ -58,6 +62,10 @@
 		GB000000000000000000000E /* GameStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameStore.swift; sourceTree = "<group>"; };
 		GB000000000000000000000F /* MenuViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuViews.swift; sourceTree = "<group>"; };
 		GB0000000000000000000100 /* AudioEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioEngine.swift; sourceTree = "<group>"; };
+		GBC100000000000000000001 /* LoopMixer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoopMixer.swift; sourceTree = "<group>"; };
+		GBC100000000000000000002 /* Soundtrack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Soundtrack.swift; sourceTree = "<group>"; };
+		GBC100000000000000000003 /* MusicScore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusicScore.swift; sourceTree = "<group>"; };
+		GBC100000000000000000004 /* Sounds */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Sounds; sourceTree = "<group>"; };
 		GB0000000000000000000101 /* Music */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Music; sourceTree = "<group>"; };
 		GB0000000000000000000102 /* Campaign.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Campaign.swift; sourceTree = "<group>"; };
 		GB0000000000000000000201 /* RunModifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunModifier.swift; sourceTree = "<group>"; };
@@ -107,6 +115,7 @@
 				GB0000000000000000000029 /* Services */,
 				GB0000000000000000000026 /* UI */,
 				GB0000000000000000000101 /* Music */,
+				GBC100000000000000000004 /* Sounds */,
 				GB000000000000000000000A /* Assets.xcassets */,
 				GB0000000000000000000104 /* LaunchScreen.storyboard */,
 				GB0000000000000000000107 /* GRID_BREAKER.entitlements */,
@@ -135,6 +144,7 @@
 			isa = PBXGroup;
 			children = (
 				GBB100000000000000000001 /* BreachConfig.swift */,
+				GBC100000000000000000003 /* MusicScore.swift */,
 				GBB100000000000000000003 /* BreachTraining.swift */,
 				GB0000000000000000000006 /* NodeType.swift */,
 				GB0000000000000000000007 /* GridNode.swift */,
@@ -183,6 +193,8 @@
 			isa = PBXGroup;
 			children = (
 				GB0000000000000000000100 /* AudioEngine.swift */,
+				GBC100000000000000000001 /* LoopMixer.swift */,
+				GBC100000000000000000002 /* Soundtrack.swift */,
 			);
 			path = Audio;
 			sourceTree = "<group>";
@@ -277,6 +289,7 @@
 			files = (
 				GB0000000000000000000018 /* Assets.xcassets in Resources */,
 				GB000000000000000000001F /* Music in Resources */,
+				GBC100000000000000000014 /* Sounds in Resources */,
 				GB0000000000000000000105 /* LaunchScreen.storyboard in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -314,6 +327,9 @@
 				GB000000000000000000001C /* GameStore.swift in Sources */,
 				GB000000000000000000001D /* MenuViews.swift in Sources */,
 				GB000000000000000000001E /* AudioEngine.swift in Sources */,
+				GBC100000000000000000011 /* LoopMixer.swift in Sources */,
+				GBC100000000000000000012 /* Soundtrack.swift in Sources */,
+				GBC100000000000000000013 /* MusicScore.swift in Sources */,
 				GB0000000000000000000103 /* Campaign.swift in Sources */,
 				GB0000000000000000000202 /* RunModifier.swift in Sources */,
 				GB0000000000000000000108 /* GameCenterService.swift in Sources */,

@@ -76,7 +76,11 @@ struct BreachView: View {
         .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: model.stage)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: model.paused)
         // Not in the model's init: SwiftUI may build one and throw it away.
-        .onAppear { AudioEngine.shared.play(.fever) }
+        .onAppear { AudioEngine.shared.play(.start) }
+        .onDisappear {
+            AudioEngine.shared.score = .menu
+            AudioEngine.shared.slow = 0
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase != .active, model.stage == .playing { model.paused = true }
         }

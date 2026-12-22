@@ -1,0 +1,272 @@
+import Foundation
+import os
+
+/// Sixteen-bit stereo samples of one loop, exactly a whole number of bars long.
+final class LoopSamples: @unchecked Sendable {
+    let frames: Int
+    let data: UnsafeMutablePointer<Int16>      // interleaved left, right
+
+    init(frames: Int) {
+        self.frames = frames
+        data = .allocate(capacity: frames * 2)
+        data.initialize(repeating: 0, count: frames * 2)
+    }
+
+    deinit { data.deallocate() }
+}
+
+/// One track, loaded: a loop for every `MusicLayer`, in case order.
+final class LoopDeck: Sendable {
+    let sector: MusicSector
+    let layers: [LoopSamples]
+
+    init(sector: MusicSector, layers: [LoopSamples]) {
+        precondition(layers.count == MusicLayer.allCases.count)
+        self.sector = sector
+        self.layers = layers
+    }
+}
+
+/// Plays all layers of a track as one instrument: one position for everything, so nothing
+/// can drift apart. Slowing down, muffling and changing track all happen in here, on the
+/// audio thread. The main thread only hands over wishes. No AVFoundation, so a check can
+/// render it without a device.
+final class LoopMixer: @unchecked Sendable {
+    static let sampleRate = 44_100.0
+    /// 126 BPM: one bar is exactly this many frames.
+    static let barFrames = 84_000
+    private static let count = MusicLayer.allCases.count
+    private static let block = 64
+
+    /// The wishes. Only touched while holding the lock.
+    private struct Wishes {
+        var gains = SIMD8<Float>(repeating: 0)      // one per layer; no array, so no memory traffic
+        var volume: Float = 0
+        var slow: Float = 0
+        var duck: (id: Int, depth: Float, release: Float) = (0, 1, 1)
+        var next: LoopDeck?
+        /// Tracks the audio thread is done with. Freed on the main thread.
+        var retired: (replaced: LoopDeck?, finished: LoopDeck?)
+        var playing: MusicSector?
+    }
+    private let lock = OSAllocatedUnfairLock(uncheckedState: Wishes())
+
+    // Everything below belongs to the audio thread.
+    private var wish = Wishes()
+    private var deck: LoopDeck?
+    private var fading: LoopDeck?
+    private var leaving: LoopDeck?
+    private var position = 0.0
+    private var fadingPosition = 0.0
+    private var fade: Float = 0
+    private var rate = 1.0
+    private let level: UnsafeMutablePointer<Float>
+    private var volume: Float = 0
+    private var duckLevel: Float = 1
+    private var duckHold = 0
+    private var duckID = 0
+    private var muffle: Float = 0
+    private var filter = (l1: Float(0), l2: Float(0), r1: Float(0), r2: Float(0))
+
+    init() {
+        level = .allocate(capacity: Self.count)
+        level.initialize(repeating: 0, count: Self.count)
+    }
+
+    deinit { level.deallocate() }
+
+    // MARK: From the main thread
+
+    func set(score: MusicScore, volume: Double, slow: Double) {
+        var gains = SIMD8<Float>(repeating: 0)
+        for layer in MusicLayer.allCases { gains[layer.rawValue] = Float(score.gain(layer)) }
+        let wanted = gains
+        lock.withLockUnchecked { w in
+            w.gains = wanted
+            w.volume = Float(volume)
+            w.slow = Float(max(0, min(1, slow)))
+        }
+    }
+
+    /// Step back at once for a heavy sound, and return over `release` seconds.
+    func duck(to depth: Double, release: Double) {
+        lock.withLockUnchecked { $0.duck = ($0.duck.id + 1, Float(depth), Float(release)) }
+    }
+
+    /// Comes in on the next bar, from its own first beat.
+    func queue(_ deck: LoopDeck) {
+        lock.withLockUnchecked { $0.next = deck }
+    }
+
+    /// What is playing. Also frees the tracks that are no longer needed.
+    func collect() -> MusicSector? {
+        let (playing, old) = lock.withLockUnchecked { w in
+            defer { w.retired = (nil, nil) }
+            return (w.playing, w.retired)
+        }
+        return withExtendedLifetime(old) { playing }
+    }
+
+    // MARK: Audio thread
+
+    func render(_ frames: Int, _ left: UnsafeMutablePointer<Float>, _ right: UnsafeMutablePointer<Float>) {
+        exchange()
+        if wish.volume == 0 && volume < 0.0001 {        // sound is off: cost nothing
+            volume = 0
+            for i in 0..<frames { left[i] = 0; right[i] = 0 }
+            return
+        }
+        var done = 0
+        while done < frames {
+            let n = min(Self.block, frames - done)
+            renderBlock(n, left + done, right + done)
+            done += n
+        }
+    }
+
+    /// Take over the wishes if nobody is writing them; otherwise the last ones still hold.
+    private func exchange() {
+        let mine = self
+        _ = lock.withLockIfAvailableUnchecked { w in
+            mine.wish.gains = w.gains
+            mine.wish.volume = w.volume
+            mine.wish.slow = w.slow
+            mine.wish.duck = w.duck
+            if let next = w.next {
+                if let old = mine.wish.next { w.retired.replaced = old }
+                mine.wish.next = next
+                w.next = nil
+            }
+            if let old = mine.leaving {
+                w.retired.finished = old
+                mine.leaving = nil
+            }
+            w.playing = mine.deck?.sector
+        }
+    }
+
+    private func renderBlock(_ n: Int, _ left: UnsafeMutablePointer<Float>, _ right: UnsafeMutablePointer<Float>) {
+        for i in 0..<n { left[i] = 0; right[i] = 0 }
+        let dt = Double(n) / Self.sampleRate
+
+        let slow = Double(wish.slow)
+        let wanted = 1 - 0.42 * slow
+        rate += (wanted - rate) * (1 - exp(-dt * (wanted < rate ? 18 : 7)))
+        if abs(wanted - rate) < 0.0005 {
+            rate = wanted
+            if wanted == 1 { position = position.rounded(.down) }      // whole samples again
+        }
+
+        // The next track starts on a bar line; the old one is gone in a few hundredths.
+        if wish.next != nil && fading == nil && leaving == nil {
+            let bar = Double(Self.barFrames)
+            let start = position.truncatingRemainder(dividingBy: bar)
+            if deck == nil || start + rate * Double(n) >= bar || (position < 1 && volume < 0.001) {
+                fading = deck
+                fadingPosition = position
+                fade = 1
+                deck = wish.next
+                wish.next = nil
+                position = 0
+            }
+        }
+        guard let deck else { return }
+
+        for layer in 0..<Self.count {
+            let from = level[layer], to = wish.gains[layer]
+            var end = from + (to - from) * Float(1 - exp(-dt * (to > from ? 8 : 2.6)))
+            if abs(to - end) < 0.0005 { end = to }
+            level[layer] = end
+            if from == 0 && end == 0 { continue }
+            Self.add(deck.layers[layer], at: position, rate: rate, n, from, end, left, right)
+            if let fading {
+                let gone = max(0, fade - Float(dt / 0.06))
+                Self.add(fading.layers[layer], at: fadingPosition, rate: rate, n, from * fade, end * gone, left, right)
+            }
+        }
+        position += rate * Double(n)
+        if fading != nil {
+            fadingPosition += rate * Double(n)
+            fade -= Float(dt / 0.06)
+            if fade <= 0 {
+                leaving = fading
+                fading = nil
+            }
+        }
+        // All loops divide sixteen bars, so the position can wrap there.
+        let whole = Double(16 * Self.barFrames)
+        if position >= whole { position -= whole }
+
+        finish(n, dt, slow, left, right)
+    }
+
+    private static func add(_ loop: LoopSamples, at start: Double, rate: Double, _ n: Int, _ from: Float, _ to: Float,
+                            _ left: UnsafeMutablePointer<Float>, _ right: UnsafeMutablePointer<Float>) {
+        let data = loop.data, frames = loop.frames
+        let scale: Float = 1 / 32_768
+        var gain = from * scale
+        let step = (to - from) * scale / Float(n)
+        let whole = Int(start)
+        var index = whole % frames
+        if rate == 1 && Double(whole) == start {
+            for i in 0..<n {
+                left[i] += Float(data[index &* 2]) * gain
+                right[i] += Float(data[index &* 2 &+ 1]) * gain
+                gain += step
+                index &+= 1
+                if index == frames { index = 0 }
+            }
+            return
+        }
+        var part = start - Double(whole)
+        for i in 0..<n {
+            let next = index + 1 == frames ? 0 : index + 1
+            let f = Float(part)
+            left[i] += (Float(data[index &* 2]) * (1 - f) + Float(data[next &* 2]) * f) * gain
+            right[i] += (Float(data[index &* 2 &+ 1]) * (1 - f) + Float(data[next &* 2 &+ 1]) * f) * gain
+            gain += step
+            part += rate
+            if part >= 1 {
+                part -= 1
+                index = next
+            }
+        }
+    }
+
+    /// Volume, ducking, and the low-pass that puts slow motion under water.
+    private func finish(_ n: Int, _ dt: Double, _ slow: Double,
+                        _ left: UnsafeMutablePointer<Float>, _ right: UnsafeMutablePointer<Float>) {
+        if wish.duck.id != duckID {
+            duckID = wish.duck.id
+            duckHold = Int(0.25 * Self.sampleRate)
+        }
+        let from = volume * duckLevel
+        if duckHold > 0 {
+            duckHold -= n
+            duckLevel += (wish.duck.depth - duckLevel) * Float(1 - exp(-dt / 0.015))
+        } else {
+            duckLevel += (1 - duckLevel) * Float(1 - exp(-dt / Double(max(0.05, wish.duck.release))))
+        }
+        volume += (wish.volume - volume) * Float(1 - exp(-dt / 0.05))
+        let step = (volume * duckLevel - from) / Float(n)
+
+        muffle += (Float(slow) - muffle) * Float(1 - exp(-dt / 0.05))
+        if muffle < 0.002 && slow == 0 { muffle = 0 }
+        let cutoff = 18_000 * pow(0.039, Double(muffle))
+        let g = Float(tan(.pi * cutoff / Self.sampleRate)), k: Float = 1.25
+        let h = 1 / (1 + g * (g + k))
+        // Blend the filter in, so passing through zero does not click.
+        let wet = min(1, muffle * 12)
+        var gain = from
+        for i in 0..<n {
+            gain += step
+            let l = left[i] * gain, r = right[i] * gain
+            let lv3 = l - filter.l2, lv1 = h * (filter.l1 + g * lv3), lv2 = filter.l2 + g * lv1
+            filter.l1 = 2 * lv1 - filter.l1; filter.l2 = 2 * lv2 - filter.l2
+            let rv3 = r - filter.r2, rv1 = h * (filter.r1 + g * rv3), rv2 = filter.r2 + g * rv1
+            filter.r1 = 2 * rv1 - filter.r1; filter.r2 = 2 * rv2 - filter.r2
+            left[i] = l + (lv2 - l) * wet
+            right[i] = r + (rv2 - r) * wet
+        }
+    }
+}

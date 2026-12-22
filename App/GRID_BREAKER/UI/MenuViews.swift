@@ -45,7 +45,7 @@ struct ConfirmDialog: View {
 /// and a brief "ACQUIRED" flash (auto-dismissed). Shared by Cyberdeck + Cosmetics.
 @MainActor
 func celebratePurchase(_ bought: Binding<String?>, _ name: String) {
-    AudioEngine.shared.play(.purchase)
+    AudioEngine.shared.play(.install)
     Haptics().success()
     withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) { bought.wrappedValue = name }
     DispatchQueue.main.asyncAfter(deadline: .now() + 1.3) {

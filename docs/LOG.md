@@ -3,6 +3,17 @@
 Append-only record of completed runs (newest first). This file — not commit
 prefixes — is the sole record of what's done.
 
+## Run #116 — Sound: a soundtrack in layers and 35 new effects (2026-12-22)
+Maintainer asked for more modern sound effects and music that follows level and intensity.
+- **Soundtrack** (`Audio/Soundtrack`, `Audio/LoopMixer`, `Core/Models/MusicScore`): Skyline, Undertow and
+  Kernel for the depth of a run, Warden for bosses. Depth, line length, heat and Fever open layers; the
+  draft and pause drop the drums; low RAM adds a heartbeat; slow motion brakes the music.
+- **Effects** (`Sounds/`): crystal, steel and sub, in tune with the music. New ones for armored, cache
+  and worm links, the draft, the dive, end of Fever, countdown, milestones, records and power-ups.
+- The five old MP3 tracks and the effects synthesized at launch are gone. `scripts/sound/build.sh` renders all.
+- Web page to listen and play: `prototypes/sound`.
+- New check: `scripts/enginecheck/run.sh music`.
+
 ## Run #115 — BREACH: slow motion, and five kinds you cannot mix up (2026-12-22)
 Maintainer after the first TestFlight builds: plays and looks good, wants effects like slow motion and
 clearer daemon kinds.

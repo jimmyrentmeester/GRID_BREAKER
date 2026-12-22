@@ -1,0 +1,83 @@
+// The soundtrack: does the score follow the game, and does the mixer keep every promise
+// it makes (no seams, no jumps, track changes on the bar)? Runs without an audio device.
+import Foundation
+
+var failures = 0
+func check(_ ok: Bool, _ what: String) {
+    print(ok ? "  ok   \(what)" : "  FAIL \(what)")
+    if !ok { failures += 1 }
+}
+
+// MARK: Score
+
+var run = BreachEngine(seed: 1).snapshot
+run.phase = .play; run.layer = 1; run.isBoss = false; run.chain = []; run.heat = 0; run.fever = 0; run.ram = run.ramMax
+let calm = MusicScore.breach(run)
+check(calm.sector == .skyline && calm.gain(.beat) == 1 && calm.gain(.hype) == 0, "layer 1 has a beat and no lead")
+run.chain = Array(0..<8)
+check(MusicScore.breach(run).gain(.arp) > calm.gain(.arp), "a long line adds the arpeggio")
+run.fever = 3
+check(MusicLayer.allCases.filter { $0 != .danger && $0 != .atmos }.allSatisfy { MusicScore.breach(run).gain($0) == 1 }, "fever opens every layer")
+run.fever = 0; run.ram = run.ramMax * 0.1
+check(MusicScore.breach(run).gain(.danger) == 1, "an empty buffer sounds the alarm")
+run.phase = .draft
+check(MusicScore.breach(run).gain(.beat) == 0 && MusicScore.breach(run).gain(.danger) == 0, "the draft drops the drums")
+run.phase = .play; run.layer = 4; run.isBoss = true
+check(MusicScore.breach(run).sector == .warden, "the Warden has his own track")
+run.isBoss = false; run.ram = run.ramMax
+let floors = [1, 2, 3, 5, 6, 7, 9, 10, 11].map { layer -> Double in run.layer = layer; run.chain = []; return MusicScore.breach(run).energy }
+check((0..<3).allSatisfy { c in floors[c * 3] < floors[c * 3 + 1] && floors[c * 3 + 1] < floors[c * 3 + 2] }, "every layer of a track is fuller than the last")
+for core in Campaign.cores { check(!core.isBoss || MusicScore.taps(GridEngine(config: .campaign(for: core), deck: .starter, gridSize: .threeByThree, seed: 1, targetScore: core.targetScore, difficultyBias: core.difficultyBias).snapshot, core: core, objectives: false).sector == .warden, "core \(core.id) picks its track") }
+
+// MARK: Mixer
+
+/// A track whose every layer is the same sine, a whole number of periods per bar.
+func tone(_ sector: MusicSector, _ hz: Double) -> LoopDeck {
+    LoopDeck(sector: sector, layers: MusicLayer.allCases.map { layer in
+        let loop = LoopSamples(frames: layer.bars * LoopMixer.barFrames)
+        for i in 0..<loop.frames {
+            let v = Int16(6000 * sin(2 * .pi * hz * Double(i) / LoopMixer.sampleRate))
+            loop.data[i * 2] = v; loop.data[i * 2 + 1] = v
+        }
+        return loop
+    })
+}
+let mixer = LoopMixer()
+let left = UnsafeMutablePointer<Float>.allocate(capacity: 512), right = UnsafeMutablePointer<Float>.allocate(capacity: 512)
+var out: [Float] = []
+func play(_ seconds: Double) {
+    for _ in 0..<Int(seconds * LoopMixer.sampleRate / 512) {
+        mixer.render(512, left, right)
+        out += UnsafeBufferPointer(start: left, count: 512)
+    }
+}
+func roughest(_ from: Int, _ to: Int) -> Float { (from + 1..<to).reduce(0) { max($0, abs(out[$1] - out[$1 - 1])) } }
+let unit = LoopMixer.sampleRate / Double(LoopMixer.barFrames)          // one period per bar, in Hz
+var score = MusicScore(sector: .skyline, scene: .run, energy: 1)
+mixer.set(score: score, volume: 0.5, slow: 0)
+mixer.queue(tone(.skyline, unit * 420))
+play(3)
+check(mixer.collect() == .skyline, "the first track starts at once")
+let steady = roughest(88_200, out.count)
+let t0 = Date()
+play(31)
+check(roughest(88_200, out.count) < steady * 1.05, "sixteen bars go round without a click")
+print(String(format: "       34 s of music in %.2f s", Date().timeIntervalSince(t0)))
+
+let before = out.count
+mixer.queue(tone(.warden, unit * 420))
+play(2.2)
+check(mixer.collect() == .warden, "the next track is in within a bar")
+check(roughest(before, out.count) < steady * 1.6, "tracks change without a click")
+var mark = out.count
+mixer.set(score: score, volume: 0.5, slow: 1); play(1)
+mixer.set(score: score, volume: 0.5, slow: 0); play(1.5)
+check(roughest(mark, out.count) < steady * 1.6, "slow motion in and out without a click")
+mark = out.count
+mixer.duck(to: 0.2, release: 0.3); play(1.5)
+check(roughest(mark, out.count) < steady * 1.6 && out[(mark + 8000)..<(mark + 9000)].map(abs).max()! < 0.4 * out.suffix(4000).map(abs).max()!, "a heavy hit pushes the music down and lets it back")
+mixer.set(score: score, volume: 0, slow: 0); play(2)
+check(out.suffix(512).allSatisfy { $0 == 0 }, "sound off is silence")
+
+print(failures == 0 ? "music: all good" : "music: \(failures) failed")
+exit(failures == 0 ? 0 : 1)
