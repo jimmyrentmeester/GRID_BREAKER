@@ -328,7 +328,7 @@ final class BreachScene {
         for i in 0..<(calm ? 10 : 30) {
             let a = Float(i) * 2.4, out = Vec(cos(a), sin(a)), close = i % 5 == 0
             let speed = Float.random(in: 220...640)
-            shards.append(Shard(p: core + out * radius * .random(in: 0.1...0.8), v: out * speed,
+            shards.append(Shard(p: core + out * (radius * Float.random(in: 0.1...0.8)), v: out * speed,
                                 angle: .random(in: -3...3), spin: .random(in: -7...7),
                                 size: radius * .random(in: 0.10...0.34),
                                 tint: [colors.primary, colors.secondary, Colors.white, colors.accent][i % 4],
