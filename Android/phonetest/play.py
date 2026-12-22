@@ -204,6 +204,7 @@ for _ in range(3):
 
 for name in ("Endless", "Cyberdeck", "Cosmetics", "Codex", "Settings", "Top runs"):
     tap(name)
+    check(f"{name} opens", wait("Back", 15) is not None)
     shoot(name.lower().replace(" ", "-"))
     shell("input keyevent BACK")
     time.sleep(1)
