@@ -13,6 +13,10 @@ Maintainer: achievements may go to the next level, from the ground up.
 - **Three looks**: Police tape (line), Hi-Vis (colours), Red Notice (app icon).
 - What an older save already earned is filed at the first launch. Check: `scripts/enginecheck/run.sh rapsheet`.
 - For App Store Connect: `docs/release/2.0/achievements.json`.
+- **Checked** on the Mac: Debug build passes; checks rapsheet, save, prestige, protocol, breach, takedown and daily pass. Screens
+  looked at on iPhone 17 and iPhone SE simulators, with a made-up save and recap. Found and fixed there: the menu's core sat
+  behind the new button, a card and the banner missed their frame, and a few texts were cut.
+- Not checked: iPad, a real phone, a charge earned while playing, the share sheet itself, and Game Center (simulators are not signed in).
 
 ## Run #131 — Protocol becomes a run of campaign jobs (2026-12-23)
 Last of the three steps from the proposal about the other modes (D35).
