@@ -16,52 +16,28 @@
    "image": "docs/gamecenter/achievements/breach1.jpg"
   },
   {
-   "id": "nl.gridbreaker.ach.layer5",
+   "id": "nl.gridbreaker.ach.layer6",
    "referenceName": "Trespassing",
    "status": "new in 2.0",
    "points": 10,
    "hidden": false,
    "repeatable": false,
    "title": "Trespassing",
-   "descriptionBefore": "Reach layer 5 in Breach.",
-   "descriptionAfter": "Reached layer 5 in Breach.",
-   "image": "docs/gamecenter/achievements/layer5.jpg"
+   "descriptionBefore": "Reach layer 6 in Breach.",
+   "descriptionAfter": "Reached layer 6 in Breach.",
+   "image": "docs/gamecenter/achievements/layer6.jpg"
   },
   {
-   "id": "nl.gridbreaker.ach.grid4x4",
-   "referenceName": "Land grab",
-   "status": "live since 1.3",
-   "points": 25,
-   "hidden": false,
-   "repeatable": false,
-   "title": "Land grab",
-   "descriptionBefore": "Make the grid grow: layer 6 in Breach, 4×4 in Classic.",
-   "descriptionAfter": "Made the grid grow: layer 6 in Breach, 4×4 in Classic.",
-   "image": "docs/gamecenter/achievements/grid4x4.jpg"
-  },
-  {
-   "id": "nl.gridbreaker.ach.layer8",
+   "id": "nl.gridbreaker.ach.layer12",
    "referenceName": "Deep cover",
    "status": "new in 2.0",
    "points": 10,
    "hidden": false,
    "repeatable": false,
    "title": "Deep cover",
-   "descriptionBefore": "Reach layer 8 in Breach.",
-   "descriptionAfter": "Reached layer 8 in Breach.",
-   "image": "docs/gamecenter/achievements/layer8.jpg"
-  },
-  {
-   "id": "nl.gridbreaker.ach.clean5",
-   "referenceName": "No fingerprints",
-   "status": "new in 2.0",
-   "points": 10,
-   "hidden": false,
-   "repeatable": false,
-   "title": "No fingerprints",
-   "descriptionBefore": "Reach layer 5 in Breach without a single cut.",
-   "descriptionAfter": "Reached layer 5 in Breach without a single cut.",
-   "image": "docs/gamecenter/achievements/clean5.jpg"
+   "descriptionBefore": "Reach layer 12 in Breach.",
+   "descriptionAfter": "Reached layer 12 in Breach.",
+   "image": "docs/gamecenter/achievements/layer12.jpg"
   },
   {
    "id": "nl.gridbreaker.ach.handicap5",
@@ -76,16 +52,28 @@
    "image": "docs/gamecenter/achievements/handicap5.jpg"
   },
   {
-   "id": "nl.gridbreaker.ach.layer12",
+   "id": "nl.gridbreaker.ach.clean10",
+   "referenceName": "No fingerprints",
+   "status": "new in 2.0",
+   "points": 10,
+   "hidden": false,
+   "repeatable": false,
+   "title": "No fingerprints",
+   "descriptionBefore": "Reach layer 10 in Breach without a single cut.",
+   "descriptionAfter": "Reached layer 10 in Breach without a single cut.",
+   "image": "docs/gamecenter/achievements/clean10.jpg"
+  },
+  {
+   "id": "nl.gridbreaker.ach.layer15",
    "referenceName": "Below the radar",
    "status": "new in 2.0",
    "points": 10,
    "hidden": false,
    "repeatable": false,
    "title": "Below the radar",
-   "descriptionBefore": "Reach layer 12 in Breach.",
-   "descriptionAfter": "Reached layer 12 in Breach.",
-   "image": "docs/gamecenter/achievements/layer12.jpg"
+   "descriptionBefore": "Reach layer 15 in Breach.",
+   "descriptionAfter": "Reached layer 15 in Breach.",
+   "image": "docs/gamecenter/achievements/layer15.jpg"
   },
   {
    "id": "nl.gridbreaker.ach.stripped5",
@@ -100,16 +88,16 @@
    "image": "docs/gamecenter/achievements/stripped5.jpg"
   },
   {
-   "id": "nl.gridbreaker.ach.layer15",
+   "id": "nl.gridbreaker.ach.layer18",
    "referenceName": "Rock bottom",
    "status": "new in 2.0",
    "points": 10,
    "hidden": false,
    "repeatable": false,
    "title": "Rock bottom",
-   "descriptionBefore": "Reach layer 15 in Breach.",
-   "descriptionAfter": "Reached layer 15 in Breach.",
-   "image": "docs/gamecenter/achievements/layer15.jpg"
+   "descriptionBefore": "Reach layer 18 in Breach.",
+   "descriptionAfter": "Reached layer 18 in Breach.",
+   "image": "docs/gamecenter/achievements/layer18.jpg"
   },
   {
    "id": "nl.gridbreaker.ach.firstfever",
@@ -124,30 +112,6 @@
    "image": "docs/gamecenter/achievements/firstfever.jpg"
   },
   {
-   "id": "nl.gridbreaker.ach.loop1",
-   "referenceName": "Loophole",
-   "status": "new in 2.0",
-   "points": 10,
-   "hidden": false,
-   "repeatable": false,
-   "title": "Loophole",
-   "descriptionBefore": "Close a loop by ending your line where it began.",
-   "descriptionAfter": "Closed a loop by ending your line where it began.",
-   "image": "docs/gamecenter/achievements/loop1.jpg"
-  },
-  {
-   "id": "nl.gridbreaker.ach.clutch1",
-   "referenceName": "Narrow escape",
-   "status": "new in 2.0",
-   "points": 10,
-   "hidden": false,
-   "repeatable": false,
-   "title": "Narrow escape",
-   "descriptionBefore": "Let go just before a trace cuts your line.",
-   "descriptionAfter": "Let go just before a trace cuts your line.",
-   "image": "docs/gamecenter/achievements/clutch1.jpg"
-  },
-  {
    "id": "nl.gridbreaker.ach.failsafe",
    "referenceName": "Plausible deniability",
    "status": "live since 1.3",
@@ -160,6 +124,30 @@
    "image": "docs/gamecenter/achievements/failsafe.jpg"
   },
   {
+   "id": "nl.gridbreaker.ach.clutch25",
+   "referenceName": "Narrow escape",
+   "status": "new in 2.0",
+   "points": 10,
+   "hidden": false,
+   "repeatable": false,
+   "title": "Narrow escape",
+   "descriptionBefore": "Let go just before a trace cuts your line, 25 times.",
+   "descriptionAfter": "Let go just before a trace cuts your line, 25 times.",
+   "image": "docs/gamecenter/achievements/clutch25.jpg"
+  },
+  {
+   "id": "nl.gridbreaker.ach.loop50",
+   "referenceName": "Loophole",
+   "status": "new in 2.0",
+   "points": 10,
+   "hidden": false,
+   "repeatable": false,
+   "title": "Loophole",
+   "descriptionBefore": "Close 50 loops by ending your line where it began.",
+   "descriptionAfter": "Closed 50 loops by ending your line where it began.",
+   "image": "docs/gamecenter/achievements/loop50.jpg"
+  },
+  {
    "id": "nl.gridbreaker.ach.feverloop",
    "referenceName": "Fever dream",
    "status": "live since 1.3",
@@ -167,8 +155,8 @@
    "hidden": false,
    "repeatable": false,
    "title": "Fever dream",
-   "descriptionBefore": "Start 3 Fevers in one run.",
-   "descriptionAfter": "Started 3 Fevers in one run.",
+   "descriptionBefore": "Start 3 Fevers in one Classic run, or 12 in any other run.",
+   "descriptionAfter": "Started 3 Fevers in one Classic run, or 12 in any other run.",
    "image": "docs/gamecenter/achievements/feverloop.jpg"
   },
   {
@@ -196,28 +184,28 @@
    "image": "docs/gamecenter/achievements/oneline.jpg"
   },
   {
-   "id": "nl.gridbreaker.ach.clutch5",
+   "id": "nl.gridbreaker.ach.clutch10",
    "referenceName": "Escape artist",
    "status": "new in 2.0",
    "points": 10,
    "hidden": false,
    "repeatable": false,
    "title": "Escape artist",
-   "descriptionBefore": "Get away with 5 clutches in one run.",
-   "descriptionAfter": "Got away with 5 clutches in one run.",
-   "image": "docs/gamecenter/achievements/clutch5.jpg"
+   "descriptionBefore": "Get away with 10 clutches in one run.",
+   "descriptionAfter": "Got away with 10 clutches in one run.",
+   "image": "docs/gamecenter/achievements/clutch10.jpg"
   },
   {
-   "id": "nl.gridbreaker.ach.burn4",
+   "id": "nl.gridbreaker.ach.burn6",
    "referenceName": "Arson",
    "status": "new in 2.0",
    "points": 10,
    "hidden": false,
    "repeatable": false,
    "title": "Arson",
-   "descriptionBefore": "Burn 4 firewalls with one line in Breach or the daily hack.",
-   "descriptionAfter": "Burned 4 firewalls with one line in Breach or the daily hack.",
-   "image": "docs/gamecenter/achievements/burn4.jpg"
+   "descriptionBefore": "Burn 6 firewalls with one line in Breach or the daily hack.",
+   "descriptionAfter": "Burned 6 firewalls with one line in Breach or the daily hack.",
+   "image": "docs/gamecenter/achievements/burn6.jpg"
   },
   {
    "id": "nl.gridbreaker.ach.line10",
@@ -424,16 +412,16 @@
    "image": "docs/gamecenter/achievements/contract12.jpg"
   },
   {
-   "id": "nl.gridbreaker.ach.links1k",
+   "id": "nl.gridbreaker.ach.links3k",
    "referenceName": "Identity theft",
    "status": "new in 2.0",
    "points": 10,
    "hidden": false,
    "repeatable": false,
    "title": "Identity theft",
-   "descriptionBefore": "Link 1,000 daemons.",
-   "descriptionAfter": "Linked 1,000 daemons.",
-   "image": "docs/gamecenter/achievements/links1k.jpg"
+   "descriptionBefore": "Link 3,000 daemons.",
+   "descriptionAfter": "Linked 3,000 daemons.",
+   "image": "docs/gamecenter/achievements/links3k.jpg"
   },
   {
    "id": "nl.gridbreaker.ach.maxtrack",
@@ -484,16 +472,16 @@
    "image": "docs/gamecenter/achievements/maxall.jpg"
   },
   {
-   "id": "nl.gridbreaker.ach.links10k",
+   "id": "nl.gridbreaker.ach.links25k",
    "referenceName": "Grand larceny",
    "status": "new in 2.0",
    "points": 10,
    "hidden": false,
    "repeatable": false,
    "title": "Grand larceny",
-   "descriptionBefore": "Link 10,000 daemons.",
-   "descriptionAfter": "Linked 10,000 daemons.",
-   "image": "docs/gamecenter/achievements/links10k.jpg"
+   "descriptionBefore": "Link 25,000 daemons.",
+   "descriptionAfter": "Linked 25,000 daemons.",
+   "image": "docs/gamecenter/achievements/links25k.jpg"
   },
   {
    "id": "nl.gridbreaker.ach.score100",
@@ -518,6 +506,18 @@
    "descriptionBefore": "Grab a power-up in Classic.",
    "descriptionAfter": "Grabbed a power-up in Classic.",
    "image": "docs/gamecenter/achievements/toolbelt.jpg"
+  },
+  {
+   "id": "nl.gridbreaker.ach.grid4x4",
+   "referenceName": "Land grab",
+   "status": "live since 1.3",
+   "points": 25,
+   "hidden": false,
+   "repeatable": false,
+   "title": "Land grab",
+   "descriptionBefore": "Make the grid grow to 4×4 in Classic.",
+   "descriptionAfter": "Made the grid grow to 4×4 in Classic.",
+   "image": "docs/gamecenter/achievements/grid4x4.jpg"
   },
   {
    "id": "nl.gridbreaker.ach.streak25",
