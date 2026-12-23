@@ -15,6 +15,15 @@ finger disappeared on a lit daemon.
 - Left as is: with all twelve exploits the last chip touches the ring on iPad, and in the top row the number can sit
   under the thin Fever bar, as it did before.
 
+## Run #136 — Release preparation for 2.0 (2026-12-23)
+Maintainer: make as much as possible ready for the App Store release. Nothing was submitted or changed in App Store Connect.
+- **Privacy manifest** (`PrivacyInfo.xcprivacy`): Apple asks for a reason for UserDefaults and the system clock, and it was missing.
+- **Store texts** for en-US, en-GB and nl-NL in `docs/release/2.0/metadata.py`, which checks the limits.
+- **Pictures** from the real app, played by a bot, in one command (`scripts/screenshots/README.md`).
+- **Landing and support page** for 2.0 in `docs/site`. Deploy them only once 2.0 is live. The pictures are new, the video still shows 1.3.
+- Checked: app build with the manifest at its root, and every picture on iPhone and iPad. The pictures show main at cae15e1; take
+  them again when a screen on them changes. Not made yet: the new app preview video.
+
 ## Run #133 — The rap sheet: achievements from the ground up (2026-12-23)
 Maintainer: achievements may go to the next level, from the ground up.
 - **49 charges** in seven chapters (`Charge.swift`), with a bounty, six threat levels and three sealed ones (D39). They cover
