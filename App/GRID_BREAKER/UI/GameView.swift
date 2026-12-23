@@ -245,33 +245,15 @@ struct GameView: View {
     /// Best across replays this screen-visit, so a replay must beat the *new* record.
     @State private var sessionBest = 0
 
-    /// Endless run modifiers (harder run → more Credits). Empty in other modes.
-    let modifiers: [RunModifier]
-    /// Credit multiplier from those modifiers (for the game-over badge).
-    let creditMultiplier: Double
-
     init(deck: Cyberdeck,
          protocolMode: Bool = false,
-         modifiers: [RunModifier] = [],
          bestScore: Int = 0,
          onExit: @escaping () -> Void,
          recordSession: @escaping (_ score: Int, _ won: Bool, _ snapshot: SessionSnapshot) -> SessionOutcome) {
         self.protocolMode = protocolMode
         self.bestScore = bestScore
-        // Modifiers only apply to plain Endless (not protocol).
-        let mods = !protocolMode ? modifiers : []
-        self.modifiers = mods
-        self.creditMultiplier = RunModifier.creditMultiplier(mods)
-        let model: GameViewModel
-        if protocolMode {
-            model = GameViewModel(config: .protocolMode(), deck: deck, seed: GameView.freshSeed())
-        } else {
-            // Endless has its own tuned config; run modifiers tweak it for a harder, more-Credits run.
-            var cfg = GameConfig.endless()
-            RunModifier.apply(mods, to: &cfg)
-            model = GameViewModel(config: cfg, deck: deck, seed: GameView.freshSeed())
-        }
-        _model = State(initialValue: model)
+        _model = State(initialValue: GameViewModel(config: protocolMode ? .protocolMode() : .endless(),
+                                                   deck: deck, seed: GameView.freshSeed()))
         self.onExit = onExit
         self.recordSession = recordSession
     }
@@ -326,7 +308,7 @@ struct GameView: View {
     }
 
     private var modeName: String {
-        protocolMode ? "PROTOCOL" : "ENDLESS"
+        protocolMode ? "PROTOCOL" : "CLASSIC"
     }
 
     /// What is going on right now, or else what to aim for.
@@ -470,7 +452,6 @@ struct GameView: View {
         } else if model.snapshot.isGameOver {
             GameOverOverlay(snapshot: model.snapshot,
                             outcome: outcome,
-                            creditMultiplier: creditMultiplier,
                             onReplay: replay,
                             onExit: onExit)
                 .transition(.opacity)
@@ -751,7 +732,6 @@ private struct CountdownOverlay: View {
 private struct GameOverOverlay: View {
     let snapshot: SessionSnapshot
     let outcome: SessionOutcome?
-    var creditMultiplier: Double = 1
     let onReplay: () -> Void
     let onExit: () -> Void
 
@@ -794,10 +774,6 @@ private struct GameOverOverlay: View {
                 }
             }
             .font(.neonBody(16, .bold))
-            if creditMultiplier > 1.001 {
-                Text(String(format: "Modifiers pay ×%.2f", creditMultiplier))
-                    .font(.neonBody(13, .bold)).foregroundStyle(NeonTheme.magenta)
-            }
             HStack(alignment: .top) {
                 RunStat("Seconds", Int(snapshot.elapsed))
                 RunStat("Streak", snapshot.bestCleanStreak)

@@ -11,7 +11,7 @@ struct RootView: View {
     @State private var day = DailyHack()
     @State private var showBoot = true            // animated boot splash on cold launch
 
-    private enum Screen { case menu, breach, endlessSetup, endless, dailySetup, daily, protocolMode, campaign, cyberdeck, cosmetics, scores, tutorial, codex, settings }
+    private enum Screen { case menu, breach, modifiers, endless, dailySetup, daily, protocolMode, campaign, cyberdeck, cosmetics, scores, tutorial, codex, settings }
     /// The guided onboarding tour through the shops (Phase C): buy → equip → done.
     private enum GuidedStep { case none, cyberdeck, cosmetics }
 
@@ -74,30 +74,31 @@ struct RootView: View {
             case .menu:
                 titleScreen.playColumn().opacity(showBoot ? 0 : 1).transition(.opacity)
             case .breach:
-                BreachView(deck: store.cyberdeck, teaching: store.breachBestScore == 0,
+                BreachView(deck: store.cyberdeck, modifiers: store.enabledModifiers, teaching: store.breachBestScore == 0,
                            known: store.breachSeenKinds, onMeet: { store.meetBreachKind($0) },
                            onExit: { screen = .menu },
                            onEquip: { $0.equip(in: store) }) { run in
                     let isBest = run.score > store.breachBestScore
-                    let earned = store.recordBreach(score: run.score, layer: run.layer)
+                    let pays = store.runCreditMultiplier
+                    let earned = store.recordBreach(score: run.score, layer: run.layer, creditMultiplier: pays)
+                    GameCenterService.shared.reportRunEnd(run, daily: false)
                     let unlocked = PrestigeUnlocks.sync(store: store), best = store.breachBestLayer
                     if !unlocked.isEmpty { AudioEngine.shared.play(.record) }
                     return BreachOutcome(creditsEarned: earned, isBest: isBest, best: store.breachBestScore, unlocked: unlocked,
-                                         next: PrestigeUnlocks.next(after: best).map { NextLook(item: $0.item, layer: $0.layer, best: best) })
+                                         next: PrestigeUnlocks.next(after: best).map { NextLook(item: $0.item, layer: $0.layer, best: best) },
+                                         multiplier: pays)
                 }
                 .transition(.opacity)
-            case .endlessSetup:
-                EndlessView(store: store, onPlay: { tap(); screen = .endless },
-                            onBack: { screen = .menu }).playColumn().transition(.opacity)
+            case .modifiers:
+                ModifiersView(store: store, onPlay: { tap(); screen = .breach },
+                              onBack: { screen = .menu }).playColumn().transition(.opacity)
             case .endless:
                 GameView(deck: store.cyberdeck,
-                         modifiers: store.enabledModifiers,
                          bestScore: store.highScores.first?.score ?? 0,
                          onExit: { screen = .menu },
                          recordSession: { score, _, _ in
                              let isHigh = store.isHighScore(score)
-                             let earned = store.recordSession(score: score, on: Date(),
-                                                              creditMultiplier: store.runCreditMultiplier)
+                             let earned = store.recordSession(score: score, on: Date())
                              return SessionOutcome(creditsEarned: earned, isHighScore: isHigh)
                          })
                     .transition(.opacity)
@@ -115,7 +116,7 @@ struct RootView: View {
                            onExit: { screen = .menu },
                            onEquip: { $0.equip(in: store) }) { run in
                     let result = store.recordDaily(score: run.score, on: day)
-                    GameCenterService.shared.submit(score: run.score, to: .daily)
+                    GameCenterService.shared.reportRunEnd(run, daily: true)
                     let unlocked = PrestigeUnlocks.sync(store: store)
                     if !unlocked.isEmpty { AudioEngine.shared.play(.record) }
                     return BreachOutcome(
@@ -225,6 +226,7 @@ struct RootView: View {
                 // Retroactively push already-earned scores onto the boards (covers runs
                 // played before GC was reachable / before the boards went live).
                 GameCenterService.shared.submitBacklog(
+                    breachBest: store.breachBestScore,
                     endlessBest: store.highScores.first?.score ?? 0,
                     dailyBest: store.dailyBest(forDay: DailyHack().key))
             }
@@ -269,8 +271,9 @@ struct RootView: View {
             HStack(spacing: 10) {
                 MenuTile(label: "Campaign", detail: "\(store.campaignProgress)/\(TakedownJob.all.count)",
                          systemImage: "flag.fill", color: NeonTheme.cyan) { tap(); screen = .campaign }
-                MenuTile(label: "Endless", detail: store.highScores.first.map { $0.score.formatted() } ?? "Tap mode",
-                         systemImage: "infinity", color: NeonTheme.cyan) { tap(); screen = .endlessSetup }
+                MenuTile(label: "Modifiers",
+                         detail: store.enabledModifiers.isEmpty ? "Off" : "\(store.enabledModifiers.count) on",
+                         systemImage: "slider.horizontal.3", color: NeonTheme.cyan) { tap(); screen = .modifiers }
             }
             HStack(spacing: 10) {
                 MenuTile(label: "Daily hack", detail: streak > 0 ? "\(streak) day\(streak == 1 ? "" : "s")" : "Today",
@@ -285,6 +288,7 @@ struct RootView: View {
                          color: NeonTheme.gold) { tap(); screen = .cosmetics }
             }
             HStack(spacing: 0) {
+                utilityButton("Classic", "infinity") { tap(); screen = .endless }
                 utilityButton("Top runs", "trophy.fill") { tap(); screen = .scores }
                 utilityButton("Codex", "book.closed.fill") { tap(); screen = .codex }
                 utilityButton("Settings", "gearshape.fill") { tap(); screen = .settings }

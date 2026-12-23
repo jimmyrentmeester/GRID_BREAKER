@@ -63,7 +63,7 @@ struct SaveData: Codable, Sendable {
     /// App-icon style IDs owned ("classic" is always owned). Which icon is *equipped*
     /// lives in iOS itself (`UIApplication.alternateIconName`), not here.
     var ownedIconIDs: [String] = ["classic"]
-    /// Endless run-modifier IDs currently enabled (harder run → more Credits). Persisted
+    /// BREACH run-modifier IDs currently enabled (harder run → more Credits). Persisted
     /// so the choice carries between runs.
     var enabledModifierIDs: [String] = []
 

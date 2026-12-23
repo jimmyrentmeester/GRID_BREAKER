@@ -419,6 +419,17 @@ the first BREACH run shows the verb with a ghost finger, the lessons are in Sett
   lower, to the old one. It has to be made in App Store Connect before the release; until then reports fail silently.
 - It does not count toward the BREACH best: other deck, other rules.
 
+## D37 — Run modifiers belong to BREACH, Endless is Classic
+**2026-12-23.** The main mode had no handicaps, no leaderboard and hardly an achievement; the old one had all three.
+- **Four modifiers, tuned with bots** (`scripts/breach/modifiers-sim.mjs`). Each cuts a run by a fifth to almost half. The bonus
+  (+40% or +50%) puts Credits per run within about 15% of a plain run, and a run is shorter, so they pay more per minute.
+- **Blitz is gone.** Faster spawns give BREACH more to link, which makes it easier. Short fuse (daemons corrupt sooner) asks for
+  the same haste. Double firewalls was too mild and became Firewall storm.
+- **Score untouched**, so one leaderboard is fair: a modifier only makes a high score harder.
+- **New ids in the save** (`breach.…`). A switch left on in the tap mode must not make someone's next BREACH run harder unasked.
+- **Not in the daily**, which has to be the same for everyone.
+- **Classic keeps its rules, scores and leaderboard id**, and loses only the modifiers.
+
 ## D33 — The soundtrack is an instrument the game plays (amends D12, replaces the set of D24)
 **2026-12-22.** The maintainer asked for more modern effects, and music that moves with level and intensity.
 - **Made in code, not with Gemini.** A generated track is one finished mix; the documentation mentions no

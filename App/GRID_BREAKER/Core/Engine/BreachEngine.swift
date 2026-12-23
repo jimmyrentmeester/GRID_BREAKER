@@ -191,7 +191,8 @@ struct BreachEngine: Sendable {
         ramMax = config.ramBase + deck.ramBonus
         ram = ramMax
         deckGhosts = deck.ghosts
-        if let start = deck.start { install(start) }
+        // Like in the draft: no Surge in a run without Fever.
+        if let start = deck.start, !(start == .surge && config.heatPerLink == 0) { install(start) }
         enterLayer()
     }
 
@@ -293,6 +294,7 @@ struct BreachEngine: Sendable {
         if let day { return dailyDraft(day) }
         var pool = BreachExploit.allCases.filter {
             level($0) < $0.maxLevel && !($0 == .reboot && rebootUsed)
+                && !($0 == .surge && config.heatPerLink == 0)     // a run without Fever
         }
         var picks: [BreachExploit] = []
         while picks.count < 3 && !pool.isEmpty {

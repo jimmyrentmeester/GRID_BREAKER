@@ -11,6 +11,8 @@ struct BreachOutcome: Equatable {
     /// Daily only: days in a row, and a result to send to friends.
     var days: Int?
     var share: String?
+    /// What the run's modifiers did to the Credits.
+    var multiplier = 1.0
 }
 
 struct NextLook: Equatable {
@@ -62,6 +64,8 @@ final class BreachModel {
     let weapon: StolenWeapon?
     /// The daily: today's rule and seed. A restart plays the very same run again.
     let daily: DailyHack?
+    /// Handicaps chosen for this run. The daily has none: it is the same for everyone.
+    let modifiers: [RunModifier]
     var paused = false {
         didSet {
             if paused { dropLine() }
@@ -99,11 +103,12 @@ final class BreachModel {
     /// Seconds until the next lesson (or the same one again) is laid out.
     @ObservationIgnored private var lessonIn: Double?
 
-    init(deck: Cyberdeck, daily: DailyHack? = nil, teaching: Bool, known: Set<BreachKind>,
+    init(deck: Cyberdeck, daily: DailyHack? = nil, modifiers: [RunModifier] = [], teaching: Bool, known: Set<BreachKind>,
          onMeet: @escaping (BreachKind) -> Void, taught: Set<String> = [], onTeach: @escaping (String) -> Void = { _ in },
          record: @escaping (BreachSnapshot) -> BreachOutcome) {
         self.deck = BreachDeck(deck)
         self.daily = daily
+        self.modifiers = daily == nil ? modifiers : []
         self.known = known
         self.onMeet = onMeet
         self.record = record
@@ -113,7 +118,8 @@ final class BreachModel {
         job = nil
         weapon = nil
         loadout = TakedownLoadout()
-        let engine = daily.map { BreachEngine(day: $0) } ?? BreachEngine(seed: .random(in: .min ... .max), deck: self.deck)
+        let engine = daily.map { BreachEngine(day: $0) }
+            ?? BreachEngine(seed: .random(in: .min ... .max), deck: self.deck, config: RunModifier.config(self.modifiers))
         self.engine = engine
         snapshot = engine.snapshot
         scene = BreachScene(colors: .equipped())
@@ -127,6 +133,7 @@ final class BreachModel {
     init(training deck: Cyberdeck) {
         self.deck = .starter
         daily = nil
+        modifiers = []
         known = []
         onMeet = { _ in }
         record = { _ in BreachOutcome(creditsEarned: 0, isBest: false, best: 0) }
@@ -151,6 +158,7 @@ final class BreachModel {
          onFinish: @escaping (BreachSnapshot, Double) -> Void) {
         deck = .starter
         daily = nil
+        modifiers = []
         self.known = known
         self.onMeet = onMeet
         record = { _ in BreachOutcome(creditsEarned: 0, isBest: false, best: 0) }
@@ -184,7 +192,8 @@ final class BreachModel {
     func restart() {
         let seed = UInt64.random(in: .min ... .max)
         engine = job.map { BreachEngine(job: $0, loadout: loadout, seed: seed) }
-            ?? daily.map { BreachEngine(day: $0) } ?? BreachEngine(seed: seed, deck: deck)
+            ?? daily.map { BreachEngine(day: $0) }
+            ?? BreachEngine(seed: seed, deck: deck, config: RunModifier.config(modifiers))
         AudioEngine.shared.nextRun()
         begin()
         AudioEngine.shared.play(.start)
@@ -490,6 +499,7 @@ final class BreachModel {
             }
             haptics.decodeStreak(count, threshold: 7, fever: snapshot.fever > 0)
         case let .cracked(cell), let .ghosted(cell):
+            if case .ghosted = event, job == nil, lesson == nil { GameCenterService.shared.report(.failsafe) }
             audio.play(.crack, pan: side(cell))
             haptics.impact(.rigid, intensity: 0.7)
         case let .corrupted(cell):

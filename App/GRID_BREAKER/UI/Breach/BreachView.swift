@@ -15,11 +15,11 @@ struct BreachView: View {
     /// The player puts on a look that the run just earned.
     var onEquip: (LoadoutItem) -> Void = { _ in }
 
-    init(deck: Cyberdeck, daily: DailyHack? = nil, teaching: Bool, known: Set<BreachKind>,
+    init(deck: Cyberdeck, daily: DailyHack? = nil, modifiers: [RunModifier] = [], teaching: Bool, known: Set<BreachKind>,
          onMeet: @escaping (BreachKind) -> Void, taught: Set<String> = [], onTeach: @escaping (String) -> Void = { _ in },
          onExit: @escaping () -> Void, onEquip: @escaping (LoadoutItem) -> Void,
          record: @escaping (BreachSnapshot) -> BreachOutcome) {
-        _model = State(initialValue: BreachModel(deck: deck, daily: daily, teaching: teaching, known: known, onMeet: onMeet,
+        _model = State(initialValue: BreachModel(deck: deck, daily: daily, modifiers: modifiers, teaching: teaching, known: known, onMeet: onMeet,
                                                  taught: taught, onTeach: onTeach, record: record))
         self.onExit = onExit
         self.onEquip = onEquip
@@ -122,6 +122,11 @@ struct BreachView: View {
                          onCodex: { showCodex = true }, onExit: onExit) {
                     if let job = model.job { JobSteps(steps: job.steps(against: model.loadout.defences), tint: job.corp.color) }
                     if let daily = model.daily { JobSteps(steps: daily.twist.steps, tint: NeonTheme.magenta) }
+                    if !model.modifiers.isEmpty {
+                        Text("Modifiers: " + model.modifiers.map(\.label).joined(separator: ", "))
+                            .font(.neonBody(14, .bold)).foregroundStyle(NeonTheme.magenta)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     ForEach(model.exploits, id: \.exploit) { item in
                         HStack(spacing: 12) {
                             ExploitChip(exploit: item.exploit, level: item.level)
@@ -542,6 +547,10 @@ private struct BreachRecap: View {
                         .foregroundStyle(NeonTheme.gold)
                 }
                 .font(.neonBody(16, .bold))
+                if outcome.multiplier > 1 {
+                    Text("Modifiers pay ×\(outcome.multiplier.formatted(.number.precision(.fractionLength(2))))")
+                        .font(.neonBody(13, .bold)).foregroundStyle(NeonTheme.magenta)
+                }
             }
             HStack(alignment: .top) {
                 RunStat("Layer", model.layer)
