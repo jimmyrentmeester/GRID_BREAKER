@@ -3,6 +3,14 @@
 Append-only record of completed runs (newest first). This file — not commit
 prefixes — is the sole record of what's done.
 
+## Run #133 — Release preparation for 2.0 (2026-12-23)
+Maintainer: make as much as possible ready for the App Store release. Nothing was submitted or changed in App Store Connect.
+- **Privacy manifest** (`PrivacyInfo.xcprivacy`): Apple asks for a reason for UserDefaults and the system clock, and it was missing.
+- **Store texts** for en-US, en-GB and nl-NL in `docs/release/2.0/metadata.py`, which checks the limits.
+- **Pictures** from the real app, played by a bot, in one command (`scripts/screenshots/README.md`).
+- **Landing and support page** for 2.0 in `docs/site`. Deploy them only once 2.0 is live. Their pictures and the video still show 1.3.
+- Checked: app build with the manifest at its root. Not yet: the pictures, which wait for a quieter Mac.
+
 ## Run #130 — Modifiers, leaderboard and achievements move to BREACH; Endless becomes Classic (2026-12-23)
 Second of three steps from the proposal about the other modes (D35). #129 is the Loadout, on its own branch.
 - **Run modifiers on BREACH** (D37): No Fever, Firewall storm, Sudden drain and the new Short fuse in place of Blitz.
