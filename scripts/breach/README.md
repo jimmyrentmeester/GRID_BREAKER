@@ -17,5 +17,13 @@ node scripts/breach/daily-golden.mjs scripts/enginecheck/daily_golden.json
 scripts/enginecheck/run.sh daily
 ```
 
+`protocol.mjs` strings the campaign's jobs together into a Protocol run.
+
+```
+node scripts/breach/protocol-sim.mjs 40                                  # bots, new player and everything unlocked
+node scripts/breach/protocol-golden.mjs scripts/enginecheck/protocol_golden.json
+scripts/enginecheck/run.sh protocol
+```
+
 Change a number or rule in both engines, re-record, then run the check. The traces hold
 raw inputs plus checkpoints, so any drift between the two shows up with the step it starts at.

@@ -196,7 +196,7 @@ struct BreachStage: UIViewRepresentable {
     }
 }
 
-/// The same field for Endless and Protocol. Cells stay SwiftUI on top,
+/// The same field for Classic. Cells stay SwiftUI on top,
 /// so tapping and VoiceOver work as they always did; this draws what is in them.
 struct ClassicStage: UIViewRepresentable {
     let model: GameViewModel

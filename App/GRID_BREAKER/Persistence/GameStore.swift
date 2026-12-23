@@ -288,17 +288,6 @@ final class GameStore {
         return earned
     }
 
-    /// Record a finished PROTOCOL run: pays Credits (shared economy) but does NOT touch
-    /// the Endless high-score list / leaderboard — PROTOCOL's score isn't comparable to
-    /// Endless, so it must not pollute that board.
-    @discardableResult
-    func recordProtocolRun(score: Int) -> Int {
-        let earned = salvaged(forScore: score)
-        save.cyberdeck.credits += earned
-        persist()
-        return earned
-    }
-
     // MARK: BREACH
 
     var breachBestScore: Int { save.breachBestScore }
@@ -324,6 +313,21 @@ final class GameStore {
         let earned = payBreach(score, multiplier: creditMultiplier)
         save.breachBestScore = max(save.breachBestScore, score)
         save.breachBestLayer = max(save.breachBestLayer, layer)
+        persist()
+        return earned
+    }
+
+    var protocolBestScore: Int { save.protocolBestScore }
+    var protocolBestLayer: Int { save.protocolBestLayer }
+    /// Jobs beaten in the campaign, which PROTOCOL adds to its pool.
+    var clearedJobs: Set<Int> { Set(TakedownJob.all.filter(save.takedown.isDone).map(\.id)) }
+
+    /// Record a finished PROTOCOL run. It scores in the range of BREACH and pays on the same curve,
+    /// but it is its own game with its own best. Returns Credits earned.
+    func recordProtocol(score: Int, layer: Int) -> Int {
+        let earned = payBreach(score)
+        save.protocolBestScore = max(save.protocolBestScore, score)
+        save.protocolBestLayer = max(save.protocolBestLayer, layer)
         persist()
         return earned
     }

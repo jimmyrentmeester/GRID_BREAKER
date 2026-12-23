@@ -30,6 +30,15 @@ struct BreachView: View {
         self.onExit = onExit
     }
 
+    /// PROTOCOL: a run of jobs, with the draft and recap of a run.
+    init(protocolRun cleared: Set<Int>, deck: Cyberdeck, seed: UInt64, known: Set<BreachKind>, onMeet: @escaping (BreachKind) -> Void,
+         taught: Set<String>, onTeach: @escaping (String) -> Void,
+         onExit: @escaping () -> Void, record: @escaping (BreachSnapshot) -> BreachOutcome) {
+        _model = State(initialValue: BreachModel(protocolRun: cleared, deck: deck, seed: seed, known: known, onMeet: onMeet,
+                                                 taught: taught, onTeach: onTeach, record: record))
+        self.onExit = onExit
+    }
+
     init(training deck: Cyberdeck, onPlay: @escaping () -> Void, onCyberdeck: @escaping () -> Void,
          onCosmetics: @escaping () -> Void, onExit: @escaping () -> Void) {
         _model = State(initialValue: BreachModel(training: deck))
@@ -59,11 +68,11 @@ struct BreachView: View {
                             .frame(maxWidth: .infinity)
                             .padding(.top, max(12, safe.top + 2))
                     } else {
-                        RunHeader(overline: model.job?.corp.name ?? (model.daily == nil ? "LAYER \(model.layer)" : "DAILY, LAYER \(model.layer)"),
+                        RunHeader(overline: overline,
                                   title: model.job?.name ?? model.daily?.twist.title ?? Self.layerNames[(model.layer - 1) % Self.layerNames.count],
                                   tint: model.job?.corp.color ?? (model.isBoss ? NeonTheme.danger : model.daily == nil ? NeonTheme.cyan : NeonTheme.magenta),
                                   score: model.score,
-                                  goal: model.job.map { "of \($0.goal.formatted()) \($0.unit)" }, onPause: { model.paused = true }) {
+                                  goal: goal, onPause: { model.paused = true }) {
                             ExploitRow(exploits: model.exploits)
                         }
                             .padding(.leading, layout.board.minX + 4)
@@ -102,6 +111,18 @@ struct BreachView: View {
         }
     }
 
+    private var overline: String {
+        let layer = "LAYER \(model.layer)"
+        if let corp = model.job?.corp.name { return model.isProtocol ? "\(layer), \(corp)" : corp }
+        return model.daily == nil ? layer : "DAILY, \(layer)"
+    }
+
+    /// What the job at hand asks for. In PROTOCOL the big number is the score of the run.
+    private var goal: String? {
+        guard let job = model.job else { return nil }
+        return (model.isProtocol ? "\(model.progress.formatted()) " : "") + "of \(job.goal.formatted()) \(job.unit)"
+    }
+
     private func restart() {
         model.paused = false
         model.restart()
@@ -128,7 +149,7 @@ struct BreachView: View {
                             ExploitChip(exploit: item.exploit, level: item.level)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(item.exploit.title).font(.neonBody(14, .bold)).foregroundStyle(NeonTheme.textPrimary)
-                                Text(model.job == nil ? item.exploit.detail : item.exploit.jobDetail).font(.neonBody(13))
+                                Text(model.job == nil || model.isProtocol ? item.exploit.detail : item.exploit.jobDetail).font(.neonBody(13))
                                     .foregroundStyle(NeonTheme.textPrimary.opacity(0.75))
                             }
                         }
@@ -147,7 +168,7 @@ struct BreachView: View {
             case .playing: EmptyView()
             case .draft:   BreachDraft(model: model).transition(.opacity)
             case .over:
-                if model.job == nil { BreachRecap(model: model, onExit: onExit).transition(.opacity) }
+                if model.job == nil || model.isProtocol { BreachRecap(model: model, onExit: onExit).transition(.opacity) }
             case .trained:
                 TrainingDone(onPlay: onPlay, onCyberdeck: onCyberdeck, onCosmetics: onCosmetics, onExit: onExit)
                     .transition(.opacity)
@@ -419,10 +440,21 @@ private struct BreachDraft: View {
     let model: BreachModel
     @State private var shown = false
 
+    private var title: String {
+        guard model.isProtocol, let job = model.job else { return "Layer \(model.layer) breached" }
+        return job.isBoss ? "\(job.name) is down" : "\(job.name) done"
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Spacer()
-            Text("Layer \(model.layer) breached").font(.neonTitle(30)).foregroundStyle(NeonTheme.textPrimary)
+            Text(title).font(.neonTitle(30)).foregroundStyle(NeonTheme.textPrimary)
+                .lineLimit(1).minimumScaleFactor(0.7)
+            if model.isProtocol, let boss = model.job, boss.isBoss {
+                Text("You took \(boss.corp.weapon.title). \(boss.corp.weapon.detail)")
+                    .font(.neonBody(14, .bold)).foregroundStyle(NeonTheme.gold)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Text(model.draft.isEmpty ? "Every exploit is maxed out" : "Install one exploit").font(.neonBody(15)).foregroundStyle(NeonTheme.textDim).padding(.bottom, 6)
             ForEach(Array(model.draft.enumerated()), id: \.element) { index, exploit in
                 Button { model.pick(index) } label: { ExploitCard(exploit: exploit, owned: model.level(of: exploit)) }
@@ -432,12 +464,35 @@ private struct BreachDraft: View {
                     .animation(.spring(response: 0.38, dampingFraction: 0.72).delay(Double(index) * 0.07), value: shown)
             }
             if model.draft.isEmpty { NeonCTA(title: "Dive deeper") { model.pick(0) } }
+            if let next = model.upcoming { NextJob(turn: next) }
         }
         .padding(.horizontal, 20)
         .frame(maxWidth: 560)
         .frame(maxWidth: .infinity)
         .background(Scrim())
         .onAppear { shown = true }
+    }
+}
+
+/// PROTOCOL: what the exploit you are about to pick has to be good for.
+private struct NextJob: View {
+    let turn: ProtocolRun.Turn
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(turn.job.isBoss ? "Next: \(turn.job.name), boss of \(turn.job.corp.name)" : "Next: \(turn.job.name)")
+                .font(.neonBody(15, .bold)).foregroundStyle(turn.job.corp.color)
+            Text("\(turn.job.verb) \(turn.job.detail)")
+                .font(.neonBody(13)).foregroundStyle(NeonTheme.textPrimary.opacity(0.85))
+            if !turn.defences.isEmpty {
+                Text("Online: " + BossDefence.allCases.filter(turn.defences.contains).map(\.title).joined(separator: ", "))
+                    .font(.neonBody(13, .semibold)).foregroundStyle(NeonTheme.danger)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, 8)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -526,6 +581,9 @@ private struct BreachRecap: View {
         VStack(alignment: .leading, spacing: 6) {
             Spacer()
             Text("Out of RAM").font(.neonTitle(28)).foregroundStyle(NeonTheme.danger)
+            if model.isProtocol, let job = model.job {
+                Text("Stopped at \(job.name)").font(.neonBody(15, .semibold)).foregroundStyle(job.corp.color)
+            }
             Text(model.score, format: .number)
                 .font(.neonTitle(74))
                 .monospacedDigit()
@@ -557,7 +615,8 @@ private struct BreachRecap: View {
             NeonCTA(title: "Jack back in") { model.restart() }
             HStack(spacing: 10) {
                 if let share = model.outcome?.share {
-                    ShareLink(item: share) { TerminalButtonLabel(title: "Share", color: NeonTheme.gold, wide: true) }
+                    // Plain text has no picture of its own; the sheet would show a generic one.
+                    ShareLink(item: share, preview: SharePreview("GRID_BREAKER Daily hack", image: Image("ShareIcon"))) { TerminalButtonLabel(title: "Share", color: NeonTheme.gold, wide: true) }
                         .accessibilityLabel("Share today's result")
                 }
                 TerminalButton(title: "Menu", color: NeonTheme.textDim, wide: true, action: onExit)

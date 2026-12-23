@@ -236,8 +236,6 @@ struct GameView: View {
     /// Persist the finished session exactly once; returns what it yielded.
     let recordSession: (_ score: Int, _ won: Bool, _ snapshot: SessionSnapshot) -> SessionOutcome
 
-    /// PROTOCOL mode: objective-driven challenge (replaces Flow). Real fail state.
-    let protocolMode: Bool
     /// The score to beat (endless: top run). 0 = no record yet —
     /// crossing it mid-run fires a one-shot "PERSONAL BEST" moment.
     let bestScore: Int
@@ -246,14 +244,11 @@ struct GameView: View {
     @State private var sessionBest = 0
 
     init(deck: Cyberdeck,
-         protocolMode: Bool = false,
          bestScore: Int = 0,
          onExit: @escaping () -> Void,
          recordSession: @escaping (_ score: Int, _ won: Bool, _ snapshot: SessionSnapshot) -> SessionOutcome) {
-        self.protocolMode = protocolMode
         self.bestScore = bestScore
-        _model = State(initialValue: GameViewModel(config: protocolMode ? .protocolMode() : .endless(),
-                                                   deck: deck, seed: GameView.freshSeed()))
+        _model = State(initialValue: GameViewModel(config: .endless(), deck: deck, seed: GameView.freshSeed()))
         self.onExit = onExit
         self.recordSession = recordSession
     }
@@ -307,10 +302,6 @@ struct GameView: View {
         if model.snapshot.elapsed == 0 { startCountdown() } else { model.unpause() }
     }
 
-    private var modeName: String {
-        protocolMode ? "PROTOCOL" : "CLASSIC"
-    }
-
     /// What is going on right now, or else what to aim for.
     private var status: String {
         let s = model.snapshot
@@ -318,7 +309,7 @@ struct GameView: View {
         if s.scoreMultiplier > max(1, s.streakMultiplier) { return s.feverActive ? "FEVER ×\(s.scoreMultiplier)" : "OVERCLOCK ×\(s.scoreMultiplier)" }
         if s.streakMultiplier > 1 { return "STREAK ×\(s.streakMultiplier)" }
         if let next = s.nextMilestone { return "NEXT \(next.formatted())" }
-        return protocolMode ? "HOLD THE GRID" : "GO"
+        return "GO"
     }
 
     private func replay() {
@@ -399,7 +390,7 @@ struct GameView: View {
                 // snapshot the recap renders. Flow is skipped inside.
                 GameCenterService.shared.reportRunEnd(
                     model.snapshot,
-                    mode: protocolMode ? .protocolMode : .endless)
+                    mode: .endless)
             }
         }
         .onChange(of: model.snapshot.score) { _, score in
@@ -414,7 +405,7 @@ struct GameView: View {
 
     @ViewBuilder private func field(_ layout: BreachLayout) -> some View {
         let s = model.snapshot
-        RunHeader(overline: modeName, title: status, tint: s.feverActive ? NeonTheme.gold : NeonTheme.cyan,
+        RunHeader(overline: "CLASSIC", title: status, tint: s.feverActive ? NeonTheme.gold : NeonTheme.cyan,
                   score: s.score, onPause: hold) {
             if s.shieldCharges > 0 {
                 Label("\(s.shieldCharges)", systemImage: "shield.fill")

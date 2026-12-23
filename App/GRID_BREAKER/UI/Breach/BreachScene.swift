@@ -170,6 +170,13 @@ final class BreachScene {
         beginLayer(coreDelay: 0.12, warp: 0.8)
     }
 
+    /// PROTOCOL goes from one job to the next without a new run.
+    func beginJob(for corp: Corp) {
+        self.corp = corp
+        job = JobLook()
+        marks = []
+    }
+
     func beginLayer(coreDelay: Float = 0.22, warp: Float = 0.95) {
         bodies = [:]
         finger = nil
@@ -573,7 +580,7 @@ final class BreachScene {
         }
     }
 
-    /// Endless and Protocol: the same stage, fed by the tap engine.
+    /// Classic: the same stage, fed by the tap engine.
     func frame(_ dt: Float, classic state: SessionSnapshot, progress: Double) -> (NeonUniforms, [NeonInstance]) {
         columns = state.gridSize.columns
         let mood = Mood(layer: 1, boss: false, over: state.isGameOver, fever: state.feverActive,

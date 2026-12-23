@@ -67,6 +67,9 @@ struct SaveData: Codable, Sendable {
     /// Best BREACH run: its score, and the deepest layer ever reached.
     var breachBestScore: Int = 0
     var breachBestLayer: Int = 0
+    /// Best PROTOCOL run since it is a run of TAKEDOWN jobs.
+    var protocolBestScore: Int = 0
+    var protocolBestLayer: Int = 0
     /// Raw values of the `BreachKind`s that have been introduced, so each is explained once.
     var breachSeenKinds: [Int] = []
 
@@ -78,6 +81,7 @@ struct SaveData: Codable, Sendable {
         case starterCreditsGranted, campaignBests, campaignStars
         case enabledModifierIDs
         case breachBestScore, breachBestLayer, breachSeenKinds, takedown
+        case protocolBestScore, protocolBestLayer
     }
 
     static let empty = SaveData()
@@ -180,6 +184,8 @@ extension SaveData {
         enabledModifierIDs = c.lenient(.enabledModifierIDs, or: enabledModifierIDs)
         breachBestScore = c.lenient(.breachBestScore, or: breachBestScore)
         breachBestLayer = c.lenient(.breachBestLayer, or: breachBestLayer)
+        protocolBestScore = c.lenient(.protocolBestScore, or: protocolBestScore)
+        protocolBestLayer = c.lenient(.protocolBestLayer, or: protocolBestLayer)
         breachSeenKinds = c.lenient(.breachSeenKinds, or: breachSeenKinds)
     }
 }

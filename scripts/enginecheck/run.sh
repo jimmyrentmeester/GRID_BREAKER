@@ -26,11 +26,13 @@ CORE=(
   App/GRID_BREAKER/Core/Engine/TakedownRules.swift
   App/GRID_BREAKER/Core/Models/DailyHack.swift
   App/GRID_BREAKER/Core/Engine/DailyRules.swift
+  App/GRID_BREAKER/Core/Models/ProtocolRun.swift
+  App/GRID_BREAKER/Core/Engine/ProtocolRules.swift
   App/GRID_BREAKER/Core/Models/MusicScore.swift
   App/GRID_BREAKER/Audio/LoopMixer.swift
 )
 
-checks=("${@:-daemonset dmz escalation ramp campaignboss stars prestige feverdur modifiers breach takedown daily training save tempo music}")
+checks=("${@:-daemonset dmz escalation ramp campaignboss stars prestige feverdur modifiers breach takedown daily protocol training save tempo music}")
 status=0
 for name in ${checks[@]}; do
   src="scripts/enginecheck/${name}.swift"
