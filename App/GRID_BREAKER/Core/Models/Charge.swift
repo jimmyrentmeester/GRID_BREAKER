@@ -158,7 +158,7 @@ struct Charge: Identifiable, Sendable, Equatable {
                text: "Finish 12 jobs in one Protocol run.", tally: .contracts, goal: 12),
 
         Charge(id: "links1k", chapter: .gear, severity: .petty, title: "Identity theft",
-               text: "Link 1,000 daemons.", tally: .links, goal: 1_000),
+               text: "Link \(1_000.formatted()) daemons.", tally: .links, goal: 1_000),
         Charge(id: "maxtrack", chapter: .gear, severity: .serious, title: "Illegal upgrade",
                text: "Finish a Cyberdeck upgrade.", tally: .maxedTracks, goal: 1),
         Charge(id: "looks", chapter: .gear, severity: .serious, title: "Master of disguise",
@@ -168,7 +168,7 @@ struct Charge: Identifiable, Sendable, Equatable {
         Charge(id: "maxall", chapter: .gear, severity: .federal, title: "Armed and dangerous",
                text: "Finish every Cyberdeck upgrade.", tally: .maxedTracks, goal: CyberdeckUpgrade.allCases.count),
         Charge(id: "links10k", chapter: .gear, severity: .federal, title: "Grand larceny",
-               text: "Link 10,000 daemons.", tally: .links, goal: 10_000),
+               text: "Link \(10_000.formatted()) daemons.", tally: .links, goal: 10_000),
 
         Charge(id: "score100", chapter: .classic, severity: .petty, title: "Juvenile record",
                text: "Score 100 in Classic.", tally: .classicScore, goal: 100),

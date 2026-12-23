@@ -225,7 +225,7 @@ enum Prestige: Sendable, Equatable {
         case .dailyStreak(let n): return "\(n)-day Daily streak"
         case .breachLayer(let n): return "Reach Breach layer \(n)"
         case .boss(let corp):     return "Beat \(corp.boss.name)"
-        case .threat(let n):      return "Be a \(Threat.all[n - 1].name.lowercased()) on your rap sheet"
+        case .threat(let n):      return "Rap sheet: \(Threat.all[n - 1].name.lowercased())"
         }
     }
 
@@ -238,7 +238,7 @@ enum Prestige: Sendable, Equatable {
         case .dailyStreak:        return "\(now)/\(goal) days"
         case .breachLayer:        return "Layer \(now)/\(goal)"
         case .boss:               return self.goal
-        case .threat:             return "Threat level \(now)/\(goal)"
+        case .threat:             return "Threat \(now)/\(goal)"
         }
     }
 }
