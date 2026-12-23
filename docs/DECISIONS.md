@@ -532,5 +532,6 @@ lived only in Game Center, and could not be seen in the game.
 - **Sound** is the same mixer in Kotlin. Sounds, music and the played examples are copied from the iPhone app at build time,
   so there is one set.
 - `core`, `ui` and `sound` know nothing of Android, so `Android/desk` can run and draw them on any computer.
-- **Left out**: Game Center, the choice of app icon, the old tap campaign. Scores stay on the phone.
+- **Left out**: Game Center, the choice of app icon, the poster of the rap sheet (it shares text), the page about what is new
+  and the old tap campaign. Scores stay on the phone.
 - The signing key is never in this repository, which is public. A lost key means nobody can update.
