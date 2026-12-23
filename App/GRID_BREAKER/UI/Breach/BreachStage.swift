@@ -9,6 +9,15 @@ final class NeonStageView: MTKView, MTKViewDelegate {
     var model: BreachModel?
     /// Numbers are never smaller than this; higher where the stage is shown shrunk.
     var smallestText: CGFloat = 0
+    /// Pixels per point, as a share of what the screen has. MTKView gets this wrong in a view that
+    /// is scaled down: it asks for more pixels the smaller it is shown, past what Metal allows.
+    var detail: CGFloat = 1 {
+        didSet {
+            guard detail != oldValue else { return }
+            autoResizeDrawable = detail >= 1
+            setNeedsLayout()
+        }
+    }
 
     private let renderer: NeonRenderer?
     private var last: CFTimeInterval = 0
@@ -44,6 +53,10 @@ final class NeonStageView: MTKView, MTKViewDelegate {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        if !autoResizeDrawable {
+            let scale = UIScreen.main.scale * detail
+            drawableSize = CGSize(width: (bounds.width * scale).rounded(), height: (bounds.height * scale).rounded())
+        }
         onLayout?(bounds.size)
     }
 
@@ -178,10 +191,8 @@ struct BreachStage: UIViewRepresentable {
         model.scene.layout = layout
         model.scene.calm = calm
         view.isPaused = paused
-        if detail < 1 {
-            view.contentScaleFactor = UIScreen.main.scale * detail
-            view.smallestText = 12 / detail
-        }
+        view.detail = detail
+        if detail < 1 { view.smallestText = 12 / detail }
     }
 }
 
