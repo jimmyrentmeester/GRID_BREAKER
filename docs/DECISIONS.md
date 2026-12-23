@@ -417,6 +417,8 @@ the first BREACH run shows the verb with a ghost finger, the lessons are in Sett
   Tracks used to follow depth, so a short run only ever heard Skyline; since #124 they take turns (`MusicPlaylist`).
 - **One mixer, one position** (`LoopMixer`, an `AVAudioSourceNode`) instead of a player node per layer:
   layers cannot drift, a track changes on the bar line, and slow motion bends the music itself.
+- **The core's pulse comes from the drum score** (#126), at the mixer's own position. So it is exactly on the kick and follows
+  track changes and slow motion, without a second clock that could drift. Measuring the audio instead was too late and too smeared.
 - **MP3 with a margin**: files repeat past both ends, so decoder delay never makes a gap.
 - Tracks are decoded when needed (about 29 MB in memory each), effects at launch, both off the main thread.
 - **Style: outrun** (same day). The first set leaned on trance: glassy plucks, major-leaning chords. The maintainer

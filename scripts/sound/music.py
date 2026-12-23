@@ -11,6 +11,7 @@ other, and the pentatonic sound effects are always in tune.
 
     python3 music.py OUT_DIR [name...]        # 24-bit WAV, one per layer, exactly N bars
 """
+import json
 import sys
 import zlib
 from concurrent.futures import ProcessPoolExecutor
@@ -187,9 +188,9 @@ def skyline_beat(rng):
     for bar in range(8):
         a = bar * 16
         for s, g in [(0, 1), (4, .95), (8, 1), (12, .95)] + [[(7, .55)], [(14, .7)], [(7, .55), (10, .5)], [(11, .6), (15, .65)]][bar % 4]:
-            l.add(k, a + s, g)
+            l.hit(k, a + s, g)
         for s in (4, 12):
-            l.add(s1, a + s, 1.15)
+            l.hit(s1, a + s, 1.15, .6)
             l.add(fade(claps), a + s, .5, -60)
             plate.add(s1, a + s, 1.2)
         for s, g in [(2, .16), (7, .26), (9, .20), (15, .30)] if bar % 2 else [(7, .24), (10, .18), (15, .22)]:
@@ -312,9 +313,9 @@ def undertow_beat(rng):
     for bar in range(8):
         a = bar * 16
         for s, g in ([(0, 1), (3, .8), (6, .55), (10, 1)] if bar % 2 == 0 else [(0, 1), (3, .6), (6, .85), (10, 1), (13, .8)]):
-            l.add(k, a + s, g)
+            l.hit(k, a + s, g)
         for s in (4, 12):
-            l.add(s1, a + s, 1.15)
+            l.hit(s1, a + s, 1.15, .6)
             plate.add(s1, a + s, 1.2)
             for flam in (-420, -190, 0):                   # three pairs of hands
                 l.add(fade(claps), a + s, .32, flam)
@@ -431,9 +432,9 @@ def kernel_beat(rng):
     for bar in range(8):
         a = bar * 16
         for s, g in [(0, 1), (4, 1), (8, 1), (12, 1)] + ([(7, .65), (15, .5)] if bar % 2 else [(11, .55)]) + ([(14, .7)] if bar % 4 == 2 else []):
-            l.add(k, a + s, g)
+            l.hit(k, a + s, g)
         for s in (4, 12):
-            l.add(s1, a + s, 1.2)
+            l.hit(s1, a + s, 1.2, .6)
             plate.add(s1, a + s, 1.2)
         for s, g in ((3, .16), (7, .28), (10, .22), (15, .26)):
             l.add(ghost(rng, 220), a + s, g)
@@ -554,8 +555,8 @@ def warden_beat(rng):
     for bar in range(8):
         a = bar * 16
         for s, g in ([(0, 1), (3, .8), (6, .9), (11, .55)] if bar % 2 == 0 else [(0, 1), (5, .7), (6, .9), (10, .85), (14, .8)]):
-            l.add(k, a + s, g)
-        l.add(big, a + 8, 1.35)
+            l.hit(k, a + s, g)
+        l.hit(big, a + 8, 1.35)
         plate.add(big, a + 8, 1.5)
         for s, g in [(4, .22), (7, .30), (13, .26), (15, .20)] if bar % 2 == 0 else [(2, .18), (4, .24), (7, .32), (11, .24)]:
             l.add(ghost(rng, 180), a + s, g)
@@ -669,7 +670,17 @@ def render(name, out):
     return f"{name:18} bars {len(x) / BAR:g}  peak {np.abs(x).max():.2f}"
 
 
+def beats(path):
+    """When the drums of every track hit, in frames, and how hard: the app moves the core with it."""
+    drums = {"skyline": skyline_beat, "undertow": undertow_beat, "kernel": kernel_beat, "warden": warden_beat}
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps({name: sorted(play(np.random.default_rng(1)).hits.items()) for name, play in drums.items()}) + "\n")
+
+
 if __name__ == "__main__":
+    if sys.argv[1] == "--beats":
+        beats(Path(sys.argv[2]))
+        sys.exit()
     out = Path(sys.argv[1])
     out.mkdir(parents=True, exist_ok=True)
     wanted = sys.argv[2:] or ALL

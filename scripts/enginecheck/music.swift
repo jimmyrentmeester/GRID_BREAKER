@@ -117,5 +117,35 @@ check(roughest(mark, out.count) < steady * 1.6 && out[(mark + 8000)..<(mark + 90
 mixer.set(score: score, volume: 0, slow: 0); play(2)
 check(out.suffix(512).allSatisfy { $0 == 0 }, "sound off is silence")
 
+// MARK: The beat on screen
+
+let two = LoopPulse(frames: 98_000, hits: [[0, 1], [24_500, 0.5]])
+check(two.value(at: 0) > 0.98 && abs(two.value(at: 24_500) - 0.5) < 0.02, "the core is largest on the hit itself")
+check(two.value(at: 23_500) < 0.05 && two.value(at: 97_900) > 0.5, "it rises just before, also over the end of the loop")
+var same = true
+for i in 0..<98 {
+    let at = Double(i * 1000)
+    same = same && abs(two.value(at: at) - two.value(at: at + 294_000)) < 0.001 && abs(two.value(at: at) - two.value(at: at - 98_000)) < 0.001
+}
+check(same, "the pulse goes round with the loop")
+let pulses = LoopPulse.read((try? Data(contentsOf: URL(fileURLWithPath: "App/GRID_BREAKER/Music/beats.json"))) ?? Data())
+check(pulses.count == MusicSector.allCases.count, "every track has its drums in beats.json")
+for (sector, pulse) in pulses {
+    let bars = (0..<8).map { pulse.value(at: Double($0 * LoopMixer.barFrames)) }
+    check(bars.allSatisfy { $0 > 0.98 }, "\(sector) hits on the first beat of every bar")
+}
+check(LoopPulse.read(Data("nonsense".utf8)).isEmpty, "a damaged beats.json is no crash")
+
+let timed = LoopMixer()
+timed.set(score: score, volume: 0.5, slow: 0)
+timed.queue(tone(.skyline, unit * 420))
+for i in 0..<400 { timed.render(512, left, right, at: 100 + Double(i * 512) / 44_100) }
+if let (sector, clock) = timed.clock() {
+    check(sector == .skyline && abs((clock.time - 100) * 44_100 - clock.position) < 600 && clock.beat > 0.9, "the clock tells where the music is")
+} else { check(false, "the clock tells where the music is") }
+timed.set(score: score, volume: 0, slow: 0)
+for i in 400..<500 { timed.render(512, left, right, at: 100 + Double(i * 512) / 44_100) }
+check(timed.clock()?.1.beat == 0, "no music, no pulse")
+
 print(failures == 0 ? "music: all good" : "music: \(failures) failed")
 exit(failures == 0 ? 0 : 1)
