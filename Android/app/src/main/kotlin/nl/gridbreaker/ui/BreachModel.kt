@@ -43,6 +43,8 @@ class BreachModel {
     var ramSeconds by mutableStateOf(0)
     var heat by mutableStateOf(0.0)
     var feverOn by mutableStateOf(false)
+    /// QUARANTINE only, a job without Fever: how many spores there are, in the place of the heat bar.
+    var spores by mutableStateOf<Int?>(null)
     var exploits by mutableStateOf(listOf<Pair<BreachExploit, Int>>())
     var draft by mutableStateOf(listOf<BreachExploit>())
     var stats by mutableStateOf(BreachStats())
@@ -272,8 +274,8 @@ class BreachModel {
         isBoss = s.isBoss
         ram = (s.ramFraction * 300).rounded() / 300
         ramSeconds = max(0.0, s.ram).let(::ceil).toInt()
-        val warmth = if (job?.rule == TakedownJob.Rule.infection) s.sporeLoad else (if (s.fever > 0) min(1.0,
-            s.fever / s.feverMax) else s.heat)
+        spores = if (job?.rule == TakedownJob.Rule.infection) s.sporeCount else null
+        val warmth = if (s.fever > 0) min(1.0, s.fever / s.feverMax) else s.heat
         heat = (warmth * 200).rounded() / 200
         feverOn = s.fever > 0
         exploits = BreachExploit.entries.mapNotNull { e -> s.exploits[e]?.let { e to it } }

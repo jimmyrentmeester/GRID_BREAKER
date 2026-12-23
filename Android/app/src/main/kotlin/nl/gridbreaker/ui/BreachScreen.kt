@@ -72,7 +72,7 @@ fun BreachScreen(model: BreachModel, onExit: () -> Unit, afterTraining: AfterTra
                     ExploitRow(model.exploits)
                 }
             }
-            RunMeters({ model.ram }, model.ramSeconds, { model.heat }, model.feverOn, model.tip, layout.meterPlace())
+            RunMeters({ model.ram }, model.ramSeconds, { model.heat }, model.feverOn, model.tip, layout.meterPlace(), model.spores)
         }
         Overlays(model, showCodex, { showCodex = it }, onExit, afterTraining,
             Modifier.fillMaxSize().padding(top = max(20.0, safeTop).dp, bottom = max(20.0, safeBottom).dp))
@@ -185,18 +185,30 @@ private fun ExploitChip(exploit: BreachExploit, level: Int) {
 }
 
 /// RAM and heat, right above the grid where the eye already is. While Fever runs (`hot`),
-/// the thin bar counts down instead of up.
+/// the thin bar counts down instead of up. QUARANTINE has no Fever: its thin bar counts `spores`,
+/// and must not look like the other one.
 @Composable
-fun RunMeters(ram: () -> Double, seconds: Int, heat: () -> Double, hot: Boolean, tip: String, modifier: Modifier) {
+fun RunMeters(ram: () -> Double, seconds: Int, heat: () -> Double, hot: Boolean, tip: String, modifier: Modifier, spores: Int? = null) {
     val level by remember(ram) { derivedStateOf { ram().let { if (it < 0.25) 0 else if (it < 0.5) 1 else 2 } } }
     val tint = when (level) { 0 -> NeonTheme.danger; 1 -> NeonTheme.gold; else -> NeonTheme.cyan }
-    Column(modifier.clearAndSetSemantics { contentDescription = "RAM $seconds seconds. $tip" }, Arrangement.spacedBy(4.dp)) {
+    val count = spores?.let { "Infected: $it of ${JobRule.sporeLimit}" } ?: ""
+    Column(modifier.clearAndSetSemantics { contentDescription = "RAM $seconds seconds. $tip $count".trim() }, Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth().height(18.dp), Arrangement.spacedBy(8.dp), Alignment.Bottom) {
-            Words(tip, body(13, FontWeight.SemiBold), NeonTheme.textPrimary, Modifier.weight(1f), lines = 1, shrink = 0.8, glows = shade)
+            Words(tip.ifEmpty { count }, body(13, FontWeight.SemiBold), if (tip.isEmpty()) NeonTheme.danger else NeonTheme.textPrimary, Modifier.weight(1f), lines = 1, shrink = 0.8, glows = shade)
             Words("${seconds}s", title(16), tint, lines = 1, glows = shade)
         }
         SlantBar(tint, Modifier.fillMaxWidth().height(10.dp), ram, Color.White.copy(alpha = 0.09f), 7.0)
-        SlantBar(NeonTheme.gold, Modifier.fillMaxWidth().height(4.dp), heat, Color.White.copy(alpha = 0.07f), if (hot) 6.0 else 0.0)
+        if (spores == null) {
+            SlantBar(NeonTheme.gold, Modifier.fillMaxWidth().height(4.dp), heat, Color.White.copy(alpha = 0.07f), if (hot) 6.0 else 0.0)
+        } else {
+            val glow = if (spores * 4 >= JobRule.sporeLimit * 3) 6.0 else 0.0
+            Row(Modifier.fillMaxWidth().height(4.dp), Arrangement.spacedBy(3.dp)) {
+                for (i in 0 until JobRule.sporeLimit) {
+                    SlantBar(NeonTheme.danger, Modifier.weight(1f).height(4.dp), { if (i < spores) 1.0 else 0.0 },
+                        Color.White.copy(alpha = 0.12f), glow)
+                }
+            }
+        }
     }
 }
 

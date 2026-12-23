@@ -20,7 +20,7 @@ fun TakedownJob.steps(up: Set<BossDefence> = setOf()): List<String> {
             (if (up.contains(unblinking)) "It never blinks, so it never gives you a safe moment. Be quick." else "When it blinks it is blind for 2 seconds. Hits count double then."))
         infection -> return listOf("Red spores spread to the cells beside them.",
             "Draw a line of 4 or more that ends where it began. A closed loop burns all of them.",
-            "Do not wait too long. 12 spores overrun you and cost 6 seconds.")
+            "Keep the red bar from filling up. 12 spores overrun you and cost 6 seconds.")
         dark -> return listOf("You only see what is near your line.",
             "Every few seconds a pulse shows the whole floor.", "Remember where the firewalls are, then draw.")
         brood -> return listOf("Start at the tail, the segment with the ring.",

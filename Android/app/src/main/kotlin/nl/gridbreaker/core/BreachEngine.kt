@@ -129,10 +129,8 @@ data class BreachSnapshot(
     val ramFraction: Double get() = max(0.0, min(1.0, ram / ramMax))
     val coreFraction: Double get() = if (coreMax > 0) core.toDouble() / coreMax.toDouble() else 0.0
     fun nodeAt(cell: Int): BreachNode? = nodes.firstOrNull { it.cell == cell }
-    /// QUARANTINE: how close the spores are to taking over, 0...1.
-    val sporeLoad: Double get() {
-        return min(1.0, (nodes.filter { it.kind == firewall }.size).toDouble() / JobRule.sporeLimit.toDouble())
-    }
+    /// QUARANTINE: spores on the grid. At `JobRule.sporeLimit` they take over.
+    val sporeCount: Int get() = nodes.count { it.kind == firewall }
     /// DEAD DROP: the line starts on the packet.
     val carriesPacket: Boolean get() = chain.firstOrNull()?.let(::nodeAt)?.kind == packet
 }
