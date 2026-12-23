@@ -143,6 +143,10 @@ final class GameStore {
     /// The last *counted* Daily-Hack streak, regardless of whether it has lapsed
     /// since — prestige grants are permanent, so "reached 7 at some point" counts.
     var lastDailyStreak: Int { save.dailyStreak }
+    var feats: Feats {
+        Feats(stars: totalStars, campaignProgress: campaignProgress, dailyStreak: lastDailyStreak,
+              breachLayer: breachBestLayer, bosses: Set(Corp.allCases.filter { save.takedown.isDone($0.boss) }))
+    }
 
     /// Grant an earn-only palette (idempotent, no Credits involved).
     /// Returns true only when newly granted — the caller celebrates on true.
@@ -216,6 +220,33 @@ final class GameStore {
         guard ownsGlyphs(id) else { return }
         save.equippedGlyphID = id
         persist()
+    }
+
+    // MARK: Cosmetics (cores) — earn-only, same contract as the rest.
+
+    var equippedCoreID: String { save.equippedCoreID }
+    func ownsCore(_ id: String) -> Bool { save.ownedCoreIDs.contains(id) }
+
+    @discardableResult
+    func grantCore(id: String) -> Bool {
+        guard !ownsCore(id) else { return false }
+        save.ownedCoreIDs.append(id)
+        persist()
+        return true
+    }
+
+    func equipCore(_ id: String) {
+        guard ownsCore(id) else { return }
+        save.equippedCoreID = id
+        persist()
+    }
+
+    @discardableResult
+    func grantGlyphs(id: String) -> Bool {
+        guard !ownsGlyphs(id) else { return false }
+        save.ownedGlyphIDs.append(id)
+        persist()
+        return true
     }
 
     // MARK: Cosmetics (app icons) — earn-only; equip state lives in iOS itself.
@@ -385,8 +416,20 @@ final class GameStore {
         case .feverCapacitor: save.cyberdeck.feverLevel += 1
         case .salvage:        save.cyberdeck.salvageLevel += 1
         }
+        // The first finished track is used right away; after that the choice is the player's.
+        if save.cyberdeck.start == nil, upgrade.isMaxed(in: save.cyberdeck),
+           CyberdeckUpgrade.allCases.filter({ $0.isMaxed(in: save.cyberdeck) }).count == 1 {
+            save.cyberdeck.start = upgrade
+        }
         persist()
         return true
+    }
+
+    /// Choose which finished upgrade gives its exploit at the start of a BREACH run; nil for none.
+    func startRuns(with upgrade: CyberdeckUpgrade?) {
+        guard upgrade?.isMaxed(in: save.cyberdeck) != false else { return }
+        save.cyberdeck.start = upgrade
+        persist()
     }
 
     private func persist() {

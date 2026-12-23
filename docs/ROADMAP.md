@@ -7,6 +7,7 @@ scoped slice per session.
 New flagship mode, Metal world, all screens and the tutorial in one style (Runs #111–115, on a branch).
 Version is 2.0 (the 1.3.3 train is closed, so its builds are refused by App Store Connect).
 The campaign is TAKEDOWN (Run #125, `docs/TAKEDOWN.md`): sixteen jobs with a rule of their own, four bosses.
+The shop is the Loadout (Run #129, D36): looks that show in every mode, cores to earn, and a start exploit per maxed upgrade.
 Next: TestFlight build from the branch, feel pass on a real iPhone, balance, store screenshots, release.
 The other modes move to BREACH in three steps (D35): 1. Daily hack (Run #128, in main), 2. run modifiers, leaderboard and
 achievements to BREACH and Endless as a smaller "Classic" (Run #130, D37, built), 3. Protocol as a run of Takedown jobs.
