@@ -341,8 +341,9 @@ struct GameView: View {
                 overlays
                     .padding(.top, max(20, safe.top))
                     .padding(.bottom, max(20, safe.bottom))
-                    .frame(width: full.width, height: full.height)
+                    .playCanvas(full)
             }
+            .environment(\.runTextScale, layout.textScale)
             .frame(width: full.width, height: full.height, alignment: .topLeading)
             .contentShape(Rectangle())
             // Trail follows the finger WITHOUT consuming taps (simultaneous, 0 distance).
@@ -414,8 +415,8 @@ struct GameView: View {
                     .accessibilityLabel("\(s.shieldCharges) shield charges")
             }
         }
-        .padding(.leading, layout.board.minX + 4)
-        .padding(.trailing, layout.board.minX)
+        .padding(.leading, layout.headerInset + 4)
+        .padding(.trailing, layout.headerInset)
         .padding(.top, layout.top)
         .opacity(s.isGameOver ? 0 : 1)
         RunMeters(ram: s.ramFraction, seconds: Int(ceil(max(0, s.ramRemaining))),

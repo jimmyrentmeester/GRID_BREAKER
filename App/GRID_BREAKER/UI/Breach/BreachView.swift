@@ -65,7 +65,7 @@ struct BreachView: View {
             let full = CGSize(width: geo.size.width + safe.leading + safe.trailing,
                               height: geo.size.height + safe.top + safe.bottom)
             // The lesson text needs room above the core.
-            let layout = BreachLayout(size: full, safeTop: safe.top + (model.lesson == nil ? 0 : 78),
+            let layout = BreachLayout(size: full, safeTop: safe.top + (model.lesson == nil ? 0 : 78 * BreachLayout.textScale(full)),
                                       safeBottom: safe.bottom)
             ZStack(alignment: .topLeading) {
                 BreachStage(model: model, layout: layout, calm: reduceMotion,
@@ -86,8 +86,8 @@ struct BreachView: View {
                                   goal: goal, onPause: { model.paused = true }) {
                             ExploitRow(exploits: model.exploits)
                         }
-                            .padding(.leading, layout.board.minX + 4)
-                            .padding(.trailing, layout.board.minX)
+                            .padding(.leading, layout.headerInset + 4)
+                            .padding(.trailing, layout.headerInset)
                             .padding(.top, layout.top)
                     }
                     RunMeters(ram: model.ram, seconds: model.ramSeconds, heat: model.heat, hot: model.feverOn, tip: model.tip,
@@ -98,8 +98,9 @@ struct BreachView: View {
                 overlays
                     .padding(.top, max(20, safe.top))
                     .padding(.bottom, max(20, safe.bottom))
-                    .frame(width: full.width, height: full.height)
+                    .playCanvas(full)
             }
+            .environment(\.runTextScale, layout.textScale)
             .frame(width: full.width, height: full.height, alignment: .topLeading)
             .offset(x: -safe.leading, y: -safe.top)
         }
@@ -249,6 +250,7 @@ struct RunHeader<Extra: View>: View {
         // Keeps the words readable when a bright rail of the tunnel passes behind them.
         .shadow(color: NeonTheme.background, radius: 2)
         .shadow(color: NeonTheme.background, radius: 5)
+        .runText()
     }
 }
 
@@ -343,6 +345,7 @@ struct RunMeters: View {
             .frame(height: 4)
         }
         .shadow(color: NeonTheme.background, radius: 3)
+        .runText()
         .allowsHitTesting(false)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("RAM \(seconds) seconds" + (spores.map { ", \($0) of \(JobRule.sporeLimit) spores" } ?? ""))
@@ -454,6 +457,7 @@ private struct LessonBanner: View {
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
         .neonPanel(tint, lit: model.lessonDone)
+        .runText()
         .animation(.easeOut(duration: 0.2), value: model.lessonDone)
     }
 }

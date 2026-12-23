@@ -10,21 +10,27 @@ struct BreachLayout: Equatable {
     var coreRadius: CGFloat = 100
     /// Height of the big words, clear of what they talk about.
     var headlineY: CGFloat = 0
+    /// How much larger than on a phone the words of a run are. An iPad is held further away.
+    var textScale: CGFloat = 1
 
     init() {}
 
     init(size: CGSize, safeTop: CGFloat, safeBottom: CGFloat) {
         self.size = size
         top = max(14, safeTop + 4)
-        let side = min(size.width - 24, size.height * 0.485, 620)
+        let side = Self.boardSide(size)
         board = CGRect(x: (size.width - side) / 2,
                        y: size.height - side - max(18, safeBottom + 8),
                        width: side, height: side)
-        headlineY = board.minY - 84
-        let upper = top + 54, lower = board.minY - 52
+        textScale = Self.textScale(size)
+        headlineY = board.minY - 84 * textScale
+        let upper = top + 54 * textScale, lower = board.minY - 52 * textScale
         core = CGPoint(x: size.width / 2, y: (upper + lower) / 2)
         coreRadius = max(40, min((lower - upper - 24) / 3, size.width * 0.32, 190))
     }
+
+    private static func boardSide(_ size: CGSize) -> CGFloat { min(size.width - 24, size.height * 0.485, 620) }
+    static func textScale(_ size: CGSize) -> CGFloat { max(1, boardSide(size) / 420) }
 
     /// The small screen of an example: no words, so a bigger board and the target close above it.
     init(example size: CGSize) {
@@ -48,7 +54,9 @@ struct BreachLayout: Equatable {
     }
 
     /// Top edge of the RAM bar.
-    var barY: CGFloat { board.minY - 34 }
+    var barY: CGFloat { board.minY - 34 * textScale }
+    /// Left and right of the title and the score. Larger words need the room beside the board, clear of the core.
+    var headerInset: CGFloat { board.minX / textScale }
 
     func cellSize(_ columns: Int) -> CGFloat { board.width / CGFloat(columns) }
 

@@ -352,6 +352,62 @@ extension View {
     func playColumn(_ maxWidth: CGFloat = 480) -> some View {
         modifier(PlayColumn(base: maxWidth))
     }
+
+    /// The screens over a run (draft, pause, recap): the whole screen as one design canvas, so
+    /// on iPad they grow by the same factor as the menus while their backgrounds still reach the edges.
+    func playCanvas(_ size: CGSize) -> some View {
+        modifier(PlayCanvas(size: size))
+    }
+
+    /// Words shown during a run, at the size `BreachLayout` has made room for.
+    func runText() -> some View { modifier(RunText()) }
+}
+
+private struct PlayCanvas: ViewModifier {
+    let size: CGSize
+    @Environment(\.horizontalSizeClass) private var hSize
+
+    func body(content: Content) -> some View {
+        let scale = hSize == .regular ? PlayColumn.scale(size, base: 480) : 1
+        content
+            // Already enlarged here: a `playColumn` inside must not do it again.
+            .environment(\.horizontalSizeClass, .compact)
+            .frame(width: size.width / scale, height: size.height / scale)
+            .scaleEffect(scale)
+            .frame(width: size.width, height: size.height)
+    }
+}
+
+private struct RunTextScaleKey: EnvironmentKey { static let defaultValue: CGFloat = 1 }
+
+extension EnvironmentValues {
+    var runTextScale: CGFloat {
+        get { self[RunTextScaleKey.self] }
+        set { self[RunTextScaleKey.self] = newValue }
+    }
+}
+
+private struct RunText: ViewModifier {
+    @Environment(\.runTextScale) private var scale
+    func body(content: Content) -> some View { Enlarged(scale: scale) { content.scaleEffect(scale) } }
+}
+
+/// Unlike `scaleEffect` alone, this also takes up the larger room, and offers its content less of it.
+private struct Enlarged: Layout {
+    let scale: CGFloat
+
+    private func inner(_ proposal: ProposedViewSize) -> ProposedViewSize {
+        ProposedViewSize(width: proposal.width.map { $0 / scale }, height: proposal.height.map { $0 / scale })
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let size = subviews.first?.sizeThatFits(inner(proposal)) ?? .zero
+        return CGSize(width: size.width * scale, height: size.height * scale)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: CGPoint(x: bounds.midX, y: bounds.midY), anchor: .center, proposal: inner(proposal))
+    }
 }
 
 /// Implements `playColumn` — see its doc. iPad uses a scaled design canvas; the scale
@@ -360,15 +416,19 @@ struct PlayColumn: ViewModifier {
     let base: CGFloat
     @Environment(\.horizontalSizeClass) private var hSize
 
+    /// Scale to fill height, but cap so the column stays a readable width and
+    /// we don't over-magnify on very tall/large iPads.
+    static func scale(_ size: CGSize, base: CGFloat) -> CGFloat {
+        let byHeight = size.height / 900.0       // 900pt ≈ the phone design height
+        let byWidth  = (size.width * 0.82) / base // leave a neon margin around it
+        return max(1.15, min(1.7, min(byHeight, byWidth)))
+    }
+
     func body(content: Content) -> some View {
         if hSize == .regular {
             // iPad: scale a `base`-wide design canvas up to fill the height.
             GeometryReader { geo in
-                // Scale to fill height, but cap so the column stays a readable width and
-                // we don't over-magnify on very tall/large iPads.
-                let byHeight = geo.size.height / 900.0       // 900pt ≈ the phone design height
-                let byWidth  = (geo.size.width * 0.82) / base // leave a neon margin around it
-                let scale = max(1.15, min(1.7, min(byHeight, byWidth)))
+                let scale = Self.scale(geo.size, base: base)
                 content
                     .frame(width: base, height: geo.size.height / scale)
                     .scaleEffect(scale)
