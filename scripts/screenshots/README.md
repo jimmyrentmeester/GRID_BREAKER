@@ -1,0 +1,10 @@
+# App Store pictures
+
+The pictures come from the real app, played by a bot, and can be taken again in one go whenever a screen changes.
+
+1. On a Mac: `scripts/screenshots/capture.sh main /tmp/gb-raw`. It builds a throwaway copy of `main` with a small stage added
+   (`inject.py`, `Shot.swift`), so nothing of it ends up in the app. `GB_FILM=60` in front also films a run for the app preview.
+2. Choose the best frames and save them as `docs/screenshots/2.0/raw/<iphone|ipad>/<name>.jpg`, with the names in `frame.mjs`.
+3. `node scripts/screenshots/frame.mjs` puts the headlines on and writes 1320 x 2868 (iPhone) and 2064 x 2752 (iPad).
+
+If `inject.py` stops with "expected once, found 0 times", the app changed at that spot: update the hook.
