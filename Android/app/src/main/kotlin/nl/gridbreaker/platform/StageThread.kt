@@ -84,7 +84,8 @@ class StageThread(private val assets: AssetManager) {
 
     // MARK: Graphics thread
 
-    private var quality = 1f
+    private var quality = lastQuality
+    private var warm = false        // the first picture on a surface also loads things, so it does not count
     private var load = 0.0
     private var samples = 0
 
@@ -153,7 +154,7 @@ class StageThread(private val assets: AssetManager) {
                         }
                     }
                     if (window != EGL_NO_SURFACE) { eglMakeCurrent(display, window, window, context) }
-                    samples = 0; load = 0.0
+                    samples = 0; load = 0.0; warm = false
                     continue
                 }
                 if (window == EGL_NO_SURFACE) continue
@@ -167,7 +168,9 @@ class StageThread(private val assets: AssetManager) {
                 if (drawn == 0L) { Log.i(TAG, "first picture: ${w}x$h, ${renderer.format}, error ${GLES30.glGetError()}") }
                 if (!eglSwapBuffers(display, window)) { Log.w(TAG, "eglSwapBuffers ${eglGetError()}") }
                 drawn++
-                measure(took)
+                if (warm) { measure(took) }
+                warm = true
+                if (took > 0.1) { rest(took, seen) }
             }
         } finally {
             eglMakeCurrent(display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT)
@@ -178,11 +181,19 @@ class StageThread(private val assets: AssetManager) {
         }
     }
 
+    /// The phone draws its own screens with the same chip. One that is this slow gets as long
+    /// for those as the picture took, or a tap would wait behind a row of our pictures.
+    private fun rest(seconds: Double, seen: Int) = lock.withLock {
+        var left = (minOf(seconds, 1.0) * 1e9).toLong()
+        while (left > 0 && !closing && turn == seen) { left = changed.awaitNanos(left) }
+    }
+
     /// A phone that cannot keep up first gets a softer picture, then half as many: a steady
     /// sixty beats a stuttering hundred and twenty.
     private fun measure(took: Double) {
         load += took
-        if (++samples < 30) return
+        // Thirty pictures give a fair number, but a very slow phone should not wait for all of them.
+        if (++samples < 30 && (samples < 3 || load < 0.5)) return
         val share = load / samples * refresh / every
         val before = quality
         if (share > 0.8) {
@@ -192,8 +203,13 @@ class StageThread(private val assets: AssetManager) {
             }
         } else if (share < 0.4 && quality < 1f) { quality = minOf(1f, quality / 0.85f) }
         if (quality != before) { Log.i(TAG, "quality %.2f, %.1f ms a picture, every %d".format(quality, load / samples * 1000, every)) }
+        lastQuality = quality
         load = 0.0; samples = 0
     }
 
-    companion object { const val TAG = "GridStage" }
+    companion object {
+        const val TAG = "GridStage"
+        /// Where the next stage starts, so that not every screen has to find out again.
+        @Volatile private var lastQuality = 1f
+    }
 }
