@@ -123,8 +123,8 @@ struct RapBanner: View {
                 }
                 .padding(.horizontal, 8).padding(.vertical, 6)
                 .frame(width: 232)
-                .background(CutCorner(10).fill(NeonTheme.background))
                 .neonPanel(NeonTheme.gold, lit: true, cut: 10)
+                .background(CutCorner(10).fill(NeonTheme.background))
                 .transition(reduceMotion ? .opacity : .move(edge: .leading).combined(with: .opacity))
                 .accessibilityElement(children: .combine)
                 .id(first.id)

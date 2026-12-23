@@ -99,7 +99,7 @@ struct RapSheetView: View {
                         .shadow(color: NeonTheme.gold.opacity(0.7), radius: 6)
                 }
                 .frame(height: 9)
-                Text("\((next.bounty - bounty).formatted()) more makes you \(next.level == 5 ? "a " : "")\(next.name.lowercased())\(reward(next).map { ". That brings \($0)" } ?? "").")
+                Text("\((next.bounty - bounty).formatted()) more makes you \(next == Threat.all.last ? "" : "a ")\(next.name.lowercased())\(reward(next).map { ". That brings \($0)" } ?? "").")
                     .font(.neonBody(13)).foregroundStyle(NeonTheme.textPrimary.opacity(0.8))
                     .fixedSize(horizontal: false, vertical: true)
             } else if sheet.count < Charge.all.count {
@@ -303,8 +303,8 @@ private struct ChargeCard: View {
             TerminalButton(title: "Close", color: NeonTheme.cyan, wide: true, action: onClose)
         }
         .padding(20)
-        .background(CutCorner(18).fill(NeonTheme.background))
         .neonPanel(isFiled ? NeonTheme.gold : NeonTheme.cyan, lit: true, cut: 18)
+        .background(CutCorner(18).fill(NeonTheme.background))
         .padding(24)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background { NeonTheme.background.opacity(0.82).padding(-80).onTapGesture(perform: onClose).accessibilityHidden(true) }
