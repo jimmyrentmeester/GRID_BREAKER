@@ -291,13 +291,16 @@ static float4 vault(float2 p, float3 c, float open, float seed, float T) {
     return float4(q, 1);
 }
 
+#include "LoadoutShapes.h"
+
 /// Every kind has its own silhouette and its own way of moving, so it reads without colour:
 /// a spinning crystal, a clamped vault, a gem that throws rays, a star on hazard stripes, a crawler.
-static float4 drawNode(float2 uv, float seed, float3 c, float4 prm, float extra, constant Uniforms &u) {
-    // prm: shape, life, linked, appear
+static float4 drawNode(float2 uv, float2 hs, float seed, float3 c, float4 prm, float extra, texture2d<float> signs,
+                       constant Uniforms &u) {
+    // prm: shape + 100 x set, life, linked, appear
     // extra: armored, how far your line has opened it; worm, how close it is to hopping
     float T = u.res.z;
-    int shape = int(prm.x + .5);
+    int look = int(prm.x + .5), shape = look % 100, set = look / 100;
     float life = prm.y, linked = prm.z, appear = prm.w;
     float2 p = uv * 1.10 / max(appear * (1 + .12 * linked), .02);
     float r = length(p);
@@ -306,19 +309,14 @@ static float4 drawNode(float2 uv, float seed, float3 c, float4 prm, float extra,
     float3 cc = c * (1 + linked * .35);
     float4 q = float4(0);
 
-    if (shape == 0) {              // daemon
+    if (set > 0) {
+        q = drawDressed(set, shape, p, cc, seed, linked, extra, uv.y * hs.y, signs, T);
+    } else if (shape == 0) {       // daemon
         q = crystal(0, .50, rotation(A), p, cc, .075, linked, u);
     } else if (shape == 1) {       // armored: two clamps, one for each link your line needs
         float open = max(extra, linked);
         q = vault(p, cc, open, seed, T);
-        float side = p.x < 0 ? 0 : 1;
-        float lit = ss(0, .5, extra - .5 * side);
-        float away = .10 * max(ss(.6, 1, extra), linked);
-        float2 pp = p + float2(side < .5 ? away : -away, 0);
-        float ra = abs(length(pp) - .86);
-        float grip = ss(.075, .05, ra) * ss(.62, .70, abs(pp.x) / max(length(pp), .01));
-        q.rgb = mix(q.rgb, mix(float3(.30, .32, .38), c * 2.2, max(lit, linked)) * (.75 + .5 * ss(.05, 0, ra)), grip);
-        q.a = max(q.a, grip);
+        clamps(q, p, c, extra, linked);
     } else if (shape == 2) {       // cache
         q = crystal(2, .60, rotation(A * float3(1, 1.5, 1)), p, cc, .06, .7 + .3 * sin(T * 9), u);
         float an = atan2(p.y, p.x);
@@ -500,7 +498,8 @@ vertex QuadOut breachQuadVertex(uint vid [[vertex_id]], uint iid [[instance_id]]
 }
 
 /// Output is premultiplied: glow adds light (alpha 0), solids cover what is behind them.
-fragment float4 breachQuad(QuadOut in [[stage_in]], constant Uniforms &u [[buffer(0)]]) {
+fragment float4 breachQuad(QuadOut in [[stage_in]], constant Uniforms &u [[buffer(0)]],
+                           texture2d<float> signs [[texture(0)]]) {
     int kind = int(in.k.y + .5);
     float2 uv = in.uv, px = uv * in.hs;
     float3 c = in.c.rgb;
@@ -510,7 +509,7 @@ fragment float4 breachQuad(QuadOut in [[stage_in]], constant Uniforms &u [[buffe
     case 0: q = drawSocket(uv, px, in.hs, c, in.p, T) * in.c.a; break;
     case 1: {                                                                               // a node, or a campaign piece
         int shape = int(in.p.x + .5);
-        q = (shape > 7 ? drawPiece(shape, uv, in.k.z, c, in.p, u) : drawNode(uv, in.k.z, c, in.p, in.k.w, u)) * in.c.a;
+        q = (shape > 7 && shape < 100 ? drawPiece(shape, uv, in.k.z, c, in.p, u) : drawNode(uv, in.hs, in.k.z, c, in.p, in.k.w, signs, u)) * in.c.a;
         break;
     }
     case 2: q.rgb = c * in.c.a * pow(max(0., 1 - length(uv)), 2.2); break;                 // glow
@@ -524,7 +523,12 @@ fragment float4 breachQuad(QuadOut in [[stage_in]], constant Uniforms &u [[buffe
         q.rgb = c * in.c.a * (ss(in.p.y, 0, d) * 1.3 + ss(in.p.y * 5, 0, d) * .25) * ss(1, .96, length(uv));
         break;
     }
-    case 5: q.rgb = drawWire(uv, px, in.hs, in.k.z, c, in.c.a, in.p, T); break;
+    case 5: {                                                                               // the line, in one of its styles
+        int style = int(in.p.z + .5);
+        if (style == 0) q.rgb = drawWire(uv, px, in.hs, in.k.z, c, in.c.a, in.p, T);
+        else q = drawStyledWire(style, uv, px, in.hs, in.k.z, c, in.p, T, u.cB.rgb) * in.c.a;
+        break;
+    }
     case 6: q = drawCore(uv, c, in.c.a, in.p, u); break;
     case 7: q.rgb = drawSweep(uv, px, in.p, T); break;
     case 8: q.rgb = drawDial(px, in.hs, c, in.p, u); break;
@@ -535,6 +539,7 @@ fragment float4 breachQuad(QuadOut in [[stage_in]], constant Uniforms &u [[buffe
     case 14: q = drawDoor(uv, c, in.p, u) * in.c.a; break;
     case 15: q = drawStar(uv, c, in.p, u) * in.c.a; break;
     case 16: q = drawFrost(uv, c, in.p) * in.c.a; break;
+    case 17: q = drawSingularity(uv, c, in.p, u) * in.c.a; break;
     default: q = crystal(0, .50, rotation(in.p.xyz), uv * .9, c, .09, .4, u) * in.c.a; break;   // shard
     }
     return float4(max(q.rgb, 0), saturate(q.a));

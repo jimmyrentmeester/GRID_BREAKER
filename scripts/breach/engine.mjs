@@ -28,11 +28,11 @@ export const CFG={
  clutchWindow:.4,clutchMult:1.5,carryMax:.2};
 
 export class Breach{
- constructor({seed=1,ramBonus=0,linkBonus=0,ghosts=0,feverBonus=0,cfg=CFG}={}){
+ constructor({seed=1,ramBonus=0,linkBonus=0,ghosts=0,feverBonus=0,start=null,cfg=CFG}={}){
   this.c=cfg;this.rng=new RNG(seed);this.feverBonus=feverBonus;this.linkBonus=linkBonus;this.deckGhosts=ghosts;
   this.ramMax=cfg.ramBase+ramBonus;this.ram=this.ramMax;this.ex={};this.score=0;this.layer=0;this.clock=0;
   this.nextID=1;this.heat=0;this.fever=0;this.phase='play';this.draft=[];this.phaseT=0;this.rebootUsed=false;
-  this.stats={bestChain:0,links:0,circuits:0,fevers:0,cuts:0,clutches:0};this.carry=0;this.best=0;this.enterLayer()}
+  this.stats={bestChain:0,links:0,circuits:0,fevers:0,cuts:0,clutches:0};this.carry=0;this.best=0;if(start)this.install(start);this.enterLayer()}
  lv(k){return this.ex[k]||0}
  get isBoss(){return this.layer%this.c.bossEvery===0}
  get cells(){return this.cols*this.cols}
@@ -131,6 +131,7 @@ export class Breach{
     for(const m of this.nodes)if(m.kind==='firewall'){m.kind='daemon';m.life=m.max=this.life()}ev.push({t:'fever'})}}
   return ev}
  rollDraft(){const pool=EXPLOIT_IDS.filter(k=>this.lv(k)<EXPLOITS[k].max&&!(k==='reboot'&&this.rebootUsed)),o=[];while(o.length<3&&pool.length)o.push(pool.splice(this.rng.int(pool.length),1)[0]);return o}
- pick(i){if(this.phase!=='draft')return[];const k=this.draft[i];if(!k&&this.draft.length)return[];if(k)this.ex[k]=this.lv(k)+1;if(k==='buffer'){this.ramMax+=5;this.ram=Math.min(this.ramMax,this.ram+5)}
+ install(k){this.ex[k]=this.lv(k)+1;if(k==='buffer'){this.ramMax+=5;this.ram=Math.min(this.ramMax,this.ram+5)}}
+ pick(i){if(this.phase!=='draft')return[];const k=this.draft[i];if(!k&&this.draft.length)return[];if(k)this.install(k);
   this.draft=[];this.enterLayer();return[{t:'layer',layer:this.layer,picked:k}]}
 }

@@ -57,6 +57,9 @@ struct SaveData: Codable, Sendable {
     var ownedGlyphIDs: [String] = ["classic"]
     /// Currently equipped node glyph set.
     var equippedGlyphID: String = "classic"
+    /// Core IDs owned ("data" is always owned; the rest is earned) and the one that is equipped.
+    var ownedCoreIDs: [String] = ["data"]
+    var equippedCoreID: String = "data"
     /// App-icon style IDs owned ("classic" is always owned). Which icon is *equipped*
     /// lives in iOS itself (`UIApplication.alternateIconName`), not here.
     var ownedIconIDs: [String] = ["classic"]
@@ -74,7 +77,7 @@ struct SaveData: Codable, Sendable {
         case version, cyberdeck, highScores, soundEnabled, hapticsEnabled, campaignProgress, tutorialSeen
         case musicVolume, sfxVolume, tracksOff, shuffleTracks, dailyBestScore, dailyBestDay, dailyStreak, dailyStreakDay
         case ownedPaletteIDs, equippedPaletteID, ownedTrailIDs, equippedTrailID
-        case ownedGlyphIDs, equippedGlyphID, ownedIconIDs
+        case ownedGlyphIDs, equippedGlyphID, ownedCoreIDs, equippedCoreID, ownedIconIDs
         case starterCreditsGranted, campaignBests, campaignStars
         case enabledModifierIDs
         case breachBestScore, breachBestLayer, breachSeenKinds, takedown
@@ -129,6 +132,7 @@ extension Cyberdeck {
         feverLevel = c.lenient(.feverLevel, or: feverLevel)
         salvageLevel = c.lenient(.salvageLevel, or: salvageLevel)
         credits = c.lenient(.credits, or: credits)
+        start = c.lenient(.start, or: start)
     }
 }
 
@@ -175,6 +179,9 @@ extension SaveData {
         ownedGlyphIDs = c.lenient(.ownedGlyphIDs, or: ownedGlyphIDs)
         if !ownedGlyphIDs.contains("classic") { ownedGlyphIDs.append("classic") }
         equippedGlyphID = c.lenient(.equippedGlyphID, or: equippedGlyphID)
+        ownedCoreIDs = c.lenient(.ownedCoreIDs, or: ownedCoreIDs)
+        if !ownedCoreIDs.contains("data") { ownedCoreIDs.append("data") }
+        equippedCoreID = c.lenient(.equippedCoreID, or: equippedCoreID)
         ownedIconIDs = c.lenient(.ownedIconIDs, or: ownedIconIDs)
         if !ownedIconIDs.contains("classic") { ownedIconIDs.append("classic") }
         enabledModifierIDs = c.lenient(.enabledModifierIDs, or: enabledModifierIDs)
