@@ -250,9 +250,9 @@ struct LoadoutView: View {
     /// Says how things stand where the button would be. Not a button.
     private func note(_ text: String, _ tint: Color, detail: String? = nil, fraction: Double? = nil) -> some View {
         HStack(spacing: 8) {
-            Text(text)
+            Text(text).lineLimit(2).minimumScaleFactor(0.8)      // a goal takes two lines on a small phone
             Spacer(minLength: 4)
-            if let detail { Text(detail).foregroundStyle(tint) }
+            if let detail { Text(detail).foregroundStyle(tint).layoutPriority(1) }
         }
         .font(.neonBody(14, .bold))
         .foregroundStyle(fraction == nil ? tint : NeonTheme.textPrimary)
@@ -438,8 +438,9 @@ private struct LookRow<Trailing: View>: View {
                 Text(title).font(.neonBody(15, .bold)).foregroundStyle(NeonTheme.textPrimary)
                     .lineLimit(1).minimumScaleFactor(0.7)
                 Text(text).font(.neonBody(12)).foregroundStyle(NeonTheme.textPrimary.opacity(0.75))
-                    .lineLimit(2).minimumScaleFactor(0.8)
+                    .lineLimit(3).minimumScaleFactor(0.8)
             }
+            .fixedSize(horizontal: false, vertical: true)       // or the spacer of the page takes its height
             .accessibilityElement(children: .combine)
             Spacer(minLength: 0)
             trailing

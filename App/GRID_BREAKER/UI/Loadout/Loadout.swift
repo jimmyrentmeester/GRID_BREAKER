@@ -231,6 +231,7 @@ enum GlyphAtlas {
             for (column, sign) in signs.enumerated() {
                 let line = CTLineCreateWithAttributedString(NSAttributedString(string: sign, attributes: [
                     .font: UIFont.systemFont(ofSize: CGFloat(cell) * 0.72, weight: .heavy), .foregroundColor: UIColor.white,
+                    .strokeColor: UIColor.white, .strokeWidth: row == 0 ? -7 : 0,     // runes only come in one, thin weight
                 ]))
                 // Centred on its ink, not on its line: runes sit low in theirs. The first row is at the top.
                 context.textPosition = .zero
