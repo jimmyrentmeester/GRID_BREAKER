@@ -3,6 +3,11 @@
 Append-only record of completed runs (newest first). This file — not commit
 prefixes — is the sole record of what's done.
 
+## Run #127 — Room for the Game Center icon (2026-12-23)
+Maintainer: the Game Center icon at the top right overlaps the UI.
+- Apple floats its access point over the top right corner of the main menu, exactly where the Credits stood. The Credits now
+  stand under the wordmark, on the left, and that corner stays empty. Other screens never show the icon.
+
 ## Run #126 — The core moves to the music (2026-12-23)
 Maintainer: it would be nice if the core pulsed a little with the music.
 - **`beats.json`** holds every kick and snare of the four tracks, written by the script that plays them (`music.py --beats`).
