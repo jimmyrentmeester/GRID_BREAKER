@@ -180,7 +180,8 @@ static float4 drawHeart(float2 uv, float3 c, float4 prm, constant Uniforms &u) {
         if (d < .004 || t > 4.6) break;
         t += d * .75;
     }
-    float3 body = mix(c, float3(1, .16, .34), bare);
+    // Late, or its colour turns grey halfway to red.
+    float3 body = mix(c, float3(1, .16, .34), ss(.4, .95, bare));
     float4 q = float4(0);
     if (d < .02) {
         float w = abs(sin(at.x * 9 + 2 * sin(at.y * 6)) * sin(at.y * 8 + 2 * sin(at.z * 7)) * sin(at.z * 9));
