@@ -1,7 +1,7 @@
 {
  "locale": "en-US",
- "note": "Points of live achievements are what docs/appstoreconnect-walkthrough.md suggested in 2026; App Store Connect decides. Keep the total at 1000 or less.",
- "total": 925,
+ "note": "Points of live achievements were read from App Store Connect on 2026-12-23. Keep the total at 1000 or less.",
+ "total": 875,
  "achievements": [
   {
    "id": "nl.gridbreaker.ach.breach1",
@@ -331,7 +331,7 @@
    "id": "nl.gridbreaker.ach.core10",
    "referenceName": "Hostile takeover",
    "status": "live since 1.3",
-   "points": 150,
+   "points": 100,
    "hidden": false,
    "repeatable": false,
    "title": "Hostile takeover",

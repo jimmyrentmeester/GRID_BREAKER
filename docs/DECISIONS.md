@@ -500,6 +500,6 @@ lived only in Game Center, and could not be seen in the game.
 - **Goals come from the bots** (`scripts/breach/sim.mjs`): lines of 8, 10 and 12 fall to a hand that waits for them, layer 12 and 15 to good
   players with a full deck, all four modifiers to layer 5 to a third to half of the good ones.
 - **The thirteen old ids stay**, under new names, because a live achievement cannot be deleted and keeps its points. New ones get
-  10 points each: players no longer see points, and only 435 were left.
+  10 points each: players no longer see points, and 485 were left.
 - **Three are sealed**, with a clue. Everything else says what to do.
 - No 30-day streak and nothing that asks for a certain time of day: seven days is habit enough.

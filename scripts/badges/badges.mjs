@@ -115,11 +115,11 @@ await tab.waitForTimeout(500);await tab.screenshot({path:sheetOnly<0?join(root,'
 
 // The list for App Store Connect. The first thirteen are live since v1.3: their id and points can never change.
 if(sheetOnly<0){
- const LIVE={firstfever:10,feverloop:25,streak25:50,failsafe:10,toolbelt:10,grid4x4:25,score100:10,score250:25,score500:50,core1:25,core5:75,core10:150,maxtrack:100};
+ const LIVE={firstfever:10,feverloop:25,streak25:50,failsafe:10,toolbelt:10,grid4x4:25,score100:10,score250:25,score500:50,core1:25,core5:75,core10:100,maxtrack:100};
  const PAST={Break:'Broke',Reach:'Reached',Make:'Made',Start:'Started',Close:'Closed',Let:'Let',Set:'Set',Get:'Got',Burn:'Burned',Finish:'Finished',Beat:'Beat',Earn:'Earned',Play:'Played',Link:'Linked',Change:'Changed',Score:'Scored',Grab:'Grabbed'};
  const clue=id=>swift.match(new RegExp(`id: "${id}"[\\s\\S]*?clue: "([^"]+)"`))?.[1];
  const rows=LIST.map(b=>{const verb=b.text.split(' ')[0],hidden=b.chapter==='sealed';if(!PAST[verb])throw Error('no past tense for '+verb);
   return{id:`nl.gridbreaker.ach.${b.id}`,referenceName:b.title,status:b.id in LIVE?'live since 1.3':'new in 2.0',points:LIVE[b.id]??10,hidden,repeatable:false,title:b.title,
    descriptionBefore:hidden?clue(b.id):b.text,descriptionAfter:b.text.replace(verb,PAST[verb]),image:`docs/gamecenter/achievements/${b.id}.jpg`}});
  mkdirSync(join(root,'docs/release/2.0'),{recursive:true});
- writeFileSync(join(root,'docs/release/2.0/achievements.json'),JSON.stringify({locale:'en-US',note:'Points of live achievements are what docs/appstoreconnect-walkthrough.md suggested in 2026; App Store Connect decides. Keep the total at 1000 or less.',total:rows.reduce((a,r)=>a+r.points,0),achievements:rows},null,1)+'\n')}
+ writeFileSync(join(root,'docs/release/2.0/achievements.json'),JSON.stringify({locale:'en-US',note:'Points of live achievements were read from App Store Connect on 2026-12-23. Keep the total at 1000 or less.',total:rows.reduce((a,r)=>a+r.points,0),achievements:rows},null,1)+'\n')}
