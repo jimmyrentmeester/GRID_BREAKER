@@ -12,7 +12,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Fill
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
@@ -50,7 +53,7 @@ val LocalActive = compositionLocalOf { true }
 
 /// Shows `frame` on the stage for as long as this is on screen.
 @Composable
-private fun OnStage(running: Boolean, key: Any, frame: (Double) -> StageFrame?) {
+fun OnStage(running: Boolean, key: Any, frame: (Double) -> StageFrame?) {
     val host = LocalStage.current
     val latest by rememberUpdatedState(frame)
     DisposableEffect(host, key) {
@@ -74,30 +77,35 @@ fun BreachStage(model: BreachModel, layout: BreachLayout, paused: Boolean) {
     BoardWords(model, { tick }, 0.0, LocalPlatform.current.board(Modifier.fillMaxSize()).semantics { contentDescription = "Game board" }.boardTouches(model))
 }
 
+private fun Modifier.boardTouches(model: BreachModel) = oneFinger(model, model::touchBegan, model::touchMoved) { lost ->
+    if (lost) { model.dropLine() } else { model.touchEnded() }
+}
+
 /// Follows one finger, with every sample the glass took, so that a fast flick never skips a node.
+/// `up` says whether the finger was lost: to the phone itself, for a gesture of its own.
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
-private fun Modifier.boardTouches(model: BreachModel): Modifier = pointerInput(model) {
+fun Modifier.oneFinger(key: Any, down: (Vec) -> Unit, move: (Vec) -> Unit, up: (Boolean) -> Unit): Modifier = pointerInput(key) {
     fun Offset.point() = Vec(x / density, y / density)
     awaitEachGesture {
         val first = awaitFirstDown(requireUnconsumed = false)
         first.consume()
-        model.touchBegan(first.position.point())
+        down(first.position.point())
         var ended = false
         try {
             while (!ended) {
                 val change = awaitPointerEvent().changes.firstOrNull { it.id == first.id }
                 if (change == null) { break }
-                for (sample in change.historical) { model.touchMoved(sample.position.point()) }
-                model.touchMoved(change.position.point())
+                for (sample in change.historical) { move(sample.position.point()) }
+                move(change.position.point())
                 // A gesture of the system takes the finger over: the change arrives consumed.
                 if (change.changedToUpIgnoreConsumed()) {
                     ended = true
-                    if (change.isConsumed) { model.dropLine() } else { model.touchEnded() }
+                    up(change.isConsumed)
                 }
                 change.consume()
             }
         } finally {
-            if (!ended) { model.dropLine() }
+            if (!ended) { up(true) }
         }
     }
 }
@@ -119,11 +127,11 @@ fun BoardWords(model: BreachModel, tick: () -> Int, smallest: Double, modifier: 
 
     Spacer(modifier.drawBehind {
         tick()
-        fun write(text: String, x: Double, y: Double, size: Double, color: Color, glow: Color) {
+        fun write(text: String, x: Double, y: Double, size: Double, color: Color, glow: Color, edge: Double = 0.0) {
             if (known.size > 200) { known.clear() }
             // The colour is given while drawing, so one measured word serves every colour.
             val words = known.getOrPut(text) { measurer.measure(AnnotatedString(text), face.style(Color.White), softWrap = false) }
-            word(words, x, y, size / 40, color, glow)
+            word(words, x, y, size / 40, color, glow, edge * 40)
         }
         val scene = model.scene
         for (mark in scene.marks) {
@@ -132,25 +140,28 @@ fun BoardWords(model: BreachModel, tick: () -> Int, smallest: Double, modifier: 
 
         val state = model.snapshot; val count = state.chain.size
         val want = state.rule?.want ?: 0
-        val finger = scene.finger
+        val finger = scene.finger; val grown = scene.layout.textScale
         if (count <= (if (want > 0) 0 else 1) || !state.holding || finger == null) {
             shown = ""
             return@drawBehind
         }
         val text = if (want > 0) "$count/$want" else "$count"
         shown = text
-        val x = min(max(46.0, finger.x), this.size.width / density - 46.0)
-        val y = max(scene.layout.board.minY - 6, finger.y - 104)
+        val x = min(max(46 * grown, finger.x), this.size.width / density - 46 * grown)
+        val y = max(scene.layout.board.minY - 6, finger.y - 80 - 24 * grown)
         val color = if (want == 0) Color.White else if (count == want) NeonTheme.gold else if (count > want) NeonTheme.danger else Color.White
-        write(text, x, y, 44 * (0.62 + min(0.6, count * 0.07)) * pop.value, color, NeonTheme.cyan)
+        write(text, x, y, 44 * (0.62 + min(0.6, count * 0.07)) * pop.value * grown, color, Color.Black, edge = 4.0 / 44)
         if (want == 0 && state.rule?.job?.countsDamage != false) {
-            val small = max(14.0, smallest)
-            write("×" + "%.1f".format(java.util.Locale.US, state.multiplier), x, y + 24 + 10 * small / 14, small, NeonTheme.gold, Color.Black)
+            val small = max(17 * grown, smallest)
+            write("×" + "%.1f".format(java.util.Locale.US, state.multiplier), x, y + 24 * grown + 11 * small / 17, small, NeonTheme.gold,
+                Color.Black, edge = 2.5 / 17)
         }
     })
 }
 
-private fun DrawScope.word(words: TextLayoutResult, x: Double, y: Double, scale: Double, color: Color, glow: Color) {
+/// `edge`: how far a dark rim reaches outside the digits, before scaling. It keeps a number readable on a
+/// daemon that is lit up as bright as the number itself.
+private fun DrawScope.word(words: TextLayoutResult, x: Double, y: Double, scale: Double, color: Color, glow: Color, edge: Double) {
     val w = words.size.width; val h = words.size.height
     val left = (x * density).toFloat() - w / 2f; val top = (y * density).toFloat() - h / 2f
     withTransform({
@@ -158,11 +169,14 @@ private fun DrawScope.word(words: TextLayoutResult, x: Double, y: Double, scale:
         scale(scale.toFloat(), scale.toFloat(), Offset(w / 2f, h / 2f))
     }) {
         drawText(words, color, shadow = Shadow(glow, Offset.Zero, 16 * density))
-        drawText(words, color)
+        if (edge > 0) {
+            drawText(words, NeonTheme.background, drawStyle = Stroke((edge * 2 * density).toFloat(), join = StrokeJoin.Round))
+        }
+        drawText(words, color, drawStyle = Fill)
     }
 }
 
-/// The same field for Endless, Daily and Protocol. The cells lie on top; this draws what is in them.
+/// The same field for Classic. The cells lie on top; this draws what is in them.
 @Composable
 fun ClassicStage(model: GameModel, layout: BreachLayout) {
     val calm = LocalCalm.current
@@ -180,13 +194,14 @@ fun ClassicStage(model: GameModel, layout: BreachLayout) {
 fun NeonBackdrop(coreHeight: Double, showsCore: Boolean, place: Any, corp: Corp? = null, props: (() -> List<StageProp>)? = null) {
     val calm = LocalCalm.current
     val scene = remember { BreachScene(BreachScene.Colors.equipped()) }
-    val palette = NeonTheme.current; val trail = TrailSkins.equipped
+    val palette = NeonTheme.current; val wear = Wear.equipped(); val trail = TrailSkins.equipped
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val width = maxWidth.value.toDouble(); val height = maxHeight.value.toDouble()
         LaunchedEffect(place) { if (scene.idle != null) { scene.surge(0.4) } }
         SideEffect {
             @Suppress("UNUSED_EXPRESSION") palette; trail
             scene.colors = BreachScene.Colors.equipped()
+            scene.wear = wear
             scene.calm = calm
             scene.corp = corp
             if (width > 0) {

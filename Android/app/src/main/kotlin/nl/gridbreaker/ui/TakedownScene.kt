@@ -27,6 +27,9 @@ val BreachKind.look: Double get() = when (this) {
     else -> this
 }.ordinal.toDouble()
 
+/// The same shape, dressed in a set of daemons. The campaign's own pieces have only one look.
+fun BreachKind.look(set: Int): Double = if (look < 5) look + 100 * set else look
+
 val BreachEvent.CutReason.word: String get() = when (this) {
     BreachEvent.CutReason.wall -> "CUT"
     BreachEvent.CutReason.sweep -> "TRACED"
@@ -56,6 +59,11 @@ data class StageProp(
         /// `guards`: which of the three defences still circle it.
         data class Boss(val corp: Corp, val damage: Double, val guards: List<Boolean>) : Kind
         data class Piece(val kind: BreachKind, val tint: Tint) : Kind
+        // The Loadout: a sample of a line, of a set of daemons, of a core and of a palette.
+        data class Line(val skin: TrailSkin) : Kind
+        data class Daemons(val set: Int) : Kind
+        data class Core(val look: CoreSkin.Look) : Kind
+        data class Colours(val palette: Palette) : Kind
     }
 }
 
@@ -217,7 +225,7 @@ fun BreachScene.handle(event: JobEvent, state: BreachSnapshot) {
             aberration = 2.0
             hitPause = 0.1
             say("OVERRUN", boardCenter, BreachScene.Colors.danger, 40.0, 1.1)
-            say("−6s RAM", boardCenter + Vec(0, 38), Tint(1, 0.7, 0.7), 20.0, 1.1)
+            say("−6s RAM", boardCenter + Vec(0, 38 * layout.textScale), Tint(1, 0.7, 0.7), 20.0, 1.1)
         }
         is JobEvent.Hatched -> {
             val cell = event.cell
@@ -352,23 +360,23 @@ fun BreachScene.taunt(words: String, tint: Tint) { say(words, bossTop, tint, 19.
 // MARK: The target
 
 /// ARGUS, HYDRA, MIDAS and ZERO, as they float above the board and in the menus.
-private fun BreachScene.drawBoss(who: Corp, p: Vec, r: Double, alpha: Double, damage: Double, hit: Double,
-    look: JobLook) {
+fun BreachScene.drawBoss(who: Corp, p: Vec, r: Double, alpha: Double, damage: Double, hit: Double,
+    look: JobLook, tint: Tint = who.tint) {
     when (who) {
         Corp.halcyon -> {
-            put(BreachScene.Shape.eye, p, Vec(r * 1.52), mix(who.tint, BreachScene.Colors.danger, damage * 0.45), alpha = alpha, seed = damage,
+            put(BreachScene.Shape.eye, p, Vec(r * 1.52), mix(tint, BreachScene.Colors.danger, damage * 0.45), alpha = alpha, seed = damage,
                 p0 = look.gaze.x, p1 = look.gaze.y, p2 = look.lid, p3 = hit)
         }
         Corp.helix -> {
-            put(BreachScene.Shape.heart, p, Vec(r * 1.72), who.tint, alpha = alpha, p0 = look.bare, p1 = hit, p2 = damage,
+            put(BreachScene.Shape.heart, p, Vec(r * 1.72), tint, alpha = alpha, p0 = look.bare, p1 = hit, p2 = damage,
                 p3 = 2.2 + look.bare * 3)
         }
         Corp.aurum -> {
-            put(BreachScene.Shape.door, p, Vec(r * 1.42), who.tint, alpha = alpha, p0 = look.door, p1 = hit, p2 = damage,
+            put(BreachScene.Shape.door, p, Vec(r * 1.42), tint, alpha = alpha, p0 = look.door, p1 = hit, p2 = damage,
                 p3 = look.wheel)
         }
         Corp.kryos -> {
-            put(BreachScene.Shape.star, p, Vec(r * 1.62), who.tint, alpha = alpha, p0 = look.heat, p1 = hit, p2 = damage)
+            put(BreachScene.Shape.star, p, Vec(r * 1.62), tint, alpha = alpha, p0 = look.heat, p1 = hit, p2 = damage)
         }
     }
 }
@@ -482,7 +490,7 @@ fun BreachScene.drawPiece(node: BreachNode, state: BreachSnapshot, rule: JobRule
         gilds: Boolean = false) {
         drawNode(id = node.id, cell = node.cell, shape = node.kind, tint = tint, life = life,
             linked = node.linked, pulls = pulls, extra = extra, size = size,
-            pace = if (node.isFixed) 13.0 else 22.0, alpha = alpha, gilds = gilds, dt)
+            pace = if (node.isFixed) 13.0 else 22.0, alpha = alpha, gilds = gilds, dt = dt)
     }
     when (node.kind) {
         BreachKind.port -> {
@@ -584,10 +592,17 @@ fun BreachScene.drawProps(dt: Double) {
         job.appear[prop.id] = age
         val r = min(prop.frame.width, prop.frame.height) / 2 * (0.6 + 0.4 * (1 - (1 - age).pow(3)))
         if (r <= 1) continue
+        var alpha = prop.alpha
+        propBounds?.let {
+            val room = min(p.x - it.start, it.endInclusive - p.x) - prop.frame.width / 2
+            alpha *= (1 + room / 14).coerceIn(0.0, 1.0)
+        }
+        if (alpha <= 0) continue
         when (val kind = prop.kind) {
-            is StageProp.Kind.Piece -> put(BreachScene.Shape.node, p, Vec(r), kind.tint, alpha = prop.alpha * age,
-                seed = kind.kind.ordinal * 2.0, p0 = kind.kind.look, p1 = -1.0, p3 = 1.0)
+            is StageProp.Kind.Piece -> put(BreachScene.Shape.node, p, Vec(r), kind.tint, alpha = alpha * age,
+                seed = kind.kind.ordinal * 2.0, p0 = kind.kind.look(wear.set), p1 = -1.0, p3 = 1.0)
             is StageProp.Kind.Boss -> drawBossProp(prop, kind, p, r, age)
+            else -> drawSample(kind, p, r, alpha * age)
         }
     }
     val ids = props.map { it.id }.toSet()

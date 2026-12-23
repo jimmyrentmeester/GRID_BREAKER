@@ -49,7 +49,7 @@ class GameStore(private val disk: Disk) {
         persist()
     }
 
-    // MARK: Endless run modifiers (harder run → more Credits)
+    // MARK: BREACH run modifiers (harder run → more Credits)
 
     val enabledModifiers: List<RunModifier> get() = RunModifier.from(save.enabledModifierIDs)
     /// Credit multiplier from the currently-enabled modifiers (1.0 = none).
@@ -92,15 +92,9 @@ class GameStore(private val disk: Disk) {
         return true
     }
 
-    val tutorialSeen: Boolean get() = save.tutorialSeen
     /// Whether the one-time starter Credits have been granted — also the reliable
     /// "this is a brand-new player" flag the launch flow keys off.
     val starterCreditsGranted: Boolean get() = save.starterCreditsGranted
-    fun markTutorialSeen() {
-        if (save.tutorialSeen) return
-        save.tutorialSeen = true
-        persist()
-    }
 
     // MARK: Onboarding meta-loop (Phase B)
 
@@ -114,6 +108,17 @@ class GameStore(private val disk: Disk) {
         persist()
         return starterCredits
     }
+
+    val arrival: Arrival get() = Arrival.of(save)
+    fun markGreeted() {
+        if (save.greeted >= Arrival.greeting) return
+        save.greeted = Arrival.greeting
+        persist()
+    }
+
+    /// The first run starts with the opening, until it has been played or skipped.
+    val needsOpening: Boolean get() = save.breachBestScore == 0 && BreachLesson.openingID !in save.takedown.taught
+    val guideStep: GuideStep? get() = GuideStep.next(save)
 
     /// Wipe gameplay progress (Credits, upgrades, scores, cosmetics, campaign) to a
     /// fresh start. Keeps the player's *preferences* (sound/haptics) and that they've
@@ -129,6 +134,7 @@ class GameStore(private val disk: Disk) {
         fresh.tutorialSeen = save.tutorialSeen
         // Onboarding state isn't "gameplay progress" — keep it so we don't re-grant CR.
         fresh.starterCreditsGranted = save.starterCreditsGranted
+        fresh.greeted = save.greeted
         data = fresh
         persist()
     }
@@ -222,6 +228,31 @@ class GameStore(private val disk: Disk) {
         persist()
     }
 
+    fun grantGlyphs(id: String): Boolean {
+        if (ownsGlyphs(id)) return false
+        save.ownedGlyphIDs.add(id)
+        persist()
+        return true
+    }
+
+    // MARK: Cosmetics (cores): only ever earned.
+
+    val equippedCoreID: String get() = save.equippedCoreID
+    fun ownsCore(id: String): Boolean = save.ownedCoreIDs.contains(id)
+
+    fun grantCore(id: String): Boolean {
+        if (ownsCore(id)) return false
+        save.ownedCoreIDs.add(id)
+        persist()
+        return true
+    }
+
+    fun equipCore(id: String) {
+        if (!ownsCore(id)) return
+        save.equippedCoreID = id
+        persist()
+    }
+
     // MARK: Campaign
 
     val campaign: TakedownSave get() = save.takedown.copy()
@@ -271,25 +302,11 @@ class GameStore(private val disk: Disk) {
     fun isHighScore(score: Int): Boolean = save.isHighScore(score)
 
     /// Record a finished session: pay credits once and update the leaderboard.
-    /// `creditMultiplier` (>1 with endless run modifiers) boosts the Credits only — the
-    /// raw `score` still goes to the leaderboard so the global board stays fair.
     /// Returns the credits awarded (for the game-over screen).
-
-    fun recordSession(score: Int, date: Long, creditMultiplier: Double = 1.0): Int {
-        val earned = (salvaged(score) * creditMultiplier).rounded().toInt()
-        save.cyberdeck.credits += earned
-        save.insertScore(score, date)
-        persist()
-        return earned
-    }
-
-    /// Record a finished PROTOCOL run: pays Credits (shared economy) but does NOT touch
-    /// the Endless high-score list / leaderboard — PROTOCOL's score isn't comparable to
-    /// Endless, so it must not pollute that board.
-
-    fun recordProtocolRun(score: Int): Int {
+    fun recordSession(score: Int, date: Long): Int {
         val earned = salvaged(score)
         save.cyberdeck.credits += earned
+        save.insertScore(score, date)
         persist()
         return earned
     }
@@ -311,20 +328,57 @@ class GameStore(private val disk: Disk) {
         persist()
     }
 
-    /// Record a finished BREACH run. Its scores run far higher than Endless, so they pay
-    /// on their own curve and stay off the Endless leaderboard. Returns Credits earned.
-
-    fun recordBreach(score: Int, layer: Int): Int {
-        val bonus = GameConfig().salvageBonusPerLevel * save.cyberdeck.salvageLevel
-        val earned = (BreachConfig().credits(score) * (1 + bonus)).rounded().toInt()
-        save.cyberdeck.credits += earned
+    /// Record a finished BREACH run. Its scores run far higher than Classic, so they pay
+    /// on their own curve and stay off the Classic leaderboard. Modifiers raise the Credits,
+    /// never the score. Returns Credits earned.
+    fun recordBreach(score: Int, layer: Int, creditMultiplier: Double = 1.0): Int {
+        val earned = payBreach(score, creditMultiplier)
         save.breachBestScore = max(save.breachBestScore, score)
         save.breachBestLayer = max(save.breachBestLayer, layer)
         persist()
         return earned
     }
 
-    // MARK: Daily challenge
+    val protocolBestScore: Int get() = save.protocolBestScore
+    val protocolBestLayer: Int get() = save.protocolBestLayer
+    /// Jobs beaten in the campaign, which PROTOCOL adds to its pool.
+    val clearedJobs: Set<Int> get() = TakedownJob.all.filter(save.takedown::isDone).map { it.id }.toSet()
+
+    /// Record a finished PROTOCOL run. It scores in the range of BREACH and pays on the same curve,
+    /// but it is its own game with its own best. Returns Credits earned.
+    fun recordProtocol(score: Int, layer: Int): Int {
+        val earned = payBreach(score)
+        save.protocolBestScore = max(save.protocolBestScore, score)
+        save.protocolBestLayer = max(save.protocolBestLayer, layer)
+        persist()
+        return earned
+    }
+
+    /// Credits for a BREACH score, Salvage included.
+    private fun payBreach(score: Int, multiplier: Double = 1.0): Int {
+        val bonus = config.salvageBonusPerLevel * save.cyberdeck.salvageLevel
+        val earned = (BreachConfig().credits(score) * (1 + bonus) * multiplier).rounded().toInt()
+        save.cyberdeck.credits += earned
+        return earned
+    }
+
+    // MARK: Rap sheet
+
+    val rapSheet: RapSheet get() = save.rapSheet
+
+    /// The one way to change the sheet. Reads the rest of the save first, then files what is due.
+    fun updateSheet(date: Long = System.currentTimeMillis(), change: RapSheet.() -> Unit = {}): List<Charge> {
+        val sheet = save.rapSheet.fork()
+        sheet.change()
+        sheet.read(save)
+        val filed = sheet.settle(date)
+        if (sheet == save.rapSheet) return emptyList()
+        save.rapSheet = sheet
+        persist()
+        return filed
+    }
+
+    // MARK: Daily hack
 
     /// Today's best on the daily challenge (0 if the stored best is from another day).
     fun dailyBest(day: String): Int {
@@ -338,24 +392,23 @@ class GameStore(private val disk: Disk) {
         return if ((save.dailyStreakDay == today || save.dailyStreakDay == yesterday)) save.dailyStreak else 0
     }
 
-    /// Record a finished daily run: pays Credits, updates the day's best, and advances the
-    /// consecutive-day streak (once per day; +1 if yesterday was played, reset to 1 after a
-    /// gap). `isHighScore` means "new daily best". Returns the streak in the outcome.
-
-    fun recordDaily(score: Int, day: String, yesterday: String): SessionOutcome {
-        val earned = salvaged(score)
-        save.cyberdeck.credits += earned
-        val prev = dailyBest(day)
-        val isBest = score > prev
-        if (isBest) { save.dailyBestDay = day; save.dailyBestScore = score }
-        // Streak: count once per day; consecutive if the last counted day was yesterday.
-        if (save.dailyStreakDay != day) {
-            save.dailyStreak = if ((save.dailyStreakDay == yesterday)) save.dailyStreak + 1 else 1
-            save.dailyStreakDay = day
+    /// Record a finished daily run: pays Credits like any BREACH run, updates the day's best,
+    /// and advances the streak (once per day; +1 if yesterday was played, back to 1 after a
+    /// gap). It stays off the BREACH best: the daily has its own deck and rules.
+    fun recordDaily(score: Int, day: DailyHack): DailyResult {
+        val earned = payBreach(score)
+        val isBest = score > dailyBest(day.key)
+        if (isBest) { save.dailyBestDay = day.key; save.dailyBestScore = score }
+        if (save.dailyStreakDay != day.key) {
+            save.dailyStreak = if (save.dailyStreakDay == day.yesterday) save.dailyStreak + 1 else 1
+            save.dailyStreakDay = day.key
         }
+        save.rapSheet = save.rapSheet.fork().also { it.rules.add(day.twist.ordinal) }
         persist()
-        return SessionOutcome(creditsEarned = earned, isHighScore = isBest, dailyStreak = save.dailyStreak)
+        return DailyResult(earned, isBest, save.dailyStreak)
     }
+
+    data class DailyResult(val credits: Int, val isBest: Boolean, val streak: Int)
 
     /// Attempt to buy one level of an upgrade. Returns true on success.
 
@@ -373,8 +426,18 @@ class GameStore(private val disk: Disk) {
             CyberdeckUpgrade.feverCapacitor -> save.cyberdeck.feverLevel += 1
             CyberdeckUpgrade.salvage -> save.cyberdeck.salvageLevel += 1
         }
+        // The first finished track is used right away; after that the choice is the player's.
+        if (save.cyberdeck.start == null && upgrade.isMaxed(save.cyberdeck)
+            && CyberdeckUpgrade.entries.count { it.isMaxed(save.cyberdeck) } == 1) { save.cyberdeck.start = upgrade }
         persist()
         return true
+    }
+
+    /// Choose which finished upgrade gives its exploit at the start of a BREACH run; null for none.
+    fun startRuns(upgrade: CyberdeckUpgrade?) {
+        if (upgrade?.isMaxed(save.cyberdeck) == false) return
+        save.cyberdeck.start = upgrade
+        persist()
     }
 
     private fun persist() {
@@ -387,11 +450,6 @@ class GameStore(private val disk: Disk) {
         /// Given once, so the shops are not abstract: enough for a first upgrade or a cheap look.
         const val starterCredits = 150
         const val shareURL = "https://jimmyrentmeester.github.io/gridbreaker/"
-
-        /// The text to share after a daily run.
-        fun dailyShareText(day: String, score: Int, bestStreak: Int, fevers: Int, dayStreak: Int): String =
-            listOfNotNull("GRID_BREAKER ▦ Daily Hack · $day", "◆ SCORE ${score.grouped}   🔥 ×$bestStreak   ⚡ $fevers",
-                if (dayStreak > 1) "📆 $dayStreak-day streak" else null, shareURL).joinToString("\n")
     }
 }
 
@@ -402,7 +460,6 @@ val Int.grouped: String get() = "%,d".format(java.util.Locale.US, this)
 data class SessionOutcome(
     val creditsEarned: Int,
     val isHighScore: Boolean,
-    /// Daily hack only: days in a row, and the text to share.
-    val dailyStreak: Int? = null,
-    val shareText: String? = null,
+    /// What the run put on your rap sheet.
+    val charges: List<Charge> = listOf(),
 )

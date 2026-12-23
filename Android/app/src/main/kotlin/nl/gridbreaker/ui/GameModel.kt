@@ -55,6 +55,7 @@ class GameModel(private val config: GameConfig, private val deck: Cyberdeck, see
     }
 
     fun restart(seed: ULong) {
+        RapDesk.beginRun()
         engine = GridEngine(config, deck, GridSize.threeByThree, seed)
         freeze = 0.0
         chain = 0
@@ -118,11 +119,13 @@ class GameModel(private val config: GameConfig, private val deck: Cyberdeck, see
                 scene.ward(event.cell)
                 Haptics.impact(Haptics.Tap.soft)
                 audio.play(Sfx.crack, pan = side(event.cell))
+                RapDesk.note(Tally.saves)
             }
             is GameEvent.FirewallDefused -> {
                 scene.ward(event.cell)
                 Haptics.impact(Haptics.Tap.medium)
                 audio.play(Sfx.decodeBig, pan = side(event.cell))
+                RapDesk.note(Tally.saves)
             }
             is GameEvent.FirewallExploded -> {
                 chain = 0
@@ -135,6 +138,7 @@ class GameModel(private val config: GameConfig, private val deck: Cyberdeck, see
                 scene.rally("FEVER", 44.0, 1.6)
                 Haptics.success()
                 audio.play(Sfx.fever)
+                RapDesk.note(Tally.fevers)
             }
             GameEvent.FeverEnded -> {
                 Haptics.impact(Haptics.Tap.soft)
@@ -148,11 +152,13 @@ class GameModel(private val config: GameConfig, private val deck: Cyberdeck, see
                 scene.rally("GRID EXPANDED")
                 Haptics.success()
                 audio.play(Sfx.milestone)
+                RapDesk.note(Tally.bigGrid)
             }
             is GameEvent.PowerUpCollected -> {
                 scene.rally(event.value.title, strength = if (event.value == PowerUpKind.purge) 2.4 else 1.2)
                 Haptics.success()
                 audio.play(Sfx.powerUp)
+                RapDesk.note(Tally.powerUps)
             }
             is GameEvent.MilestoneReached -> {
                 scene.rally("${event.value}", 36.0)
@@ -202,8 +208,8 @@ class GameModel(private val config: GameConfig, private val deck: Cyberdeck, see
     }
 
     /// The run just became the best ever.
-    fun celebrateBest(daily: Boolean) {
-        scene.rally(if (daily) "DAILY BEST" else "PERSONAL BEST", 28.0)
+    fun celebrateBest() {
+        scene.rally("PERSONAL BEST", 28.0)
         Haptics.success()
         AudioEngine.play(Sfx.record)
     }

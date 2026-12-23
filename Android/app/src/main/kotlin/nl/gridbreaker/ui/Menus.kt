@@ -61,7 +61,7 @@ class Purchase {
 }
 
 @Composable
-private fun PurchaseFlash(purchase: Purchase) {
+fun PurchaseFlash(purchase: Purchase) {
     val name = purchase.name ?: return
     val shown = remember(name) { Animatable(0f) }
     LaunchedEffect(name) {
@@ -84,7 +84,7 @@ private fun PurchaseFlash(purchase: Purchase) {
 
 /// The first visit to a shop: what to do here, and once it is done a way on.
 @Composable
-private fun GuidedHint(icon: String, text: String, next: String?, onNext: () -> Unit) {
+fun GuidedHint(icon: String, text: String, next: String?, onNext: () -> Unit) {
     val done = next != null; val tint = if (done) NeonTheme.gold else NeonTheme.cyan
     Row(Modifier.fillMaxWidth().neonPanel(tint, lit = true).padding(12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Icon(if (done) "checkmark.circle.fill" else icon, 20.0, tint, glow = 5.0)
@@ -104,11 +104,17 @@ fun CyberdeckScreen(store: GameStore, onGuided: (() -> Unit)?, onBack: () -> Uni
     val deck = store.cyberdeck
     MenuPage("Cyberdeck", onBack, trailing = { CreditsLabel(deck.credits) }) {
         if (onGuided != null) {
-            GuidedHint("cpu.fill", if (bought) "Upgrade installed! Now pick a look."
-                else "Tap a price to buy your first upgrade. RAM Buffer is a great start.", if (bought) "Cosmetics" else null, onGuided)
+            GuidedHint("cpu.fill", if (bought) "Upgrade installed! Now see what you can wear."
+                else "Tap a price to buy your first upgrade. RAM Buffer is a great start.", if (bought) "Loadout" else null, onGuided)
         }
         Scrolling(Modifier.weight(1f)) {
-            for (upgrade in CyberdeckUpgrade.entries) { UpgradeRow(upgrade, deck) { pending = upgrade } }
+            for (upgrade in CyberdeckUpgrade.entries) {
+                UpgradeRow(upgrade, deck, { pending = upgrade }) {
+                    tap()
+                    store.startRuns(if (deck.start == upgrade) null else upgrade)
+                }
+            }
+            Words("Upgrades work in Breach and the tap modes. The campaign and the Daily Hack are the same for everyone.", body(12), NeonTheme.textDim)
         }
     }
     pending?.let { upgrade ->
@@ -125,10 +131,11 @@ fun CyberdeckScreen(store: GameStore, onGuided: (() -> Unit)?, onBack: () -> Uni
 }
 
 @Composable
-private fun UpgradeRow(upgrade: CyberdeckUpgrade, deck: Cyberdeck, onBuy: () -> Unit) {
+private fun UpgradeRow(upgrade: CyberdeckUpgrade, deck: Cyberdeck, onBuy: () -> Unit, onStart: () -> Unit) {
     val level = upgrade.currentLevel(deck); val full = level >= upgrade.maxLevel
     val cost = upgrade.cost(level); val affordable = !full && deck.credits >= cost
-    Row(Modifier.fillMaxWidth().neonPanel(if (affordable) NeonTheme.gold else NeonTheme.cyan).padding(14.dp), Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxWidth().neonPanel(if (affordable) NeonTheme.gold else NeonTheme.cyan).padding(14.dp), Arrangement.spacedBy(10.dp)) {
+    Row(Modifier, Arrangement.spacedBy(12.dp)) {
         Column(Modifier.weight(1f).semantics(true) {}, Arrangement.spacedBy(6.dp)) {
             Row(Modifier, Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
                 Words(upgrade.title, body(15, FontWeight.Bold), NeonTheme.textPrimary, Modifier.weight(1f, fill = false), lines = 1, shrink = 0.7)
@@ -136,8 +143,7 @@ private fun UpgradeRow(upgrade: CyberdeckUpgrade, deck: Cyberdeck, onBuy: () -> 
             }
             Words(upgrade.detail, body(12), NeonTheme.textDim)
             // What the levels you own add up to.
-            Words("▸ ${upgrade.cumulativeEffect(level)}", body(12, FontWeight.SemiBold),
-                if (level > 0) NeonTheme.cyan else NeonTheme.textDim.copy(alpha = 0.6f))
+            if (level > 0) { Words("Now: ${upgrade.cumulativeEffect(level)}", body(12, FontWeight.SemiBold), NeonTheme.cyan) }
             Row(Modifier, Arrangement.spacedBy(4.dp)) {
                 for (i in 0 until upgrade.maxLevel) {
                     SlantBar(if (i < level) NeonTheme.cyan else Color.White.copy(alpha = 0.15f), Modifier.size(22.dp, 7.dp))
@@ -149,6 +155,31 @@ private fun UpgradeRow(upgrade: CyberdeckUpgrade, deck: Cyberdeck, onBuy: () -> 
             Box(contentAlignment = Alignment.TopEnd) {
                 NeonTag(if (full) "Max" else "${cost.grouped} CR", if (affordable) NeonTheme.gold else NeonTheme.textDim, filled = affordable)
             }
+        }
+    }
+        StartChoice(upgrade, full, deck.start == upgrade, onStart)
+    }
+}
+
+/// The last level brings something to play with: its exploit, from the first layer on.
+@Composable
+private fun StartChoice(upgrade: CyberdeckUpgrade, full: Boolean, on: Boolean, onStart: () -> Unit) {
+    val exploit = upgrade.startExploit; val gold = NeonTheme.gold
+    if (!full) {
+        IconWords("Level ${upgrade.maxLevel}: start Breach runs with ${exploit.title}", exploit.symbol, body(12, FontWeight.SemiBold),
+            gold.copy(alpha = 0.85f), shrink = 0.75)
+        return
+    }
+    val tint = if (on) gold else NeonTheme.textPrimary
+    Pressable(onStart, Modifier.semantics { selected = on }, label = "Start every Breach run with ${exploit.title}. ${exploit.detail} One at a time.") {
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).cutFill(gold.copy(alpha = if (on) 0.14f else 0.04f), 8.0)
+            .cutStroke(gold.copy(alpha = if (on) 1f else 0.35f), 8.0, 1.0).padding(10.dp, 8.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+            Box(Modifier.width(22.dp), Alignment.Center) { Icon(exploit.symbol, 15.0, tint) }
+            Column(Modifier.weight(1f), Arrangement.spacedBy(1.dp)) {
+                Words("Start with ${exploit.title}", body(14, FontWeight.Bold), tint)
+                Words(exploit.detail, body(12), tint.copy(alpha = 0.8f))
+            }
+            Icon(if (on) "checkmark.circle.fill" else "circle", 18.0, tint)
         }
     }
 }
@@ -189,27 +220,24 @@ fun CodexScreen(onBack: () -> Unit) {
                 CodexPart("Clock and score", listOf(
                     Entry("memorychip.fill", cyan, "RAM", "Your clock. It always drains, good hits refill it, mistakes cost you. Empty means the run is over."),
                     Entry("bolt.fill", gold, "Fever", "Clean hits fill the thin bar. When it is full, everything turns gold and scores double for a while."),
-                    Entry("flame.fill", magenta, "Clean streak", "In Endless, a long run without mistakes raises your score multiplier. One miss resets it."),
+                    Entry("flame.fill", magenta, "Clean streak", "In Classic, a long run without mistakes raises your score multiplier. One miss resets it."),
                     Entry("square.grid.4x3.fill", cyan, "Bigger grid", "The grid grows as you get further."),
-                    Entry("slider.horizontal.3", magenta, "Modifiers", "Optional rules that make Endless harder and pay more Credits."),
+                    Entry("slider.horizontal.3", magenta, "Modifiers", "Optional handicaps for Breach. Harder runs, more Credits."),
                 ))
-                CodexPart("Power-ups in the tap modes", listOf(
+                CodexPart("Power-ups in Classic", listOf(
                     Entry("snowflake", cyan, "Freeze", "Stops the RAM clock and the whole grid for a few seconds."),
                     Entry("bolt.fill", gold, "Overclock", "Doubles your score for a few seconds, on top of Fever."),
                     Entry("wind", magenta, "Purge", "Clears every firewall on the board."),
                 ))
-                CodexPart("Protocol", listOf(
-                    Entry("list.number", gold, "Daemon set", "Numbered daemons. Tap them in order. A finished set multiplies your next hit by 4."),
-                    Entry("hexagon.fill", danger, "Intrusion", "Hostile, one tap clears it. It does not charge Fever."),
-                    Entry("square.dashed", danger, "DMZ purge", "Clear every cell of the red zone. Until you do, intrusions creep over the rest of the grid. A full grid ends the run."),
-                ))
-                CodexPart("Cyberdeck", CyberdeckUpgrade.entries.map { Entry("cpu.fill", gold, it.title, it.detail) })
+                CodexPart("Cyberdeck", CyberdeckUpgrade.entries.map { Entry("cpu.fill", gold, it.title, it.detail) } +
+                    Entry("square.stack.fill", magenta, "Start exploit",
+                        "A finished upgrade can put its exploit in your deck at the start of every Breach run. You choose one."))
                 CodexPart("Modes", listOf(
                     Entry("scribble", cyan, "Breach", "Draw lines, break cores, dive deeper. Every run builds a different set of exploits."),
                     Entry("flag.fill", cyan, "Campaign", "Four corps, three jobs each, and a boss. Every job takes away one of the boss's defences."),
-                    Entry("infinity", cyan, "Endless", "Tap for as long as your reflexes hold."),
-                    Entry("scope", magenta, "Protocol", "Endless with orders: daemon sets and DMZ purges take turns."),
-                    Entry("calendar", magenta, "Daily hack", "One board a day, the same for everyone. Play every day to build a streak."),
+                    Entry("infinity", cyan, "Classic", "The original game: tap for as long as your reflexes hold."),
+                    Entry("scope", magenta, "Protocol", "Campaign jobs in a row, with an exploit after each and a boss every fourth layer. Jobs you beat in the campaign join in."),
+                    Entry("calendar", magenta, "Daily hack", "One Breach run a day, the same for everyone, with a rule for every weekday. Play every day to build a streak."),
                 ))
                 Spacer(Modifier.height(0.dp))
             }
@@ -233,203 +261,14 @@ private fun CodexPart(title: String, entries: List<Entry>) {
     }
 }
 
-// MARK: - Cosmetics
+// MARK: - Modifiers
 
-private enum class Shelf(val title: String) { palettes("Palettes"), trails("Trails"), glyphs("Glyphs") }
-
-/// One thing for sale on whatever shelf.
-private class Ware(val name: String, val kind: String, val cost: Int, val prestige: Prestige?, val owned: Boolean, val equipped: Boolean,
-    val tint: Color, val buy: () -> Boolean, val equip: () -> Unit)
-
-/// Palettes, trails and signs. A palette you do not own can be tried on: the whole screen wears
-/// it until you leave. `onGuided` is set during the tour of the shops and leads on.
+/// Optional handicaps for BREACH: each makes the run harder and pays more. The score counts the same.
 @Composable
-fun CosmeticsScreen(store: GameStore, onGuided: (() -> Unit)?, onBack: () -> Unit) {
-    var shelf by remember { mutableStateOf(Shelf.palettes) }
-    var pending by remember { mutableStateOf<Ware?>(null) }
-    var trying by remember { mutableStateOf<Palette?>(null) }
-    var notice by remember { mutableStateOf<String?>(null) }
-    var picked by remember { mutableStateOf(false) }
-    val purchase = remember { Purchase() }
-    val credits = store.cyberdeck.credits
-    fun progress(p: Prestige) = p.progressLabel(store.feats)
-    fun takeOff() {
-        if (trying == null) { return }
-        trying = null
-        NeonTheme.current = Palettes.byID(store.equippedPaletteID)
-    }
-    // Leaving the shop always gives the look you own back.
-    DisposableEffect(Unit) { onDispose { NeonTheme.current = Palettes.byID(store.equippedPaletteID) } }
-    LaunchedEffect(notice) {
-        if (notice == null) { return@LaunchedEffect }
-        delay(2800)
-        notice = null
-    }
-
-    fun ware(p: Palette) = Ware(p.name, "palette", p.cost, p.prestige, store.ownsPalette(p.id), store.equippedPaletteID == p.id, p.primary,
-        { store.buyPalette(p.id, p.cost) }) {
-        trying = null
-        NeonTheme.current = p
-        store.equipPalette(p.id)
-        picked = true
-    }
-    fun ware(t: TrailSkin) = Ware(t.name, "trail", t.cost, t.prestige, store.ownsTrail(t.id), store.equippedTrailID == t.id, t.color,
-        { store.buyTrail(t.id, t.cost) }) {
-        TrailSkins.equipped = t
-        store.equipTrail(t.id)
-        picked = true
-    }
-    fun ware(g: GlyphSet) = Ware(g.name, "glyphs", g.cost, null, store.ownsGlyphs(g.id), store.equippedGlyphID == g.id, NeonTheme.cyan,
-        { store.buyGlyphs(g.id, g.cost) }) {
-        GlyphSets.equipped = g
-        store.equipGlyphs(g.id)
-    }
-    /// What stands between you and it.
-    fun gap(w: Ware) = w.prestige?.let { "${w.name}: ${it.goal}, ${progress(it)}" }
-        ?: if (w.cost > credits) "${w.name}: ${w.cost - credits} CR short" else "Trying on ${w.name}"
-    fun touch(w: Ware, palette: Palette? = null) {
-        val buyable = w.prestige == null && credits >= w.cost
-        when {
-            w.owned -> w.equip()
-            palette != null && trying == palette -> takeOff()
-            palette != null -> {
-                trying = palette
-                NeonTheme.current = palette
-                if (buyable) { pending = w }
-            }
-            buyable -> pending = w
-            else -> notice = gap(w)
-        }
-    }
-
-    MenuPage("Cosmetics", onBack, 14.0, { CreditsLabel(credits) }) {
-        if (onGuided != null) {
-            GuidedHint("paintpalette.fill", if (picked) "Looking sharp. You're all set." else "Tap a palette to recolour the whole game.",
-                if (picked) "Done" else null, onGuided)
-        }
-        val worn = trying; val words = notice
-        if (worn != null) { PreviewStrip(gap(ware(worn)), worn.primary, ::takeOff) }
-        else if (words != null) { PreviewStrip(words, NeonTheme.gold, null) }
-        Row(Modifier, Arrangement.spacedBy(8.dp)) {
-            for (item in Shelf.entries) {
-                val on = item == shelf
-                Pressable({
-                    shelf = item
-                    tap()
-                }, Modifier.weight(1f).semantics { selected = on }) {
-                    Words(item.title, body(12, FontWeight.Bold), if (on) NeonTheme.background else NeonTheme.textDim, Modifier
-                        .cutFill(if (on) NeonTheme.cyan else Color.White.copy(alpha = 0.05f), 8.0)
-                        .cutStroke(if (on) NeonTheme.cyan else Color.White.copy(alpha = 0.12f), 8.0, 1.0)
-                        .padding(vertical = 10.dp), lines = 1, align = TextAlign.Center)
-                }
-            }
-        }
-        key(shelf) {
-            Scrolling(Modifier.weight(1f)) {
-                when (shelf) {
-                    Shelf.palettes -> for (p in Palettes.all) {
-                        val w = ware(p)
-                        WareRow(w, credits, ::progress, { touch(w, p) }) {
-                            Row(Modifier, Arrangement.spacedBy(4.dp)) {
-                                for (color in listOf(p.primary, p.secondary, p.accent)) {
-                                    Spacer(Modifier.size(16.dp, 28.dp).drawBehind { drawRoundRect(color, cornerRadius = CornerRadius(4 * density)) })
-                                }
-                            }
-                        }
-                    }
-                    Shelf.trails -> for (t in TrailSkins.all) {
-                        val w = ware(t)
-                        WareRow(w, credits, ::progress, { touch(w) }) {
-                            Box(Modifier.size(58.dp, 34.dp), Alignment.Center) {
-                                if (t.isOff) { Icon("nosign", 18.0, NeonTheme.textDim) } else { TrailSwatch(t) }
-                            }
-                        }
-                    }
-                    Shelf.glyphs -> for (g in GlyphSets.all) {
-                        val w = ware(g)
-                        WareRow(w, credits, ::progress, { touch(w) }) {
-                            Row(Modifier.width(74.dp), Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
-                                GlyphMark(g.standard, 15.0, NeonTheme.cyan)
-                                GlyphMark(g.armored, 15.0, NeonTheme.magenta)
-                                GlyphMark(g.firewall, 15.0, NeonTheme.danger)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-    pending?.let { w ->
-        ConfirmDialog("Confirm purchase", "${w.name} ${w.kind}\n${w.cost.grouped} CR", "Buy and equip", onConfirm = {
-            pending = null
-            if (w.buy()) {
-                w.equip()
-                purchase.celebrate("${w.name} ${w.kind}")
-            }
-        }, onCancel = {
-            pending = null
-            takeOff()
-        })
-    }
-    PurchaseFlash(purchase)
-}
-
-@Composable
-private fun WareRow(ware: Ware, credits: Int, progress: (Prestige) -> String, onTap: () -> Unit, sample: @Composable () -> Unit) {
-    val goal = ware.prestige; val locked = goal != null && !ware.owned
-    val state = if (ware.equipped) "Equipped" else if (ware.owned) "Owned" else goal?.goal ?: "${ware.cost.grouped} CR"
-    // Locked and too dear rows can be tapped too: they say what is missing.
-    Pressable(onTap, enabled = !ware.equipped,
-        label = "${ware.name} ${ware.kind}. $state${if (locked) ", progress ${progress(goal!!)}" else ""}") {
-        Row(Modifier.fillMaxWidth().neonPanel(if (ware.equipped) ware.tint else NeonTheme.gridLineDim, lit = ware.equipped).padding(14.dp),
-            Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-            sample()
-            Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
-                Words(ware.name, body(15, FontWeight.Bold), NeonTheme.textPrimary)
-                Words(state, body(12), if (ware.equipped) ware.tint else NeonTheme.textDim)
-            }
-            when {
-                ware.equipped -> Icon("checkmark.circle.fill", 17.0, ware.tint)
-                ware.owned -> NeonTag("Equip", NeonTheme.cyan)
-                locked -> IconWords(progress(goal!!), "lock.fill", body(12, FontWeight.Bold), NeonTheme.gold.copy(alpha = 0.75f),
-                    Modifier.cutStroke(NeonTheme.gold.copy(alpha = 0.35f), 8.0, 1.5).padding(10.dp, 8.dp))
-                else -> NeonTag("${ware.cost.grouped} CR", if (credits >= ware.cost) NeonTheme.gold else NeonTheme.textDim)
-            }
-        }
-    }
-}
-
-/// What you are trying on, or why something cannot be had yet.
-@Composable
-private fun PreviewStrip(text: String, tint: Color, onEnd: (() -> Unit)?) {
-    Row(Modifier.fillMaxWidth().neonPanel(tint, cut = 8.0).padding(12.dp, 9.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-        Icon("eye.fill", 11.0, tint)
-        Words(text, body(12, FontWeight.SemiBold), NeonTheme.textPrimary, Modifier.weight(1f), lines = 2)
-        if (onEnd != null) {
-            Pressable(onEnd, label = "End preview") {
-                Words("End", body(12, FontWeight.Bold), tint, Modifier.cutStroke(tint.copy(alpha = 0.6f), 6.0, 1.0).padding(10.dp, 7.dp), lines = 1)
-            }
-        }
-    }
-}
-
-/// A trail as it looks in the game: a beam through three places, brightest at the finger.
-@Composable
-private fun TrailSwatch(skin: TrailSkin) {
-    Spacer(Modifier.fillMaxSize().drawBehind {
-        val w = (size.width / density).toDouble(); val h = (size.height / density).toDouble()
-        drawTrail(skin, listOf(Vec(5.0, h * 0.72), Vec(w / 2, h * 0.28), Vec(w - 5, h * 0.6)), listOf(0.5, 0.78, 1.0), 0.5, 0.7)
-    })
-}
-
-// MARK: - Endless
-
-/// Optional rules for Endless: each makes the run harder and pays more. The score counts the same.
-@Composable
-fun EndlessScreen(store: GameStore, onPlay: () -> Unit, onBack: () -> Unit) {
+fun ModifiersScreen(store: GameStore, onPlay: () -> Unit, onBack: () -> Unit) {
     val pays = "%.2f".format(java.util.Locale.US, store.runCreditMultiplier)
-    MenuPage("Endless", onBack, trailing = { Words("×$pays CR", body(16, FontWeight.Bold), NeonTheme.gold, lines = 1) }) {
-        Words("Tap daemons until your RAM runs out. Modifiers make a run harder and pay more Credits. Your score counts the same.",
+    MenuPage("Modifiers", onBack, trailing = { Words("×$pays CR", body(16, FontWeight.Bold), NeonTheme.gold, lines = 1) }) {
+        Words("Handicaps for your Breach runs. Each makes a run harder and pays more Credits. Your score counts the same.",
             body(13), NeonTheme.textPrimary.copy(alpha = 0.8f))
         Scrolling(Modifier.weight(1f)) {
             for (mod in RunModifier.entries) {
@@ -452,7 +291,7 @@ fun EndlessScreen(store: GameStore, onPlay: () -> Unit, onBack: () -> Unit) {
                 }
             }
         }
-        NeonCTA("Jack in", detail = store.highScores.firstOrNull()?.let { "Best ${it.score.grouped}" }, onClick = onPlay)
+        NeonCTA("Jack in", detail = store.breachBestScore.takeIf { it > 0 }?.let { "Best ${it.grouped}" }, onClick = onPlay)
     }
 }
 
@@ -475,8 +314,10 @@ fun ScoresScreen(store: GameStore, today: String, onBack: () -> Unit) {
                 Fact("Daily hack today", if (daily > 0) daily.grouped else "None", NeonTheme.magenta)
                 Fact("Campaign", "${store.campaignProgress}/${TakedownJob.all.size}", NeonTheme.gold)
             }
-            Words("Endless", title(18), NeonTheme.textPrimary, Modifier.padding(top = 8.dp))
-            if (store.highScores.isEmpty()) { Words("Your five best Endless runs will show up here.", body(14), NeonTheme.textDim) }
+            val job = store.protocolBestScore; val layer = store.protocolBestLayer
+            Row { Fact(if (layer > 0) "Protocol, layer $layer" else "Protocol", if (job > 0) job.grouped else "None", NeonTheme.magenta) }
+            Words("Classic", title(18), NeonTheme.textPrimary, Modifier.padding(top = 8.dp))
+            if (store.highScores.isEmpty()) { Words("Your five best Classic runs will show up here.", body(14), NeonTheme.textDim) }
             store.highScores.forEachIndexed { index, entry ->
                 Row(Modifier.fillMaxWidth().neonPanel(if (index == 0) NeonTheme.gold else NeonTheme.gridLineDim).padding(16.dp, 12.dp)
                     .semantics(true) {}, Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
@@ -587,17 +428,10 @@ fun SettingsScreen(store: GameStore, onTutorial: () -> Unit, onCodex: () -> Unit
     if (resetting) {
         ConfirmDialog("Reset progress", "Wipe all Credits, upgrades,\nhigh scores, cosmetics and\ncampaign progress?", "Reset", NeonTheme.danger, {
             store.resetProgress()
-            store.wearEquipped()
+            LoadoutItem.applyEquipped(store)
             resetting = false
         }) { resetting = false }
     }
-}
-
-/// Puts on what the save says you wear.
-fun GameStore.wearEquipped() {
-    NeonTheme.current = Palettes.byID(equippedPaletteID)
-    TrailSkins.equipped = TrailSkins.byID(equippedTrailID)
-    GlyphSets.equipped = GlyphSets.byID(equippedGlyphID)
 }
 
 @Composable

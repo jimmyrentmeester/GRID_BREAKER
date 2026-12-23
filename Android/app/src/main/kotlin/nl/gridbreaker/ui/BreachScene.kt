@@ -40,9 +40,10 @@ class BreachScene {
             val danger: Tint = Tint(1.0, 0.12, 0.20)
             val white: Tint = Tint(1, 1, 1)
             val packet: Tint = Tint(0.90, 0.96, 1)
-            fun equipped(): Colors {
-                val trail = TrailSkins.equipped
-                val primary = NeonTheme.cyan.tint; val secondary = NeonTheme.magenta.tint; val accent = NeonTheme.gold.tint
+            fun equipped(): Colors = of(NeonTheme.current, TrailSkins.equipped)
+
+            fun of(palette: Palette, line: TrailSkin): Colors {
+                val primary = palette.primary.tint; val secondary = palette.secondary.tint; val accent = palette.accent.tint
                 val used = mutableListOf(danger, primary)
                 // The palette's own colour first; a stand-in when it sits too close to one in use.
                 fun pick(wishes: List<Tint>): Tint {
@@ -51,9 +52,9 @@ class BreachScene {
                     used.add(choice)
                     return choice
                 }
-                return Colors(background = NeonTheme.background.tint, primary = primary, secondary = secondary,
-                    accent = accent, dim = NeonTheme.gridLineDim.tint,
-                    wire = (if (trail.isOff) NeonTheme.cyan else trail.color).tint,
+                return Colors(background = palette.background.tint, primary = primary, secondary = secondary,
+                    accent = accent, dim = palette.gridDim.tint,
+                    wire = line.color(palette).tint,
                     armored = pick(listOf(secondary, Tint(1, 0.25, 0.80), Tint(0.62, 0.38, 1),
                         Tint(0.72, 0.84, 1))),
                     cache = pick(listOf(accent, Tint(1, 0.82, 0.25), white, Tint(0.20, 0.95, 1))),
@@ -76,7 +77,14 @@ class BreachScene {
 
     var layout: BreachLayout = BreachLayout()
     var colors: Colors
+    /// The equipped line, daemons and core. They change the picture and nothing else.
+    var wear: Wear = Wear.equipped()
+    val coreLook: CoreLook = CoreLook()
+    /// The Loadout screen: softer bangs, because this one never stops.
+    var isGentle: Boolean = false
     var calm: Boolean = false
+    /// The core of this layer is a Warden.
+    var isWarden: Boolean = false
     /// How deep in slow motion this frame is, 0...1. Only colours the picture.
     var slow: Double = 0.0
     /// Menus only: where the core should drift to, and whether it is on show.
@@ -95,6 +103,8 @@ class BreachScene {
     var job: JobLook = JobLook()
     /// Campaign menus: bosses and pieces that sit on top of parts of the screen.
     var props: List<StageProp> = listOf()
+    /// Props fade out at the sides of this part of the screen; null for the whole screen.
+    var propBounds: ClosedFloatingPointRange<Double>? = null
     /// Numbers and words that lie on the board this frame.
     var marks: MutableList<StageMark> = mutableListOf()
     /// True while damage is still flying toward the core.
@@ -157,6 +167,10 @@ class BreachScene {
     var danger: Double = 0.0
     var coreShown: Double = 1.0
     var coreHit: Double = 0.0
+    /// How hard the music hits right now, 0...1. The core breathes with it; nothing else depends on it.
+    var beat: Double = 0.0
+    /// How much larger the core is on the beat. Far less than a hit, so the two never look alike.
+    val swell: Double get() = if (calm) 1.0 else 1 + 0.05 * beat
     var coreAppear: Double = 0.0
     var shatterAge: Double = 9.0
     /// The camera leans into the core for the killing blow.
@@ -181,6 +195,13 @@ class BreachScene {
         beginLayer(coreDelay = 0.12, warp = 0.8)
     }
 
+    /// PROTOCOL goes from one job to the next without a new run.
+    fun beginJob(corp: Corp) {
+        this.corp = corp
+        job = JobLook()
+        marks.clear()
+    }
+
     fun beginLayer(coreDelay: Double = 0.22, warp: Double = 0.95) {
         bodies.clear()
         finger = null
@@ -195,7 +216,7 @@ class BreachScene {
             coreHit = 1.0
             aberration = 1.0
             onCue(Cue.Overkill)
-            say("OVERKILL −${(fraction * 100).rounded().toInt()}%", core + Vec(0, 34), colors.accent, 20.0, 1.1, rise = -14.0)
+            say("OVERKILL −${(fraction * 100).rounded().toInt()}%", core + Vec(0, 34 * layout.textScale), colors.accent, 20.0, 1.1, rise = -14.0)
         }
     }
 
@@ -374,14 +395,14 @@ class BreachScene {
                 aberration = max(aberration, 0.8)
                 wave(last, 0.6 + 0.08 * count.toDouble(), speed = 760.0, life = 0.7)
             }
-            if (blast.clutch || state.rule != null) return@schedule
+            if (blast.clutch || state.job != null) return@schedule
             if (blast.circuit) {
                 say("CLOSED CIRCUIT", nextHeadline(), colors.accent, 26.0, 1.1, rise = 12.0)
             } else if (count >= 7) {
                 say((if (count >= 10) "GOD CHAIN" else "MEGA CHAIN"), nextHeadline(), colors.primary, 26.0, 1.0, rise = 12.0)
             }
         }
-        if (breached) schedule(end + 0.32) { state.rule?.job?.let(::finish) ?: breachCore() }
+        if (breached) schedule(end + 0.32) { state.job?.let(::finish) ?: breachCore() }
     }
 
     fun breachCore(words: String = "CORE BREACHED") {
@@ -502,7 +523,7 @@ class BreachScene {
     fun nextHeadline(): Vec {
         headlineRow = if (time - headlineTime < 0.9) (headlineRow + 1) % 3 else 0
         headlineTime = time
-        return (Vec(x = layout.board.midX, y = layout.headlineY - 38 * headlineRow.toDouble()))
+        return (Vec(x = layout.board.midX, y = layout.headlineY - 38 * layout.textScale * headlineRow.toDouble()))
     }
     fun center(cell: Int): Vec = layout.center(cell, columns)
 
@@ -515,7 +536,7 @@ class BreachScene {
     }
 
     fun say(text: String, p: Vec, tint: Tint, size: Double, life: Double = 0.9, rise: Double = 60.0) {
-        onText(FloatingText(text = text, x = p.x.toDouble(), y = p.y.toDouble(), color = Color(tint), size = size,
+        onText(FloatingText(text = text, x = p.x.toDouble(), y = p.y.toDouble(), color = Color(tint), size = size * layout.textScale,
             life = life, rise = rise))
     }
 
@@ -539,7 +560,7 @@ class BreachScene {
     }
 
     /// In the order of the numbers in quad.frag.
-    enum class Shape { socket, node, glow, spark, ring, wire, core, sweep, dial, shard, eye, light, port, heart, door, star, frost }
+    enum class Shape { socket, node, glow, spark, ring, wire, core, sweep, dial, shard, eye, light, port, heart, door, star, frost, hole }
 
     fun put(shape: Shape, p: Vec, half: Vec, tint: Tint, alpha: Double = 1.0, rotation: Double = 0.0, seed: Double = 0.0,
         extra: Double = 0.0, p0: Double = 0.0, p1: Double = 0.0, p2: Double = 0.0, p3: Double = 0.0) {
@@ -551,11 +572,17 @@ class BreachScene {
     }
 
     fun putSegment(shape: Shape, a: Vec, b: Vec, width: Double, pad: Double, tint: Tint, alpha: Double = 1.0,
-        seed: Double = 0.0, p0: Double = 0.0, p1: Double = 0.0) {
+        seed: Double = 0.0, p0: Double = 0.0, p1: Double = 0.0, p2: Double = 0.0) {
         val d = b - a; val length = length(d)
         if (!(length > 2 || shape == Shape.spark)) return
         put(shape, (a + b) / 2.0, Vec(length / 2 + pad, width), tint, alpha = alpha, rotation = atan2(d.y, d.x),
-            seed = seed, p0 = p0, p1 = p1)
+            seed = seed, p0 = p0, p1 = p1, p2 = p2)
+    }
+
+    /// A piece of your line, in the equipped style.
+    fun putLine(a: Vec, b: Vec, tint: Tint, alpha: Double = 1.0, seed: Double, width: Double, arcs: Double) {
+        putSegment(Shape.wire, a, b, width = 22.0, pad = 3.0, tint, alpha = alpha, seed = seed, p0 = width, p1 = arcs,
+            p2 = wear.line.toDouble())
     }
 
     // MARK: Frame
@@ -594,16 +621,18 @@ class BreachScene {
             fever = state.fever > 0, ram = if (state.phase == BreachPhase.play) state.ramFraction else 1.0,
             pull = if (state.holding) 0.06 * state.chain.size else 0.0, house = corp?.tint, gloom = job.gloom)
         marks.clear()
+        isWarden = state.isBoss
         val rule = state.rule
         if (rule != null) { job.follow(rule, state, this, dt) }
         return frame(dt, mood) { tint ->
             drawCore(state, tint, dt)
             drawBoard(state, dt)
             if (rule != null) { drawMarks(state, rule) }
+            if (props.isNotEmpty()) { drawProps(dt) }
         }
     }
 
-    /// Endless, Daily and Protocol: the same stage, fed by the tap engine.
+    /// Classic: the same stage, fed by the tap engine.
     fun frame(dt: Double, state: SessionSnapshot, progress: Double): StageFrame {
         columns = state.gridSize.columns
         val mood = Mood(layer = 1, over = state.isGameOver, fever = state.feverActive,
@@ -613,6 +642,7 @@ class BreachScene {
 
     private fun frame(dt: Double, mood: Mood, draw: (Tint) -> Unit): StageFrame {
         time += dt
+        beat = AudioEngine.beat
         frameIndex += 1
         picture.count = 0
         advance(dt, mood)
@@ -652,7 +682,8 @@ class BreachScene {
         recoil = max(-14.0, min(14.0, recoil + recoilSpeed * dt))
         coreAppear = min(1.0, coreAppear + dt * 1.6)
         shatterAge += dt
-        zoom += ((if (calm) 0.0 else zoomGoal) - zoom) * min(1.0, dt * 11)
+        zoom += ((if (calm || isGentle) 0.0 else zoomGoal) - zoom) * min(1.0, dt * 11)
+        coreLook.follow(finger?.let { (it - core) / max(200.0, layout.board.width) }, coreHit, time, dt)
     }
 
     fun drawCore(state: BreachSnapshot, tint: Tint, dt: Double) {
@@ -663,13 +694,12 @@ class BreachScene {
         if (isSettled && state.phase == BreachPhase.play) { coreShown += (real - coreShown) * min(1.0, dt * 10) }
         coreShown = max(real, coreShown)
         val jitter = Vec(between(-3.5, 3.5), between(-3.5, 3.5)) * coreHit
-        val half = Vec(radius * ease * (1 + coreHit * 0.07) * 1.4)
-        val rule = state.rule; if (rule != null) {
-            drawTarget(rule, core + jitter, radius * ease * (1 + coreHit * 0.07), ease)
+        val size = radius * ease * (1 + coreHit * 0.07) * swell
+        val rule = state.rule; if (rule != null && state.job != null) {
+            drawTarget(rule, core + jitter, size, ease)
         } else {
-            put(Shape.core, core + jitter, half, tint, alpha = ease, seed = 1.0,
-                p0 = if (state.isBoss) 0.0 else ((state.layer - 1) % 4).toDouble(), p1 = 1 - coreShown, p2 = coreHit,
-                p3 = if (state.isBoss) 1.0 else 0.0)
+            drawSkin(core + jitter, size, tint, alpha = ease, shape = ((state.layer - 1) % 4).toDouble(),
+                isWarden = state.isBoss, damage = 1 - coreShown, hit = coreHit)
         }
         val pending = min(coreShown, state.pendingDamage.toDouble() * perDamage)
         put(Shape.dial, core, Vec(radius * 1.5 + 8), tint, p0 = coreShown, p1 = pending)
@@ -691,9 +721,24 @@ class BreachScene {
         if (idleScale <= 0.02) return
         val radius = min(layout.coreRadius.toDouble(), 170.0) * idleScale
         val cycle = time.rem(6)
-        put(Shape.core, core, Vec(radius * 1.4), tint, alpha = idleScale, seed = 1.0,
-            p0 = floor(time / 6).rem(4), p1 = 0.35 + 0.2 * sin(time * 0.7),
-            p2 = exp(-cycle * 4) * 0.7)
+        drawSkin(core, radius * swell, tint, alpha = idleScale, shape = floor(time / 6).rem(4),
+            damage = 0.35 + 0.2 * sin(time * 0.7), hit = if (wear.core == CoreSkin.Look.Data) exp(-cycle * 4) * 0.7 else 0.0)
+    }
+
+    /// The equipped core. `r` already swells on the beat. A Warden never dresses up: you should know it at a glance.
+    fun drawSkin(p: Vec, r: Double, tint: Tint, alpha: Double, shape: Double, isWarden: Boolean = false, damage: Double,
+        hit: Double, wearing: CoreSkin.Look? = null) {
+        when (val skin = if (isWarden) CoreSkin.Look.Data else wearing ?: wear.core) {
+            CoreSkin.Look.Data -> put(Shape.core, p, Vec(r * 1.4), tint, alpha = alpha, seed = 1.0,
+                p0 = if (isWarden) 0.0 else shape, p1 = damage, p2 = hit, p3 = if (isWarden) 1.0 else 0.0)
+            is CoreSkin.Look.Boss -> {
+                val look = JobLook(gaze = coreLook.gaze, lid = coreLook.lid, bare = 0.45 + damage * 0.55,
+                    door = max(0.0, damage - 0.25) * 1.1, wheel = time * 0.25 + damage * 5, heat = 0.1 + damage * 0.85)
+                // Mostly your own colour, so the board stays one picture.
+                drawBoss(skin.corp, p, r, alpha, damage, hit, look, mix(tint, skin.corp.tint, 0.35))
+            }
+            CoreSkin.Look.Singularity -> put(Shape.hole, p, Vec(r * 2), tint, alpha = alpha, p0 = damage, p1 = hit)
+        }
     }
 
     fun drawBoard(state: BreachSnapshot, dt: Double) {
@@ -753,8 +798,8 @@ class BreachScene {
         if (finger != null && state.holding) { points.add(finger) }
         for (i in points.indices.drop(1)) {
             val loose = finger != null && state.holding && i == points.size - 1
-            putSegment(Shape.wire, points[i - 1], points[i], width = 22.0, pad = 3.0, wire, alpha = if (loose) 0.6 else 1.0,
-                seed = i.toDouble(), p0 = 1.6 + heat * 1.6, p1 = 0.6 + heat)
+            putLine(points[i - 1], points[i], wire, alpha = if (loose) 0.6 else 1.0, seed = i.toDouble(),
+                width = 1.6 + heat * 1.6, arcs = 0.6 + heat)
         }
         if (finger != null) {
             put(Shape.glow, finger, Vec(70 + heat * 50), wire, alpha = 0.45 + heat * 0.35)
@@ -771,7 +816,8 @@ class BreachScene {
 
     /// `size` is half a node in cells, `pace` how fast it moves to another one.
     fun drawNode(id: Int, cell: Int, shape: BreachKind, tint: Tint, life: Double, linked: Boolean, pulls: Boolean,
-        extra: Double, size: Double = 0.56, pace: Double = 22.0, alpha: Double = 1.0, gilds: Boolean = true, dt: Double) {
+        extra: Double, size: Double = 0.56, pace: Double = 22.0, alpha: Double = 1.0, gilds: Boolean = true,
+        set: Int? = null, dt: Double) {
         val home = center(cell); val side = cellSize
         var body = bodies[id] ?: Body(p = home, kind = shape)
         if (body.kind != shape) {
@@ -797,7 +843,7 @@ class BreachScene {
         val scale = if (body.appear < 1) 1.0 + 2.2 * t * t * t + 1.2 * t * t else 1.0
         val base = if (shape == firewall) Colors.danger else (if (gilds) heated(tint) else tint)
         put(Shape.node, body.p, Vec(side * (size + 0.07 * near)), mix(base, Colors.white, near * 0.25), alpha = alpha,
-            seed = abs(id % 512).toDouble() * 1.7, extra = extra, p0 = shape.look, p1 = life,
+            seed = abs(id % 512).toDouble() * 1.7, extra = extra, p0 = shape.look(set ?: wear.set), p1 = life,
             p2 = if (linked) 1.0 else 0.0, p3 = max(0.01, scale))
     }
 
@@ -808,8 +854,8 @@ class BreachScene {
             val radius = layout.coreRadius.toDouble(); val ease = 1 - (1 - coreAppear).pow(3)
             coreShown += (1 - progress.toDouble() - coreShown) * min(1.0, dt * 8)
             val jitter = Vec(between(-3.5, 3.5), between(-3.5, 3.5)) * coreHit
-            put(Shape.core, core + jitter, Vec(radius * ease * (1 + coreHit * 0.07) * 1.4), tint, alpha = ease, seed = 1.0,
-                p0 = 1.0, p1 = 1 - coreShown, p2 = coreHit, p3 = 0.0)
+            drawSkin(core + jitter, radius * ease * (1 + coreHit * 0.07) * swell, tint, alpha = ease, shape = 1.0,
+                damage = 1 - coreShown, hit = coreHit)
             put(Shape.dial, core, Vec(radius * 1.5 + 8), tint, p0 = 1 - coreShown, p1 = 0.0)
         }
         val half = cellSize / 2 - 2
@@ -827,7 +873,7 @@ class BreachScene {
             val life = if (node.isPersistent) 1.0 else max(0.0,
                 min(1.0, (node.expiresAt - state.elapsed) / node.lifespan)).toDouble()
             drawNode(id = node.id, cell = node.cellIndex, shape = shape, tint = tint, life = life,
-                linked = false, pulls = false, extra = extra, dt = dt)
+                linked = false, pulls = false, extra = extra, set = if (node.hasOwnSign) 0 else null, dt = dt)
         }
         bodies.values.removeAll { it.seen != frameIndex }
     }
@@ -982,7 +1028,7 @@ class BreachScene {
             }
             if (k < 0.6) {
                 put(Shape.node, pop.p, Vec(side * 0.56), mix(pop.tint, Colors.white, 0.35 * tension),
-                    seed = pop.cell.toDouble() * 2.3, extra = if (pop.kind == worm) 0.0 else 1.0, p0 = pop.kind.look,
+                    seed = pop.cell.toDouble() * 2.3, extra = if (pop.kind == worm) 0.0 else 1.0, p0 = pop.kind.look(wear.set),
                     p1 = 1.0, p2 = 1.0, p3 = 1 - 0.22 * tension + k)
             }
         }
@@ -1035,9 +1081,8 @@ class BreachScene {
         for (i in 1..<max(1,
             points.size + (if (fuse.loop) 1 else 0))) { if (fuse.age > breath + i.toDouble() * fuse.step) continue
             alive = true
-            putSegment(Shape.wire, points[i - 1], points[i % points.size], width = 22.0, pad = 3.0,
-                mix(colors.accent, Colors.white, k), alpha = 1 + k * 0.6, seed = i.toDouble(), p0 = 2 + k * 3,
-                p1 = 1.8 * (1 - k))
+            putLine(points[i - 1], points[i % points.size], mix(colors.accent, Colors.white, k), alpha = 1 + k * 0.6,
+                seed = i.toDouble(), width = 2 + k * 3, arcs = 1.8 * (1 - k))
         }
         this.fuse = if (alive) fuse else null
     }
@@ -1045,16 +1090,22 @@ class BreachScene {
     fun drawBolts(dt: Double) {
         for (i in bolts.indices) { bolts[i].t += dt / 0.30 }
         val radius = layout.coreRadius.toDouble()
+        // Nothing hits a black hole: it swallows, in a spiral.
+        val falls = wear.core == CoreSkin.Look.Singularity && corp == null && !isWarden
         for (bolt in bolts) { if (!(bolt.t >= 1 && coreAppear > 0)) continue
             coreHit = min(1.0, coreHit + 0.3)
             coreShown = max(0.0, coreShown - bolt.share * perDamage)
-            burst(core + Vec(between(-0.5, 0.5), between(-0.5, 0.5)) * radius, bolt.tint, 5, 300.0, 0.9)
+            if (!falls) { burst(core + Vec(between(-0.5, 0.5), between(-0.5, 0.5)) * radius, bolt.tint, 5, 300.0, 0.9) }
             onCue(Cue.CoreHit)
         }
         bolts.removeAll { it.t >= 1 }
         for (bolt in bolts) {
             fun position(t: Double): Vec {
                 val u = t * t * (1.6 - 0.6 * t)
+                if (falls) {
+                    val d = bolt.from - core; val a = atan2(d.y, d.x) + u * u * 4
+                    return core + Vec(cos(a), sin(a)) * (length(d) * (1 - u))
+                }
                 val p = bolt.from + (core - bolt.from) * u
                 return Vec(p.x + bolt.bend * sin(u * PI) * 0.6, p.y)
             }
@@ -1069,7 +1120,7 @@ class BreachScene {
     }
 
     fun uniforms(mood: Mood, accent: Tint, coreTint: Tint) {
-        val still: Double = if (calm) 0.0 else 1.0
+        val still: Double = if (calm) 0.0 else if (isGentle) 0.25 else 1.0
         val shakeX = between(-0.5, 0.5) * shake * still
         val shakeY = (between(-0.5, 0.5) * shake + recoil) * still
         val u = picture
@@ -1079,7 +1130,8 @@ class BreachScene {
         u.set(3, colors.accent)
         u.set(4, colors.background)
         val lights = 1 - 0.72 * mood.gloom
-        u.set(5, coreTint * lights)
+        // The light behind the core swells with it.
+        (coreTint * lights).let { u.set(5, it.x, it.y, it.z, 1 + (if (calm) 0.3 else 0.8) * beat) }
         val wall = 0.25 + 0.25 * (mood.layer % 3)
         u.set(6, mood.house?.let { mix(it, colors.secondary, 0.45) * lights }
             ?: mix(if (mood.boss) Colors.danger else colors.dim, colors.secondary, wall))
@@ -1093,7 +1145,7 @@ class BreachScene {
             if (w == null) { u.set(11 + i, 0.0, 0.0, 0.0, 0.0); continue }
             u.set(11 + i, w.p.x, w.p.y, w.age * w.speed, w.strength * (1 - w.age / w.life) * if (calm) 0.2 else 1.0)
         }
-        u.set(15, aberration * if (calm) 0.2 else 1.0, flash * if (calm) 0.3 else 1.0, time, if (mood.over) 0.55 else 0.0)
+        u.set(15, aberration * if (calm) 0.2 else 1.0, flash * if (calm) 0.3 else if (isGentle) 0.4 else 1.0, time, if (mood.over) 0.55 else 0.0)
         u.set(16, flashTint)
     }
 

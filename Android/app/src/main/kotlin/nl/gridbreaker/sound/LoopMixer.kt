@@ -33,6 +33,12 @@ class LoopMixer {
     @Volatile var playing: MusicSector? = null
         private set
 
+    /// Where the music was at one moment, so that the picture can work out where it is now.
+    class Clock(val sector: MusicSector, val position: Double, val time: Double, val rate: Double, val beat: Float, val bass: Float)
+    /// Only as fresh as the last `mark`. Null when nothing sounds.
+    @Volatile var clock: Clock? = null
+        private set
+
     // Everything below belongs to the sound thread.
     private var wish = wished
     private var deck: LoopDeck? = null
@@ -67,6 +73,13 @@ class LoopMixer {
     fun queue(deck: LoopDeck) { next.set(deck) }
 
     // MARK: Sound thread
+
+    /// The next frame to be rendered is heard at `time`, in seconds.
+    fun mark(time: Double) {
+        val sector = deck?.sector
+        clock = if (sector == null || volume <= 0.0001f) null else
+            Clock(sector, position, time, rate, level[MusicLayer.beat.ordinal], level[MusicLayer.bass.ordinal])
+    }
 
     /// Writes one block of at most 64 frames.
     fun render(n: Int, left: FloatArray, right: FloatArray) {

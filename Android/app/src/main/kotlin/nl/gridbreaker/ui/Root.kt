@@ -26,19 +26,11 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import nl.gridbreaker.core.*
-import java.util.Calendar
 import kotlin.random.Random
 
-enum class Screen { menu, breach, endlessSetup, endless, daily, orders, campaign, cyberdeck, cosmetics, scores, tutorial, codex, settings }
-
-/// Today's board: a day key shared by all players, a seed made from it, and the day before for
-/// the streak. All from one instant, so a run across midnight stays one day.
-class Today(now: Calendar = Calendar.getInstance()) {
-    val key = now.dayKey()
-    val seed = (now[Calendar.YEAR] * 10000 + (now[Calendar.MONTH] + 1) * 100 + now[Calendar.DAY_OF_MONTH]).toULong()
-    val yesterday = (now.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, -1) }.dayKey()
-
-    private fun Calendar.dayKey() = "%04d-%02d-%02d".format(java.util.Locale.US, this[Calendar.YEAR], this[Calendar.MONTH] + 1, this[Calendar.DAY_OF_MONTH])
+enum class Screen {
+    menu, breach, modifiers, classicIntro, classic, dailySetup, daily, protocolSetup, protocol, campaign, cyberdeck, loadout, scores, rapSheet, tutorial, codex,
+    settings
 }
 
 /// The whole game: one stage at the back, and the screen you are on in front of it.
@@ -64,20 +56,47 @@ private fun Screens(store: GameStore, first: Screen, boot: Boolean) {
     /// A tour of the shops: buy, then dress up, then play.
     var touring by remember { mutableStateOf(false) }
     var booting by remember { mutableStateOf(boot) }
-    var unlocked by remember { mutableStateOf(emptyList<String>()) }
-    val calm = LocalCalm.current; val platform = LocalPlatform.current
+    var unlocked by remember { mutableStateOf(emptyList<LoadoutItem>()) }
+    /// The day the daily page was opened on. A run past midnight still counts for the day it started.
+    var day by remember { mutableStateOf(DailyHack()) }
+    /// The PROTOCOL run on its page, so the job shown there is the one that opens it.
+    var seed by remember { mutableStateOf(1uL) }
+    val calm = LocalCalm.current; val active = LocalActive.current
     fun go(next: Screen) {
         AudioEngine.play(Sfx.uiTap)
+        when (next) {
+            Screen.dailySetup -> day = DailyHack()
+            Screen.protocolSetup -> seed = Random.nextLong().toULong()
+            Screen.classic -> if (screen == Screen.menu && store.highScores.isEmpty() && classicIntro !in store.campaign.taught) {
+                screen = Screen.classicIntro
+                return
+            }
+            else -> {}
+        }
         screen = next
     }
     fun menu() {
         touring = false
         screen = Screen.menu
     }
+    /// Follow the guide, from the menu or from a recap.
+    fun open(step: GuideStep) {
+        store.teach(step.id)
+        touring = step == GuideStep.upgrade
+        go(when (step) {
+            GuideStep.upgrade -> Screen.cyberdeck
+            GuideStep.campaign -> Screen.campaign
+            GuideStep.daily -> Screen.dailySetup
+            GuideStep.look -> Screen.loadout
+            GuideStep.modifiers -> Screen.modifiers
+        })
+    }
 
-    // A run may just have earned stars or a day of the streak. Granting twice does nothing.
-    LaunchedEffect(screen == Screen.menu) {
-        if (screen != Screen.menu) { return@LaunchedEffect }
+    // A run or a shop may just have earned stars, a day of the streak or a threat level. The rap
+    // sheet first: a level can bring a look too. Granting twice does nothing.
+    LaunchedEffect(screen == Screen.menu, booting) {
+        if (screen != Screen.menu || booting) { return@LaunchedEffect }
+        RapDesk.review()
         val new = grantPrestige(store)
         if (new.isEmpty()) { return@LaunchedEffect }
         unlocked = new
@@ -86,9 +105,11 @@ private fun Screens(store: GameStore, first: Screen, boot: Boolean) {
         delay(4000)
         unlocked = emptyList()
     }
+    // Left open overnight: show the new day.
+    LaunchedEffect(active) { if (active && screen == Screen.dailySetup) { day = DailyHack() } }
 
     // These screens bring their own picture.
-    val playing = screen in setOf(Screen.breach, Screen.tutorial, Screen.endless, Screen.daily, Screen.orders, Screen.campaign)
+    val playing = screen in setOf(Screen.breach, Screen.tutorial, Screen.classic, Screen.daily, Screen.protocol, Screen.campaign, Screen.loadout)
     if (!playing) {
         NeonBackdrop(0.31, screen == Screen.menu && !booting, if (booting) "boot" else screen)
         // Lists and small print need a calmer tunnel than the title does.
@@ -102,17 +123,23 @@ private fun Screens(store: GameStore, first: Screen, boot: Boolean) {
         when (shown) {
             Screen.menu -> {
                 val there by animateFloatAsState(if (booting) 0f else 1f, tween(400))
-                Box(Modifier.alpha(there)) { SafeColumn { TitleScreen(store, ::go) } }
+                Box(Modifier.alpha(there)) { SafeColumn { TitleScreen(store, ::go, ::open) } }
             }
             Screen.breach -> {
                 val model = remember {
-                    BreachModel.run(store.cyberdeck, store.breachBestScore == 0, store.breachSeenKinds, store::meetBreachKind) { run ->
-                        val best = run.score > store.breachBestScore
-                        BreachOutcome(store.recordBreach(run.score, run.layer), best, store.breachBestScore)
+                    BreachModel.run(store.cyberdeck, modifiers = store.enabledModifiers, opening = store.needsOpening,
+                        teaching = store.breachBestScore == 0, coaching = store.breachBestLayer < 5, known = store.breachSeenKinds,
+                        onMeet = store::meetBreachKind, taught = store.campaign.taught, onTeach = store::teach) { run ->
+                        val best = run.score > store.breachBestScore; val pays = store.runCreditMultiplier
+                        val earned = store.recordBreach(run.score, run.layer, pays)
+                        val charges = RapDesk.close(); val looks = store.celebrated(); val depth = store.breachBestLayer
+                        BreachOutcome(earned, best, store.breachBestScore, looks,
+                            nextLook(depth)?.let { (item, layer) -> NextLook(item, layer, depth) }, charges = charges, multiplier = pays, guide = store.guideStep)
                     }
                 }
-                BreachScreen(model, ::menu)
+                BreachScreen(model, ::menu, onGuide = ::open, onEquip = { it.equip(store) })
             }
+            Screen.modifiers -> SafeColumn { ModifiersScreen(store, { go(Screen.breach) }, ::menu) }
             Screen.tutorial -> {
                 val model = remember { BreachModel.training() }
                 BreachScreen(model, ::menu, AfterTraining({ go(Screen.breach) }, {
@@ -120,29 +147,51 @@ private fun Screens(store: GameStore, first: Screen, boot: Boolean) {
                     go(Screen.cyberdeck)
                 }) {
                     touring = true
-                    go(Screen.cosmetics)
+                    go(Screen.loadout)
                 })
             }
-            Screen.endless -> GameScreen(TapMode.endless, store.cyberdeck, store.enabledModifiers, null, store.highScores.firstOrNull()?.score ?: 0, ::menu) { run ->
-                val best = store.isHighScore(run.score)
-                SessionOutcome(store.recordSession(run.score, System.currentTimeMillis(), store.runCreditMultiplier), best)
+            Screen.classicIntro -> SafeColumn { ClassicIntro({
+                store.teach(classicIntro)
+                go(Screen.classic)
+            }, ::menu) }
+            Screen.classic -> GameScreen(store.cyberdeck, store.highScores.firstOrNull()?.score ?: 0, ::menu) { run ->
+                val best = store.isHighScore(run.score); val earned = store.recordSession(run.score, System.currentTimeMillis())
+                RapDesk.note(Tally.fevers, run.feversTriggered)
+                RapDesk.note(Tally.classicStreak, run.bestCleanStreak)
+                RapDesk.note(Tally.classicScore, run.score)
+                SessionOutcome(earned, best, RapDesk.close())
             }
+            Screen.dailySetup -> SafeColumn { DailyScreen(day, store.dailyBest(day.key), store.dailyStreak(day.key, day.yesterday), { go(Screen.daily) }, ::menu) }
             Screen.daily -> {
-                val today = remember { Today() }
-                GameScreen(TapMode.daily, store.cyberdeck, emptyList(), today.seed, store.dailyBest(today.key), ::menu) { run ->
-                    val kept = store.recordDaily(run.score, today.key, today.yesterday)
-                    kept.copy(shareText = GameStore.dailyShareText(today.key, run.score, run.bestCleanStreak, run.feversTriggered, kept.dailyStreak ?: 0))
+                val model = remember {
+                    val today = day
+                    BreachModel.run(store.cyberdeck, daily = today, teaching = store.breachBestScore == 0 && store.dailyBest(today.key) == 0,
+                        known = store.breachSeenKinds, onMeet = store::meetBreachKind, taught = store.campaign.taught, onTeach = store::teach) { run ->
+                        val kept = store.recordDaily(run.score, today); val charges = RapDesk.close()
+                        BreachOutcome(kept.credits, kept.isBest, store.dailyBest(today.key), store.celebrated(), days = kept.streak,
+                            share = today.shareText(run.score, run.layer, run.stats.bestChain, kept.streak, GameStore.shareURL), charges = charges)
+                    }
                 }
+                BreachScreen(model, ::menu, onEquip = { it.equip(store) })
             }
-            // Pays Credits, but its score cannot be compared with Endless, so it stays off that list.
-            Screen.orders -> GameScreen(TapMode.orders, store.cyberdeck, emptyList(), null, 0, ::menu) { run ->
-                SessionOutcome(store.recordProtocolRun(run.score), false)
+            Screen.protocolSetup -> SafeColumn { ProtocolScreen(store.clearedJobs, seed, store.protocolBestScore, store.protocolBestLayer, { go(Screen.protocol) }, ::menu) }
+            Screen.protocol -> {
+                val model = remember {
+                    BreachModel.protocol(store.clearedJobs, store.cyberdeck, seed, store.breachSeenKinds, store::meetBreachKind, store.campaign.taught, store::teach) { run ->
+                        val best = run.score > store.protocolBestScore; val earned = store.recordProtocol(run.score, run.layer); val charges = RapDesk.close()
+                        BreachOutcome(earned, best, store.protocolBestScore, store.celebrated(), charges = charges)
+                    }
+                }
+                BreachScreen(model, ::menu, onEquip = { it.equip(store) })
             }
             Screen.campaign -> CampaignScreen(store, ::menu)
-            Screen.endlessSetup -> SafeColumn { EndlessScreen(store, { go(Screen.endless) }, ::menu) }
-            Screen.cyberdeck -> SafeColumn { CyberdeckScreen(store, { screen = Screen.cosmetics }.takeIf { touring }, ::menu) }
-            Screen.cosmetics -> SafeColumn { CosmeticsScreen(store, { menu() }.takeIf { touring }, ::menu) }
-            Screen.scores -> SafeColumn { ScoresScreen(store, remember { Today().key }, ::menu) }
+            Screen.cyberdeck -> SafeColumn { CyberdeckScreen(store, {
+                store.teach(GuideStep.look.id)
+                screen = Screen.loadout
+            }.takeIf { touring }, ::menu) }
+            Screen.loadout -> LoadoutScreen(store, { menu() }.takeIf { touring }, ::menu)
+            Screen.scores -> SafeColumn { ScoresScreen(store, remember { DailyHack().key }, ::menu) }
+            Screen.rapSheet -> SafeColumn { RapSheetScreen(store, ::menu) }
             Screen.codex -> SafeColumn { CodexScreen(::menu) }
             Screen.settings -> SafeColumn { SettingsScreen(store, { go(Screen.tutorial) }, { go(Screen.codex) }, ::menu) }
         }
@@ -151,12 +200,24 @@ private fun Screens(store: GameStore, first: Screen, boot: Boolean) {
     // Over the menu's core, the one spot with nothing to read or press.
     val toast by animateFloatAsState(if (unlocked.isNotEmpty() && screen == Screen.menu && !booting) 1f else 0f, tween(400))
     if (toast > 0) { PrestigeToast(unlocked, Modifier.alpha(toast)) }
-    if (booting) { BootSplash { booting = false } }
+    if (booting) {
+        BootSplash {
+            booting = false
+            // A new player starts at the lesson that opens the first run, not at a menu full of choices.
+            if (screen == Screen.menu && store.arrival == Arrival.newcomer) { screen = Screen.breach }
+            store.markGreeted()
+            store.grantStarterCredits()
+        }
+    } else { RapBanner() }
 }
+
+/// New looks, with the sound that goes with them.
+private fun GameStore.celebrated(): List<LoadoutItem> = grantPrestige(this).also { if (it.isNotEmpty()) { AudioEngine.play(Sfx.record) } }
 
 /// Everything the player set or bought, put to work. Once, when the game starts.
 fun GameStore.begin() {
-    wearEquipped()
+    LoadoutItem.applyEquipped(this)
+    RapDesk.open(this)
     Haptics.enabled = hapticsEnabled
     AudioEngine.musicVolume = musicVolume
     AudioEngine.sfxVolume = sfxVolume
@@ -164,43 +225,62 @@ fun GameStore.begin() {
     // Each launch starts somewhere else in the list, or a short visit always hears the same track.
     AudioEngine.playlist = playlist(Random.nextLong().toULong(), Random.nextInt(4))
     AudioEngine.score = AudioEngine.score.copy(sector = AudioEngine.playlist.track())
-    // The first run shows by itself how to play; the full tutorial stays in Settings.
-    if (!starterCreditsGranted) {
-        grantStarterCredits()
-        markTutorialSeen()
-    }
 }
 
 // MARK: - Title
 
 @Composable
-private fun TitleScreen(store: GameStore, go: (Screen) -> Unit) {
-    val today = remember { Today() }
-    val streak = store.dailyStreak(today.key, today.yesterday)
-    val best = store.breachBestScore
+private fun TitleScreen(store: GameStore, go: (Screen) -> Unit, open: (GuideStep) -> Unit) {
+    val today = remember { DailyHack() }
+    val streak = store.dailyStreak(today.key, today.yesterday); val next = store.guideStep
+    val best = store.breachBestScore; val jobs = store.protocolBestScore; val on = store.enabledModifiers.size
     Column(Modifier.fillMaxSize().padding(20.dp, 10.dp), Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-            Wordmark(32.0)
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Wordmark(32.0)
+                RapSheetChip(store.rapSheet) { go(Screen.rapSheet) }
+            }
             CreditsLabel(store.cyberdeck.credits, Modifier.padding(top = 8.dp))
         }
         Spacer(Modifier.weight(1f))       // the core lives here
         NeonCTA("Jack in", Modifier.padding(bottom = 4.dp), if (best > 0) "Best ${best.grouped}" else "Breach") { go(Screen.breach) }
         Row(Modifier, Arrangement.spacedBy(10.dp)) {
-            MenuTile("Campaign", "${store.campaignProgress}/${TakedownJob.all.size}", "flag.fill", NeonTheme.cyan) { go(Screen.campaign) }
-            MenuTile("Endless", store.highScores.firstOrNull()?.score?.grouped ?: "Tap mode", "infinity", NeonTheme.cyan) { go(Screen.endlessSetup) }
+            MenuTile("Campaign", "${store.campaignProgress}/${TakedownJob.all.size}", "flag.fill", NeonTheme.cyan, next, GuideStep.campaign) { open(GuideStep.campaign) }
+            MenuTile("Modifiers", if (on == 0) "Off" else "$on on", "slider.horizontal.3", NeonTheme.cyan, next, GuideStep.modifiers) { open(GuideStep.modifiers) }
         }
         Row(Modifier, Arrangement.spacedBy(10.dp)) {
-            MenuTile("Daily hack", if (streak > 0) "$streak day${if (streak == 1) "" else "s"}" else "Today", "calendar", NeonTheme.magenta) { go(Screen.daily) }
-            MenuTile("Protocol", "Orders", "scope", NeonTheme.magenta) { go(Screen.orders) }
+            MenuTile("Daily hack", if (streak > 0) "$streak day${if (streak == 1) "" else "s"}" else "Today", "calendar", NeonTheme.magenta, next, GuideStep.daily) { open(GuideStep.daily) }
+            MenuTile("Protocol", if (jobs > 0) jobs.grouped else "Job run", "scope", NeonTheme.magenta) { go(Screen.protocolSetup) }
         }
         Row(Modifier, Arrangement.spacedBy(10.dp)) {
-            MenuTile("Cyberdeck", "Upgrade", "cpu.fill", NeonTheme.gold) { go(Screen.cyberdeck) }
-            MenuTile("Cosmetics", "Restyle", "paintpalette.fill", NeonTheme.gold) { go(Screen.cosmetics) }
+            MenuTile("Cyberdeck", "Upgrade", "cpu.fill", NeonTheme.gold, next, GuideStep.upgrade) {
+                if (next == GuideStep.upgrade) { open(GuideStep.upgrade) } else { go(Screen.cyberdeck) }
+            }
+            MenuTile("Loadout", "Your look", "paintpalette.fill", NeonTheme.gold, next, GuideStep.look) { open(GuideStep.look) }
         }
         Row {
+            Utility("Classic", "infinity") { go(Screen.classic) }
             Utility("Top runs", "trophy.fill") { go(Screen.scores) }
             Utility("Codex", "book.closed.fill") { go(Screen.codex) }
             Utility("Settings", "gearshape.fill") { go(Screen.settings) }
+        }
+    }
+}
+
+/// The way to the achievements, with who you are by now.
+@Composable
+private fun RapSheetChip(sheet: RapSheet, onClick: () -> Unit) {
+    val fresh = sheet.unread.size
+    Pressable(onClick, Modifier.wrapContentWidth(), label = "Rap sheet, achievements. ${sheet.count} of ${Charge.all.size}, $fresh new") {
+        Box(Modifier.height(48.dp), Alignment.CenterStart) {
+            Row(Modifier.height(36.dp).neonPanel(NeonTheme.gold, lit = fresh > 0, cut = 9.0).padding(horizontal = 12.dp).clearAndSetSemantics {},
+                Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+                val face = body(13, FontWeight.Bold)
+                Icon("person.text.rectangle.fill", 14.0, NeonTheme.gold)
+                Words("Rap sheet", face, NeonTheme.textPrimary, lines = 1)
+                Words("${sheet.count}/${Charge.all.size}", face, NeonTheme.textDim, lines = 1)
+                if (fresh > 0) { Words("$fresh new", face, NeonTheme.gold, lines = 1) }
+            }
         }
     }
 }
@@ -214,16 +294,21 @@ private fun RowScope.Utility(label: String, icon: String, onClick: () -> Unit) {
     }
 }
 
-/// One way into a mode or shop: icon, name, and the one fact worth knowing about it.
+/// One way into a mode or shop: icon, name, and the one fact worth knowing about it. When its
+/// `step` is the thing to try `next`, it lights up and says so.
 @Composable
-private fun RowScope.MenuTile(label: String, detail: String, icon: String, color: Color, onClick: () -> Unit) {
+private fun RowScope.MenuTile(label: String, detail: String, icon: String, color: Color, next: GuideStep? = null, step: GuideStep? = null, onClick: () -> Unit) {
+    val lit = step != null && step == next
     Pressable(onClick, Modifier.weight(1f)) {
-        Row(Modifier.neonPanel(color).padding(start = 12.dp, end = 8.dp, top = 10.dp, bottom = 10.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-            Box(Modifier.width(24.dp), Alignment.Center) { Icon(icon, 17.0, color) }
-            Column(Modifier.weight(1f), Arrangement.spacedBy(1.dp)) {
-                Words(label, body(15, FontWeight.Bold), NeonTheme.textPrimary, lines = 1, shrink = 0.75)
-                Words(detail, body(12), NeonTheme.textDim, lines = 1, shrink = 0.75)
+        Box(Modifier.neonPanel(color, lit)) {
+            Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp, top = 10.dp, bottom = 10.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                Box(Modifier.width(24.dp), Alignment.Center) { Icon(icon, 17.0, color) }
+                Column(Modifier.weight(1f), Arrangement.spacedBy(1.dp)) {
+                    Words(label, body(15, FontWeight.Bold), NeonTheme.textPrimary, lines = 1, shrink = 0.75)
+                    Words(if (lit) step.invite else detail, body(12, if (lit) FontWeight.Bold else FontWeight.Medium), if (lit) color else NeonTheme.textDim, lines = 1, shrink = 0.75)
+                }
             }
+            if (lit) { NextTag(color, Modifier.align(Alignment.TopEnd)) }
         }
     }
 }
@@ -269,14 +354,15 @@ private fun BootSplash(onDone: () -> Unit) {
 
 /// A look you have earned: quiet, gold, gone by itself, and never in the way of a tap.
 @Composable
-private fun PrestigeToast(names: List<String>, modifier: Modifier) {
+private fun PrestigeToast(names: List<LoadoutItem>, modifier: Modifier) {
     var kept by remember { mutableStateOf(names) }
     if (names.isNotEmpty()) { kept = names }
     BoxWithConstraints(modifier.fillMaxSize()) {
         Column(Modifier.fillMaxWidth().padding(top = maxHeight * 0.31f - 36.dp, start = 24.dp, end = 24.dp).wrapContentWidth()
             .neonPanel(NeonTheme.gold, lit = true).padding(18.dp, 12.dp), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
-            IconWords("Prestige unlocked", "star.fill", title(17), NeonTheme.gold, glows = neonGlow(NeonTheme.gold, 8.0))
-            Words(kept.joinToString(" · "), body(13, FontWeight.SemiBold), NeonTheme.textPrimary, align = TextAlign.Center)
+            IconWords("Unlocked in Loadout", "star.fill", title(17), NeonTheme.gold, glows = neonGlow(NeonTheme.gold, 8.0))
+            // An update can bring a whole row at once.
+            Words(kept.take(3).joinToString(" · ") { it.fullName } + if (kept.size > 3) " and ${kept.size - 3} more" else "", body(13, FontWeight.SemiBold), NeonTheme.textPrimary, align = TextAlign.Center)
         }
     }
 }

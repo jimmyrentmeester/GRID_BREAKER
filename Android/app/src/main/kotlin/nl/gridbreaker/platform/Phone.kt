@@ -3,6 +3,7 @@ package nl.gridbreaker.platform
 import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.graphics.SurfaceTexture
 import android.util.Log
 import android.view.Surface
@@ -13,10 +14,13 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.viewinterop.AndroidView
 import nl.gridbreaker.BuildConfig
 import nl.gridbreaker.ui.Platform
 import nl.gridbreaker.ui.StageFrame
+import java.io.IOException
 import kotlin.math.min
 
 /// What the screens need from an Android phone.
@@ -27,6 +31,9 @@ class Phone(private val activity: Activity) : Platform {
         val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
         try { activity.startActivity(Intent.createChooser(send, null)) } catch (_: ActivityNotFoundException) { }
     }
+
+    override fun picture(path: String): ImageBitmap? =
+        try { activity.assets.open(path).use { BitmapFactory.decodeStream(it) }?.asImageBitmap() } catch (_: IOException) { null }
 
     /// Without this a line drawn from the edge would be the phone's own gesture for going back.
     override fun board(modifier: Modifier) = modifier.systemGestureExclusion()

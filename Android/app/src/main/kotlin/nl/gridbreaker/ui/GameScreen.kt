@@ -25,23 +25,13 @@ import nl.gridbreaker.core.*
 import kotlin.math.ceil
 import kotlin.math.max
 
-enum class TapMode(val title: String) { endless("ENDLESS"), daily("DAILY HACK"), orders("PROTOCOL") }
-
-/// Endless, the Daily hack and Protocol. `seed` fixes the board (Daily: today's, for everyone);
-/// without one every run is new. `best` is the score to beat, 0 when there is none yet.
+/// Classic: the original game. `best` is the score to beat, 0 when there is none yet.
 /// `record` keeps the finished run, exactly once, and says what it yielded.
 @Composable
-fun GameScreen(mode: TapMode, deck: Cyberdeck, modifiers: List<RunModifier>, seed: ULong?, best: Int, onExit: () -> Unit,
-    record: (SessionSnapshot) -> SessionOutcome) {
-    fun fresh() = seed ?: System.currentTimeMillis().toULong()
+fun GameScreen(deck: Cyberdeck, best: Int, onExit: () -> Unit, record: (SessionSnapshot) -> SessionOutcome) {
+    fun fresh() = System.currentTimeMillis().toULong()
     val active = LocalActive.current
-    val model = remember {
-        // Modifiers only count in Endless.
-        val config = if (mode == TapMode.orders) GameConfig.protocolMode() else
-            GameConfig.endless()
-        GameModel(config, deck, fresh()).apply { paused = true }
-    }
-    val pays = remember { if (mode == TapMode.endless) RunModifier.creditMultiplier(modifiers) else 1.0 }
+    val model = remember { GameModel(GameConfig.endless(), deck, fresh()).apply { paused = true } }
     var outcome by remember { mutableStateOf<SessionOutcome?>(null) }
     var showCodex by remember { mutableStateOf(false) }
     /// 3, 2, 1, 0 (go); null when nothing counts.
@@ -88,6 +78,7 @@ fun GameScreen(mode: TapMode, deck: Cyberdeck, modifiers: List<RunModifier>, see
     }
 
     DisposableEffect(Unit) {
+        RapDesk.beginRun()
         AudioEngine.nextRun()
         countDown()
         onDispose { AudioEngine.enterMenu() }
@@ -98,7 +89,7 @@ fun GameScreen(mode: TapMode, deck: Cyberdeck, modifiers: List<RunModifier>, see
             // Passing your own record is a moment, once per run and while it happens.
             if (!celebrated && toBeat > 0 && s.score > toBeat) {
                 celebrated = true
-                model.celebrateBest(mode == TapMode.daily)
+                model.celebrateBest()
             }
             if (s.isGameOver && outcome == null) {
                 outcome = record(s)
@@ -120,17 +111,21 @@ fun GameScreen(mode: TapMode, deck: Cyberdeck, modifiers: List<RunModifier>, see
         val layout = remember(size, safeTop, safeBottom) { BreachLayout(size, safeTop, safeBottom) }
         val trail = remember { Trail() }
         ClassicStage(model, layout)
-        Field(model, mode, layout, trail, ::hold)
+        CompositionLocalProvider(LocalRunText provides layout.textScale) { Field(model, layout, trail, ::hold) }
         TrailLayer(trail, TrailSkins.equipped)
         FloatingTexts(model.texts, size.width, model::drop)
         val beat = count
         if (beat != null && !over) { Countdown(beat, layout) }
         val what = if (beat != null && !over) null else if (showCodex) "codex" else if (over) "over" else if (model.paused) "pause" else null
-        Crossfade(what, Modifier.fillMaxSize().padding(top = max(20.0, safeTop).dp, bottom = max(20.0, safeBottom).dp), tween(220)) { shown ->
-            when (shown) {
-                "codex" -> Box(Modifier.sheet(0.94)) { PlayColumn { CodexScreen { showCodex = false } } }
-                "over" -> GameOver(model, mode, outcome, pays, ::replay, onExit)
-                "pause" -> RunPause(::resume, ::replay, { showCodex = true }, onExit)
+        Box(Modifier.padding(top = max(20.0, safeTop).dp, bottom = max(20.0, safeBottom).dp)) {
+            PlayCanvas {
+                Crossfade(what, Modifier.fillMaxSize(), tween(220)) { shown ->
+                    when (shown) {
+                        "codex" -> Box(Modifier.sheet(0.94)) { PlayColumn { CodexScreen { showCodex = false } } }
+                        "over" -> GameOver(model, outcome, ::replay, onExit)
+                        "pause" -> RunPause(::resume, ::replay, { showCodex = true }, onExit)
+                    }
+                }
             }
         }
     }
@@ -138,12 +133,12 @@ fun GameScreen(mode: TapMode, deck: Cyberdeck, modifiers: List<RunModifier>, see
 
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-private fun Field(model: GameModel, mode: TapMode, layout: BreachLayout, trail: Trail, onPause: () -> Unit) {
+private fun Field(model: GameModel, layout: BreachLayout, trail: Trail, onPause: () -> Unit) {
     val s = model.snapshot
     val pause by rememberUpdatedState(onPause)
     val stop = remember { { pause() } }
     if (!s.isGameOver) {
-        RunHeader(mode.title, status(s, mode), if (s.feverActive) NeonTheme.gold else NeonTheme.cyan, s.score, stop, layout.headerPlace()) {
+        RunHeader("CLASSIC", status(s), if (s.feverActive) NeonTheme.gold else NeonTheme.cyan, s.score, stop, layout.headerPlace()) {
             if (s.shieldCharges > 0) {
                 IconWords("${s.shieldCharges}", "shield.fill", body(14, FontWeight.Bold), NeonTheme.gold,
                     Modifier.clearAndSetSemantics { contentDescription = "${s.shieldCharges} shield charges" })
@@ -187,14 +182,14 @@ private fun Field(model: GameModel, mode: TapMode, layout: BreachLayout, trail: 
 }
 
 /// What is going on right now, or else what to aim for.
-private fun status(s: SessionSnapshot, mode: TapMode): String {
+private fun status(s: SessionSnapshot): String {
     val next = s.nextMilestone
     return when {
         s.freezeActive -> "FREEZE"
         s.scoreMultiplier > max(1, s.streakMultiplier) -> if (s.feverActive) "FEVER ×${s.scoreMultiplier}" else "OVERCLOCK ×${s.scoreMultiplier}"
         s.streakMultiplier > 1 -> "STREAK ×${s.streakMultiplier}"
         next != null -> "NEXT ${next.grouped}"
-        else -> if (mode == TapMode.orders) "HOLD THE GRID" else "GO"
+        else -> "GO"
     }
 }
 
@@ -322,7 +317,7 @@ private fun GridNode?.spoken(fever: Boolean): String = when {
 }
 
 /// What a crystal can't say by its shape alone: the order of a set, the kind of a
-/// power-up, or the symbols of a glyph set the player bought.
+/// power-up, or that this armored-looking thing is an intrusion.
 @Composable
 private fun NodeSign(node: GridNode, side: Double) {
     val order = node.setOrder; val count = node.setSize
@@ -337,36 +332,19 @@ private fun NodeSign(node: GridNode, side: Double) {
         }
         return
     }
-    val set = GlyphSets.equipped
-    val mark = when (node.type) {
-        NodeType.powerUp -> Glyph.Symbol(when (node.powerKind) {
+    val icon = when (node.type) {
+        NodeType.powerUp -> when (node.powerKind) {
             PowerUpKind.timeFreeze -> "snowflake"
             PowerUpKind.overclock -> "bolt.fill"
             PowerUpKind.purge -> "wind"
             null -> "sparkles"
-        })
-        NodeType.intrusion -> set.intrusion
-        else -> if (set.id == GlyphSets.classic.id) null else when (node.type) {      // the crystal is the sign
-            NodeType.standardDaemon -> set.standard
-            NodeType.armoredDaemon -> if (node.isBreached) set.breached else set.armored
-            NodeType.firewallBomb -> set.firewall
-            NodeType.dataCache -> set.cache
-            else -> set.worm
         }
-    } ?: return
-    GlyphMark(mark, side * 0.24, Color.White, dark = true)
-}
-
-/// One sign from a glyph set: an icon, or a character at the same visual size.
-@Composable
-fun GlyphMark(mark: Glyph, size: Double, color: Color, dark: Boolean = false) {
-    val glow = if (dark) Color.Black else color
-    when (mark) {
-        is Glyph.Symbol -> Box {
-            if (dark) { Icon(mark.name, size, Color.Black, glow = 5.0) }
-            Icon(mark.name, size, color, glow = if (dark) 0.0 else 4.0)
-        }
-        is Glyph.Text -> Words(mark.text, body(size * 1.2, FontWeight.Bold), color, lines = 1, glows = listOf(Glow(glow, 8.0), Glow(glow, 4.0)))
+        NodeType.intrusion -> "hexagon.fill"
+        else -> return      // the piece is the sign
+    }
+    Box {
+        Icon(icon, side * 0.24, Color.Black, glow = 5.0)
+        Icon(icon, side * 0.24, Color.White)
     }
 }
 
@@ -404,8 +382,7 @@ private fun Countdown(value: Int, layout: BreachLayout) {
 }
 
 @Composable
-private fun GameOver(model: GameModel, mode: TapMode, latest: SessionOutcome?, pays: Double, onReplay: () -> Unit, onExit: () -> Unit) {
-    val platform = LocalPlatform.current; val daily = mode == TapMode.daily
+private fun GameOver(model: GameModel, latest: SessionOutcome?, onReplay: () -> Unit, onExit: () -> Unit) {
     // What it shows must not change while it fades out and the next run begins.
     val run = remember { model.snapshot }
     var kept by remember { mutableStateOf(latest) }
@@ -420,25 +397,18 @@ private fun GameOver(model: GameModel, mode: TapMode, latest: SessionOutcome?, p
         }, title(28), NeonTheme.danger, lines = 1, shrink = 0.7)
         FinalScore(run.score)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            val best = if (outcome?.isHighScore != true) "" else if (daily) "New daily best" else "New high score"
-            Words(best, body(16, FontWeight.Bold), NeonTheme.gold, Modifier.weight(1f), lines = 1)
+            Words(if (outcome?.isHighScore == true) "New high score" else "", body(16, FontWeight.Bold), NeonTheme.gold, Modifier.weight(1f), lines = 1)
             if (outcome != null && outcome.creditsEarned > 0) {
                 IconWords("+${outcome.creditsEarned.grouped} CR", "bitcoinsign.circle.fill", body(16, FontWeight.Bold), NeonTheme.gold)
             }
         }
-        if (pays > 1.001) { Words("Modifiers pay ×" + "%.2f".format(java.util.Locale.US, pays), body(13, FontWeight.Bold), NeonTheme.magenta) }
         Row(Modifier.padding(vertical = 16.dp)) {
             RunStat("Seconds", run.elapsed.toInt())
             RunStat("Streak", run.bestCleanStreak)
             RunStat("Fevers", run.feversTriggered)
-            val days = outcome?.dailyStreak ?: 0
-            if (daily && days > 0) { RunStat("Days", days) }
         }
+        if (!outcome?.charges.isNullOrEmpty()) { ChargesRow(outcome.charges, Modifier.padding(bottom = 10.dp)) }
         NeonCTA("Jack back in", onClick = onReplay)
-        Row(Modifier.padding(top = 8.dp), Arrangement.spacedBy(10.dp)) {
-            val share = outcome?.shareText
-            if (daily && share != null) { TerminalButton("Share", NeonTheme.gold, Modifier.weight(1f)) { platform.share(share) } }
-            TerminalButton("Menu", NeonTheme.textDim, Modifier.weight(1f), onExit)
-        }
+        TerminalButton("Menu", NeonTheme.textDim, Modifier.fillMaxWidth().padding(top = 8.dp), onExit)
     }
 }

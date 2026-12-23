@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import nl.gridbreaker.core.Corp
 import nl.gridbreaker.core.Prestige
 
 /// A purchasable neon colour palette. Recolours the whole game. Danger is deliberately not
@@ -75,6 +76,13 @@ object Palettes {
                 accent = Color(0.78f, 1f, 1f),
                 gridDim = Color(0.3f, 0.34f, 0.42f)),
         // ── Prestige (earn-only — the aspirational shelf, listed last) ──────────
+        Palette(id = "abyss", name = "Abyss", cost = 0,
+                background = Color(0.0f, 0.025f, 0.05f),
+                primary = Color(0.1f, 1.0f, 0.8f),   // deep-sea glow
+                secondary = Color(0.3f, 0.42f, 1.0f),
+                accent = Color(1.0f, 0.62f, 0.5f),   // coral
+                gridDim = Color(0.06f, 0.3f, 0.42f),
+                prestige = Prestige.BreachLayer(15)),
         Palette(id = "circuit", name = "Circuit", cost = 0,
                 background = Color(0.01f, 0.045f, 0.025f),
                 primary = Color(0.25f, 1f, 0.55f),   // PCB trace green
@@ -89,6 +97,13 @@ object Palettes {
                 accent = Color(1f, 0.68f, 0.16f),   // deep amber
                 gridDim = Color(0.42f, 0.32f, 0.1f),
                 prestige = Prestige.AllStars),
+        Palette(id = "hivis", name = "Hi-Vis", cost = 0,
+                background = Color(0.035f, 0.04f, 0.02f),
+                primary = Color(0.86f, 1.0f, 0.08f),   // safety yellow
+                secondary = Color(0.88f, 0.92f, 0.96f),   // reflective strip
+                accent = Color(1.0f, 0.58f, 0.12f),   // warning orange
+                gridDim = Color(0.36f, 0.4f, 0.14f),
+                prestige = Prestige.ThreatLevel(5)),
     )
 
     fun byID(id: String) = all.firstOrNull { it.id == id } ?: classic
@@ -99,11 +114,15 @@ enum class Dot { circle, square, diamond }
 /// `chrome` is a fixed silver white; the others take their colour from the palette.
 enum class TrailTint { primary, secondary, accent, chrome }
 
-/// A trail behind the finger in the tap modes. In BREACH it colours the line.
+/// The line: how the line you draw in BREACH and the campaign looks, and the trail behind your
+/// taps in Classic. Its colour comes from the palette; a longer line always turns hotter.
 data class TrailSkin(
     val id: String,
     val name: String,
+    val text: String,
     val cost: Int,
+    /// Which of the line styles in quad.frag; 0 is Comet.
+    val style: Int,
     val dot: Dot,
     val tint: TrailTint,
     val size: Double,
@@ -112,98 +131,121 @@ data class TrailSkin(
     val prestige: Prestige? = null,
 ) {
     val isOff: Boolean get() = id == "none"
-    val color: Color get() = when (tint) {
-        TrailTint.primary -> NeonTheme.cyan
-        TrailTint.secondary -> NeonTheme.magenta
-        TrailTint.accent -> NeonTheme.gold
+    val color: Color get() = color(NeonTheme.current)
+    fun color(palette: Palette): Color = when (tint) {
+        TrailTint.primary -> palette.primary
+        TrailTint.secondary -> palette.secondary
+        TrailTint.accent -> palette.accent
         TrailTint.chrome -> Color(0.93f, 0.96f, 1f)
     }
 }
 
 object TrailSkins {
-    val none = TrailSkin(id = "none", name = "None", cost = 0, dot = Dot.circle, tint = TrailTint.primary, size = 0.0, lineWidth = 0.0, dashed = false)
+    val none = TrailSkin(id = "none", name = "Bare", text = "Nothing but the line. For purists.",
+        cost = 0, style = 1, dot = Dot.circle, tint = TrailTint.primary, size = 0.0, lineWidth = 0.0, dashed = false)
 
     val all = listOf(
+        TrailSkin(id = "comet", name = "Comet", text = "A live wire that opens up as your line grows.",
+                  cost = 0, style = 0, dot = Dot.circle, tint = TrailTint.primary, size = 9.0, lineWidth = 4.0, dashed = false),
         none,
-        TrailSkin(id = "comet",  name = "Comet",      cost = 0,   dot = Dot.circle,  tint = TrailTint.primary,   size = 9.0,  lineWidth = 4.0,   dashed = false),
-        TrailSkin(id = "pixel",  name = "Pixel Dust", cost = 400, dot = Dot.square,  tint = TrailTint.secondary, size = 9.0,  lineWidth = 5.0,   dashed = true),
-        TrailSkin(id = "spark",  name = "Spark",      cost = 600, dot = Dot.circle,  tint = TrailTint.accent,    size = 6.0,  lineWidth = 2.5, dashed = false),
-        TrailSkin(id = "plasma", name = "Plasma",     cost = 900, dot = Dot.diamond, tint = TrailTint.secondary, size = 13.0, lineWidth = 7.0,   dashed = false),
-        TrailSkin(id = "laser",  name = "Laser",      cost = 500, dot = Dot.circle,  tint = TrailTint.accent,    size = 4.0,  lineWidth = 2.0,   dashed = false),
-        TrailSkin(id = "hexbits", name = "Hexbits",   cost = 650, dot = Dot.square,  tint = TrailTint.primary,   size = 10.0, lineWidth = 5.0,   dashed = true),
-        TrailSkin(id = "void",   name = "Voidstream", cost = 1000, dot = Dot.diamond, tint = TrailTint.primary,  size = 12.0, lineWidth = 6.5, dashed = true),
+        TrailSkin(id = "pixel", name = "Pixel Dust", text = "Square bits that march along and shake loose.",
+                  cost = 400, style = 2, dot = Dot.square, tint = TrailTint.secondary, size = 9.0, lineWidth = 5.0, dashed = true),
+        TrailSkin(id = "laser", name = "Laser", text = "White hot and dead straight.",
+                  cost = 500, style = 5, dot = Dot.circle, tint = TrailTint.accent, size = 4.0, lineWidth = 2.0, dashed = false),
+        TrailSkin(id = "spark", name = "Spark", text = "Lightning between daemons. Never the same twice.",
+                  cost = 600, style = 3, dot = Dot.circle, tint = TrailTint.accent, size = 6.0, lineWidth = 2.5, dashed = false),
+        TrailSkin(id = "hexbits", name = "Hexbits", text = "A chain of hexagons, pulled tight.",
+                  cost = 650, style = 6, dot = Dot.square, tint = TrailTint.primary, size = 10.0, lineWidth = 5.0, dashed = true),
+        TrailSkin(id = "plasma", name = "Plasma", text = "Two strands that twist around each other.",
+                  cost = 900, style = 4, dot = Dot.diamond, tint = TrailTint.secondary, size = 13.0, lineWidth = 7.0, dashed = false),
+        TrailSkin(id = "void", name = "Voidstream", text = "A crack in the grid with stars behind it.",
+                  cost = 1000, style = 7, dot = Dot.diamond, tint = TrailTint.primary, size = 12.0, lineWidth = 6.5, dashed = true),
         // ── Prestige (earn-only — the aspirational shelf, listed last) ──────────
-        TrailSkin(id = "chrome",   name = "Chrome",   cost = 0, dot = Dot.circle, tint = TrailTint.chrome, size = 8.0,  lineWidth = 3.5, dashed = false, prestige = Prestige.Stars(12)),
-        TrailSkin(id = "daybreak", name = "Daybreak", cost = 0, dot = Dot.circle, tint = TrailTint.accent, size = 11.0, lineWidth = 5.5, dashed = false, prestige = Prestige.DailyStreak(7)),
+        TrailSkin(id = "tracer", name = "Tracer", text = "Rounds fired down your own line.",
+                  cost = 0, style = 10, dot = Dot.circle, tint = TrailTint.primary, size = 7.0, lineWidth = 3.0, dashed = true, prestige = Prestige.BreachLayer(8)),
+        TrailSkin(id = "chrome", name = "Chrome", text = "Liquid metal. It mirrors, whatever your colours are.",
+                  cost = 0, style = 8, dot = Dot.circle, tint = TrailTint.chrome, size = 8.0, lineWidth = 3.5, dashed = false, prestige = Prestige.Stars(12)),
+        TrailSkin(id = "daybreak", name = "Daybreak", text = "A sunrise that runs along your line.",
+                  cost = 0, style = 9, dot = Dot.circle, tint = TrailTint.accent, size = 11.0, lineWidth = 5.5, dashed = false, prestige = Prestige.DailyStreak(7)),
+        TrailSkin(id = "tape", name = "Police tape", text = "Do not cross. You drew it, so you may.",
+                  cost = 0, style = 11, dot = Dot.square, tint = TrailTint.accent, size = 9.0, lineWidth = 5.0, dashed = true, prestige = Prestige.ThreatLevel(3)),
     )
 
     fun byID(id: String) = all.firstOrNull { it.id == id } ?: none
     var equipped by mutableStateOf(none)
 }
 
-/// One sign on a node: an icon, or a character.
-sealed interface Glyph {
-    data class Symbol(val name: String) : Glyph
-    data class Text(val text: String) : Glyph
-}
-
-/// Other signs for the nodes of the tap modes. Colours, rings and rules never change, and the
-/// firewall must read as danger in every set.
+/// A set of daemons: what everything on the grid is made of, in every mode. Colours, life rings,
+/// clamps and rules never change, every kind keeps its own silhouette, and a firewall is a red
+/// danger sign in all of them. The signs of Runes and Neo-Tokyo are in shaders/signs.png.
 data class GlyphSet(
     val id: String,
     val name: String,
+    val text: String,
     val cost: Int,
-    val standard: Glyph,
-    val armored: Glyph,
-    val breached: Glyph,
-    val firewall: Glyph,
-    val cache: Glyph,
-    val worm: Glyph,
-    val intrusion: Glyph,
+    /// Which of the sets in quad.frag; 0 is the crystals.
+    val style: Int,
+    val prestige: Prestige? = null,
 )
 
 object GlyphSets {
-    val classic = GlyphSet(
-        id = "classic", name = "Classic", cost = 0,
-        standard = Glyph.Symbol("circle.grid.cross.fill"),
-        armored = Glyph.Symbol("lock.shield.fill"),
-        breached = Glyph.Symbol("lock.open.fill"),
-        firewall = Glyph.Symbol("exclamationmark.triangle.fill"),
-        cache = Glyph.Symbol("square.stack.3d.up.fill"),
-        worm = Glyph.Symbol("scribble.variable"),
-        intrusion = Glyph.Symbol("hexagon.fill"))
+    val classic = GlyphSet(id = "classic", name = "Crystal", text = "Cut glass, lit from inside.", cost = 0, style = 0)
 
     val all = listOf(
         classic,
-        // Blocky segment glyphs — an old handheld's LCD. The firewall stays a triangle.
-        GlyphSet(id = "lcd", name = "Retro LCD", cost = 700,
-                 standard = Glyph.Text("▦"), armored = Glyph.Text("▣"), breached = Glyph.Text("▢"),
-                 firewall = Glyph.Text("▲"), cache = Glyph.Text("◆"), worm = Glyph.Text("∿"),
-                 intrusion = Glyph.Text("▓")),
-        // Elder futhark — arcane sigils in the machine. Algiz (ᛉ) spikes: hazard.
-        GlyphSet(id = "runes", name = "Runes", cost = 800,
-                 standard = Glyph.Text("ᚠ"), armored = Glyph.Text("ᛟ"), breached = Glyph.Text("ᚢ"),
-                 firewall = Glyph.Text("ᛉ"), cache = Glyph.Text("ᛜ"), worm = Glyph.Text("ᛋ"),
-                 intrusion = Glyph.Text("ᛞ")),
-        // Cyberpunk signage = 閉/開 = closed/open shell, 危 = danger, 宝: treasure,
-        // 虫 = worm/bug, 敵: enemy. Meaning-bearing, on-theme.
-        GlyphSet(id = "neotokyo", name = "Neo-Tokyo", cost = 900,
-                 standard = Glyph.Text("デ"), armored = Glyph.Text("閉"), breached = Glyph.Text("開"),
-                 firewall = Glyph.Text("危"), cache = Glyph.Text("宝"), worm = Glyph.Text("虫"),
-                 intrusion = Glyph.Text("敵")),
+        GlyphSet(id = "lcd", name = "Retro LCD", text = "Sprites from a handheld that never was.", cost = 700, style = 1),
+        // Elder futhark — arcane sigils in the machine. Algiz (ᛉ) spikes = hazard.
+        GlyphSet(id = "runes", name = "Runes", text = "Carved stone with a sign that glows.", cost = 800, style = 2),
+        // Cyberpunk signage: 閉 = closed shell, 宝 = treasure, 危 = danger, 虫 = worm/bug.
+        GlyphSet(id = "neotokyo", name = "Neo-Tokyo", text = "Street signs made of light.", cost = 900, style = 3),
+        GlyphSet(id = "firefly", name = "Fireflies", text = "A glass cage with a light that breathes.", cost = 0, style = 4, prestige = Prestige.BreachLayer(5)),
     )
 
     fun byID(id: String) = all.firstOrNull { it.id == id } ?: classic
     var equipped by mutableStateOf(classic)
 }
 
-/// Grants every earned cosmetic that is not owned yet, and returns their names. Safe to call
-/// as often as you like.
-fun grantPrestige(store: GameStore): List<String> {
-    fun met(p: Prestige) = p.met(store.feats)
-    return Palettes.all.filter { it.prestige != null && met(it.prestige) && store.grantPalette(it.id) }.map { "${it.name} palette" } +
-        TrailSkins.all.filter { it.prestige != null && met(it.prestige) && store.grantTrail(it.id) }.map { "${it.name} trail" }
+/// What hangs at the end of the tunnel, only ever earned. The Wardens of BREACH and the targets
+/// of the campaign keep their own look: those tell you what you are up against.
+data class CoreSkin(val id: String, val name: String, val text: String, val look: Look, val prestige: Prestige? = null) {
+    sealed interface Look {
+        data object Data : Look
+        data class Boss(val corp: Corp) : Look
+        data object Singularity : Look
+    }
 }
+
+object CoreSkins {
+    val data = CoreSkin(id = "data", name = "Data core", text = "The original. A new shape every layer.", look = CoreSkin.Look.Data)
+
+    val all = listOf(
+        data,
+        boss(Corp.halcyon, "argus", "Argus eye", "It follows your finger. It blinks when you hurt it."),
+        boss(Corp.helix, "hydra", "Hydra heart", "It beats faster the closer it is to breaking."),
+        boss(Corp.aurum, "midas", "Midas vault", "The door gives way while you break it."),
+        boss(Corp.kryos, "zero", "Zero star", "Cold outside, on fire inside."),
+        CoreSkin(id = "singularity", name = "Singularity", text = "Every daemon you break falls into it.",
+            look = CoreSkin.Look.Singularity, prestige = Prestige.BreachLayer(12)),
+    )
+
+    private fun boss(corp: Corp, id: String, name: String, text: String) =
+        CoreSkin(id, name, text, CoreSkin.Look.Boss(corp), Prestige.Boss(corp))
+
+    fun byID(id: String) = all.firstOrNull { it.id == id } ?: data
+    var equipped by mutableStateOf(data)
+}
+
+/// Gives every earned look that is not owned yet, and returns them for the celebration. Safe to
+/// call as often as you like.
+fun grantPrestige(store: GameStore): List<LoadoutItem> {
+    val feats = store.feats
+    return LoadoutItem.all.filter { it.prestige?.met(feats) == true && it.grant(store) }
+}
+
+/// The look that the next few BREACH layers bring, for the end of a run.
+fun nextLook(layer: Int): Pair<LoadoutItem, Int>? = LoadoutItem.all
+    .mapNotNull { item -> (item.prestige as? Prestige.BreachLayer)?.let { item to it.layer } }
+    .filter { it.second > layer }.minByOrNull { it.second }
 
 /// The colours of the app. They come from the palette, except the ones that must stay readable.
 object NeonTheme {

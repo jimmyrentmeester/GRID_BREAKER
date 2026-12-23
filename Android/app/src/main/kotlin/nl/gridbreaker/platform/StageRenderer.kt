@@ -1,7 +1,9 @@
 package nl.gridbreaker.platform
 
 import android.content.res.AssetManager
+import android.graphics.BitmapFactory
 import android.opengl.GLES30.*
+import android.opengl.GLUtils
 import android.util.Log
 import nl.gridbreaker.ui.StageFrame
 import java.nio.ByteBuffer
@@ -27,6 +29,8 @@ class StageRenderer(assets: AssetManager) {
     private val quads = IntArray(1)
     private val upload = ByteBuffer.allocateDirect(StageFrame.maxQuads * 64).order(ByteOrder.nativeOrder()).asFloatBuffer()
     private val rich: Boolean
+    /// The signs of Runes and Neo-Tokyo.
+    private val signs = IntArray(1)
     private var scene: Target? = null
     private var glow = listOf<Target>()
     /// How bright light may get in the pictures in between.
@@ -71,10 +75,22 @@ class StageRenderer(assets: AssetManager) {
             glVertexAttribPointer(i, 4, GL_FLOAT, false, 64, i * 16)
             glVertexAttribDivisor(i, 1)
         }
+        glGenTextures(1, signs, 0)
+        glBindTexture(GL_TEXTURE_2D, signs[0])
+        smooth()
+        assets.open("shaders/signs.png").use(BitmapFactory::decodeStream).let {
+            GLUtils.texImage2D(GL_TEXTURE_2D, 0, it, 0)
+            it.recycle()
+        }
         glDisable(GL_DEPTH_TEST)
         glDisable(GL_DITHER)
         val extensions = glGetString(GL_EXTENSIONS).orEmpty()
         rich = "EXT_color_buffer_float" in extensions || "EXT_color_buffer_half_float" in extensions
+    }
+
+    private fun smooth() {
+        for (k in intArrayOf(GL_TEXTURE_MIN_FILTER, GL_TEXTURE_MAG_FILTER)) { glTexParameteri(GL_TEXTURE_2D, k, GL_LINEAR) }
+        for (k in intArrayOf(GL_TEXTURE_WRAP_S, GL_TEXTURE_WRAP_T)) { glTexParameteri(GL_TEXTURE_2D, k, GL_CLAMP_TO_EDGE) }
     }
 
     private fun target(width: Int, height: Int): Target {
@@ -85,8 +101,7 @@ class StageRenderer(assets: AssetManager) {
         // A chip that cannot draw into half floats loses only the brightest highlights.
         glTexStorage2D(GL_TEXTURE_2D, 1, if (rich) GL_RGBA16F else GL_RGB10_A2, width, height)
         format = if (rich) "RGBA16F" else "RGB10_A2"
-        for (k in intArrayOf(GL_TEXTURE_MIN_FILTER, GL_TEXTURE_MAG_FILTER)) { glTexParameteri(GL_TEXTURE_2D, k, GL_LINEAR) }
-        for (k in intArrayOf(GL_TEXTURE_WRAP_S, GL_TEXTURE_WRAP_T)) { glTexParameteri(GL_TEXTURE_2D, k, GL_CLAMP_TO_EDGE) }
+        smooth()
         glBindFramebuffer(GL_FRAMEBUFFER, ids[1])
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, ids[0], 0)
         val state = glCheckFramebufferStatus(GL_FRAMEBUFFER)
@@ -146,6 +161,7 @@ class StageRenderer(assets: AssetManager) {
             glEnable(GL_BLEND)
             glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA)
             use(quad, frame)
+            glBindTexture(GL_TEXTURE_2D, signs[0])      // its sampler reads place 0, like every other
             glBindVertexArray(vertices[1])
             glBindBuffer(GL_ARRAY_BUFFER, quads[0])
             upload.clear()
