@@ -25,8 +25,8 @@ final class NeonStageView: MTKView, MTKViewDelegate {
     private let renderer: NeonRenderer?
     private var last: CFTimeInterval = 0
     private weak var tracked: UITouch?
-    private let countLabel = UILabel()
-    private let multLabel = UILabel()
+    private let countLabel = OutlinedNumber(size: 44, outline: 4)
+    private let multLabel = OutlinedNumber(size: 17, outline: 2.5)
     private var markLabels: [UILabel] = []
 
     init(maximumFPS: Int) {
@@ -39,16 +39,10 @@ final class NeonStageView: MTKView, MTKViewDelegate {
         preferredFramesPerSecond = maximumFPS
         renderer?.budget = 1 / Double(maximumFPS)
         delegate = self
-        for (label, size) in [(countLabel, 44.0), (multLabel, 14.0)] {
-            label.font = .monospacedSystemFont(ofSize: size, weight: .black)
-            label.textAlignment = .center
+        for label in [countLabel, multLabel] {
             label.isHidden = true
-            label.layer.shadowOpacity = 0.9
-            label.layer.shadowRadius = 8
-            label.layer.shadowOffset = .zero
             addSubview(label)
         }
-        countLabel.textColor = .white
     }
 
     @available(*, unavailable)
@@ -116,18 +110,18 @@ final class NeonStageView: MTKView, MTKViewDelegate {
         countLabel.isHidden = !visible
         multLabel.isHidden = !visible || want > 0 || state.rule?.job.countsDamage == false
         guard visible, let finger = model.scene.finger else { return }
-        let x = min(max(46, CGFloat(finger.x)), bounds.width - 46)
-        let y = max(model.scene.layout.board.minY - 6, CGFloat(finger.y) - 104)
+        let grown = model.scene.layout.textScale
+        let x = min(max(46 * grown, CGFloat(finger.x)), bounds.width - 46 * grown)
+        let y = max(model.scene.layout.board.minY - 6, CGFloat(finger.y) - 80 - 24 * grown)
         let text = want > 0 ? "\(count)/\(want)" : "\(count)"
         if countLabel.text != text {
             countLabel.text = text
             multLabel.text = String(format: "×%.1f", state.multiplier)
-            multLabel.textColor = UIColor(NeonTheme.gold)
-            countLabel.layer.shadowColor = UIColor(NeonTheme.cyan).cgColor
-            countLabel.textColor = want == 0 ? .white : count == want ? UIColor(NeonTheme.gold) : count > want ? UIColor(NeonTheme.danger) : .white
+            multLabel.color = UIColor(NeonTheme.gold)
+            countLabel.color = want == 0 ? .white : count == want ? UIColor(NeonTheme.gold) : count > want ? UIColor(NeonTheme.danger) : .white
             countLabel.bounds = CGRect(x: 0, y: 0, width: 150, height: 54)
-            multLabel.bounds = CGRect(x: 0, y: 0, width: 90, height: 20)
-            let size = 0.62 + min(0.6, CGFloat(count) * 0.07)
+            multLabel.bounds = CGRect(x: 0, y: 0, width: 110, height: 30)
+            let size = (0.62 + min(0.6, CGFloat(count) * 0.07)) * grown
             countLabel.transform = CGAffineTransform(scaleX: size * 1.35, y: size * 1.35)
             UIView.animate(withDuration: 0.22, delay: 0, usingSpringWithDamping: 0.5, initialSpringVelocity: 0,
                            options: [.allowUserInteraction, .beginFromCurrentState]) {
@@ -135,9 +129,9 @@ final class NeonStageView: MTKView, MTKViewDelegate {
             }
         }
         countLabel.center = CGPoint(x: x, y: y)
-        let small = max(1, smallestText / 14)
+        let small = max(grown, smallestText / 17)
         multLabel.transform = CGAffineTransform(scaleX: small, y: small)
-        multLabel.center = CGPoint(x: x, y: y + 24 + 10 * small)
+        multLabel.center = CGPoint(x: x, y: y + 24 * grown + 11 * small)
     }
 
     // MARK: Touches
@@ -171,6 +165,44 @@ final class NeonStageView: MTKView, MTKViewDelegate {
         tracked = nil
         model?.dropLine()
         onPress?(.lost)
+    }
+}
+
+/// A number with a dark edge, so it stays readable on a daemon that is lit up as bright as the number itself.
+private final class OutlinedNumber: UIView {
+    var text = "" { didSet { if text != oldValue { setNeedsDisplay() } } }
+    var color = UIColor.white { didSet { if color != oldValue { setNeedsDisplay() } } }
+    private let font: UIFont
+    private let outline: CGFloat
+
+    /// `outline` is how far the edge reaches outside the digits, in points.
+    init(size: CGFloat, outline: CGFloat) {
+        font = .monospacedSystemFont(ofSize: size, weight: .black)
+        self.outline = outline
+        super.init(frame: .zero)
+        isOpaque = false
+        isUserInteractionEnabled = false
+        contentMode = .redraw
+        // Drawn finer than the screen, as it is shown enlarged.
+        contentScaleFactor = UIScreen.main.scale * 2
+        layer.shadowColor = UIColor.black.cgColor
+        layer.shadowOpacity = 0.9
+        layer.shadowRadius = 6
+        layer.shadowOffset = .zero
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    override func draw(_ rect: CGRect) {
+        let words = text as NSString
+        let size = words.size(withAttributes: [.font: font])
+        let origin = CGPoint(x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2)
+        UIGraphicsGetCurrentContext()?.setLineJoin(.round)
+        // A stroke straddles the edge of a digit, and its width is given in percent of the font size.
+        words.draw(at: origin, withAttributes: [.font: font, .strokeColor: UIColor(NeonTheme.background),
+                                                .strokeWidth: outline * 2 / font.pointSize * 100])
+        words.draw(at: origin, withAttributes: [.font: font, .foregroundColor: color])
     }
 }
 
