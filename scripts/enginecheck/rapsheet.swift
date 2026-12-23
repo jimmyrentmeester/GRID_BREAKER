@@ -27,28 +27,39 @@ for charge in Charge.all {
 
 // Totals, progress, and what to do next.
 var sheet = RapSheet()
-sheet.add(700, to: .links); sheet.add(250, to: .links); sheet.raise(.layer, to: 4); sheet.raise(.layer, to: 2)
-check(sheet[.links] == 950 && sheet[.layer] == 4, "a total adds up, a record only rises")
-check(sheet.nearest(3).map(\.id) == ["links1k", "layer5"], "nearest first, one per ladder: \(sheet.nearest(3).map(\.id))")
+sheet.add(2_600, to: .links); sheet.add(250, to: .links); sheet.raise(.layer, to: 4); sheet.raise(.layer, to: 2)
+check(sheet[.links] == 2_850 && sheet[.layer] == 4, "a total adds up, a record only rises")
+check(sheet.nearest(3).map(\.id) == ["links3k", "layer6"], "nearest first, one per ladder: \(sheet.nearest(3).map(\.id))")
 check(RapSheet().nearest(3).isEmpty && RapSheet().suggestion?.id == "breach1", "a new player gets the first charge")
 check(!Charge.all.filter(\.isSealed).contains { c in var s = RapSheet(); s.raise(c.tally, to: 5); return s.nearest(9).contains(c) }, "a sealed charge is never given away")
 
 // Two copies of one sheet: the run's and the save's.
 var mine = RapSheet(), theirs = RapSheet()
 mine.raise(.links, to: 40); mine.file(Charge.charge("core1")!, on: day); mine.unread = []; mine.rules = [1]
-theirs.raise(.links, to: 90); theirs.file(Charge.charge("loop1")!, on: day); theirs.rules = [2]
+theirs.raise(.links, to: 90); theirs.file(Charge.charge("clutch25")!, on: day); theirs.rules = [2]
 mine.merge(theirs)
-check(mine[.links] == 90 && mine.filed.count == 2 && mine.unread == ["loop1"] && mine.rules == [1, 2], "merging keeps the best of both")
+check(mine[.links] == 90 && mine.filed.count == 2 && mine.unread == ["clutch25"] && mine.rules == [1, 2], "merging keeps the best of both")
+
+// What Game Center remembers is old news: filed once, not marked as new, and never asked for again.
+var restored = RapSheet(); restored.file(Charge.charge("core1")!, on: day)
+restored.adopt(["nl.gridbreaker.ach.core1", "nl.gridbreaker.ach.score100", "nl.gridbreaker.ach.unknown"], on: day)
+check(Set(restored.filed.keys) == ["core1", "score100"] && restored.unread == ["core1"] && restored.imported, "Game Center's memory comes in quietly")
+check(restored.settle(on: day).isEmpty, "and is not announced later")
 
 // An older save gets what it already earned.
 var save = SaveData.empty
-save.breachBestLayer = 8; save.campaignProgress = 16; save.dailyStreak = 7; save.insertScore(260, on: day)
+save.breachBestLayer = 12; save.campaignProgress = 16; save.dailyStreak = 7; save.insertScore(260, on: day)
 for id in [4, 8] { _ = save.takedown.bank(TakedownJob.job(id)!, stars: 3, fullAlert: id == 4) }
 save.cyberdeck.ramLevel = CyberdeckUpgrade.ram.maxLevel
 var old = RapSheet(); old.read(save)
 let earned = Set(old.settle(on: day).map(\.id))
-check(earned == ["breach1", "layer5", "grid4x4", "layer8", "core1", "core5", "core10", "argus", "hydra", "alert1", "streak3", "streak7",
+check(earned == ["breach1", "layer6", "layer12", "core1", "core5", "core10", "argus", "hydra", "alert1", "streak3", "streak7",
                  "maxtrack", "score100", "score250"], "an older save: \(earned.sorted())")
+
+// A first run that goes well: layer 6, a Fever, a ghost, a few loops and clutches. It should not flood the player.
+let first = watch(plain, [blast(5, circuit: true), .feverStarted, blast(6, clutch: true), .ghosted(cell: 0), blast(5), .breached(layer: 1, bonus: 50),
+                          .layerStarted(layer: 6)]) { $0.stats.fevers = 4; $0.stats.cuts = 2; $0.stats.clutches = 3 }
+check(first == ["breach1", "firstfever", "failsafe", "layer6"], "a good first run brings four: \(first.sorted())")
 
 // In the save, and back.
 save.rapSheet = old
@@ -73,22 +84,25 @@ func blast(_ count: Int, burned: Int = 0, circuit: Bool = false, clutch: Bool = 
 let plain = Witness.Kind.breach(modifiers: 0)
 check(watch(plain, [blast(3)]) == [], "an ordinary line is no crime")
 check(watch(plain, [blast(12)]) == ["line8", "line10", "line12"], "a line of 12 is all three")
-check(watch(plain, [blast(4, circuit: true, clutch: true)]) == ["loop1", "clutch1", "showoff"], "a loop as a clutch")
-check(watch(plain, [blast(5, burned: 4)]) == ["burn4"], "four firewalls in one line")
+check(watch(plain, [blast(4, circuit: true, clutch: true)]) == ["showoff"], "a loop as a clutch")
+check(watch(plain, Array(repeating: blast(4, circuit: true), count: 50)) == ["loop50"], "fifty loops add up")
+check(watch(plain, Array(repeating: blast(4, clutch: true), count: 25)) == ["clutch25"], "so do clutches")
+check(watch(plain, [blast(5, burned: 6)]) == ["burn6"], "six firewalls in one line")
 check(watch(.job, [blast(5, burned: 9)]) == [] && watch(.protocolRun, [blast(5, burned: 9)]) == [], "burning is the job in QUARANTINE, so not there")
 check(watch(plain, [blast(3), .breached(layer: 1, bonus: 50)]) == ["breach1", "oneline"], "one line, one core")
 check(watch(plain, [blast(3), blast(3), .breached(layer: 1, bonus: 50)]) == ["breach1"], "two lines are not one")
 check(watch(plain, ram: 0.6, [blast(3), blast(3), .breached(layer: 1, bonus: 50)]) == ["breach1", "flatline"], "a core on the last second")
 check(watch(.job, [blast(3), .breached(layer: 1, bonus: 0)]) == [], "a campaign job is no core")
 check(watch(plain, [.ghosted(cell: 0)]) == ["failsafe"], "a ghost charge takes the blame")
-check(watch(plain, [.layerStarted(layer: 5)]) == ["layer5", "clean5"], "layer 5 without a cut")
-check(watch(plain, [.layerStarted(layer: 5)]) { $0.stats.cuts = 1 } == ["layer5"], "layer 5 with one")
-check(watch(.breach(modifiers: 1), [.layerStarted(layer: 5)]) { $0.stats.cuts = 1 } == ["layer5", "handicap5"], "with a modifier")
-check(watch(.breach(modifiers: 4), [.layerStarted(layer: 5)]) { $0.stats.cuts = 1 } == ["layer5", "handicap5", "stripped5"], "with all four")
-check(watch(.daily, [.layerStarted(layer: 9)]) { $0.columns = 5 } == ["grid4x4"], "the daily has its own depth, but the grid grows")
-check(watch(plain, [.feverStarted]) { $0.stats.fevers = 3 } == ["firstfever", "feverloop"], "three fevers in a run")
-check(watch(.job, [.feverStarted]) { $0.stats.fevers = 3 } == ["firstfever"], "a job is not a run")
-check(watch(.job, [blast(2, clutch: true)]) { $0.stats.clutches = 8 } == ["clutch1"], "TRIPWIRE hands out clutches")
+check(watch(plain, [.layerStarted(layer: 10)]) == ["layer6", "clean10"], "layer 10 without a cut")
+check(watch(plain, [.layerStarted(layer: 10)]) { $0.stats.cuts = 1 } == ["layer6"], "layer 10 with one")
+check(watch(.breach(modifiers: 1), [.layerStarted(layer: 5)]) { $0.stats.cuts = 1 } == ["handicap5"], "with a modifier")
+check(watch(.breach(modifiers: 4), [.layerStarted(layer: 5)]) { $0.stats.cuts = 1 } == ["handicap5", "stripped5"], "with all four")
+check(watch(.daily, [.layerStarted(layer: 9)]) { $0.columns = 5 } == [], "the daily has its own depth, and Land grab is about Classic")
+check(watch(plain, [.feverStarted]) { $0.stats.fevers = 11 } == ["firstfever"], "eleven fevers in a run")
+check(watch(plain, [.feverStarted]) { $0.stats.fevers = 12 } == ["firstfever", "feverloop"], "twelve fevers in a run")
+check(watch(.job, [.feverStarted]) { $0.stats.fevers = 12 } == ["firstfever"], "a job is not a run")
+check(watch(.job, [blast(2, clutch: true)]) { $0.stats.clutches = 10 } == [], "TRIPWIRE hands out clutches")
 check(watch(.daily, [.gameOver]) { $0.stats.cuts = 10 } == ["worstenemy"], "ten cuts")
 
 // A real run by a crude hand: whatever it does, the sheet agrees with the engine's own numbers.

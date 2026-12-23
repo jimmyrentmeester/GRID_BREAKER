@@ -3,6 +3,19 @@
 Append-only record of completed runs (newest first). This file — not commit
 prefixes — is the sole record of what's done.
 
+## Run #139 — The rap sheet fills at a slower pace (2026-12-23)
+Maintainer, on build 39: straight from the tutorial a whole lot of achievements unlocked very quickly.
+- **Measured** with bots as new players (`scripts/breach/charges-pace.mjs`): the first run of BREACH brought 6 to 11 charges.
+  Now 3 for a casual player, 4 for a good one and 5 for a very good one, then about one per run.
+- **Goals**: layers 6, 12, 15 and 18 (were 5, 8, 12, 15), layer 10 without a cut (5), 10 clutches in a run (5), 6 firewalls
+  in one line (4), 3,000 and 25,000 links (1,000 and 10,000). Loops and clutches now count up, to 50 and 25, instead of the first one.
+- **Live ones keep their goal in Classic**: Land grab is about Classic only again, and Fever dream takes 3 Fevers there and
+  12 in any other run.
+- **History comes in quietly.** What an older save or Game Center already had goes on the sheet without a banner. After a
+  reinstall Game Center's list used to arrive in one go, right behind the tutorial.
+- Eleven pictures got a new name with their goal; Land grab has a new one. `achievements.json` changed; still 49, 875 points.
+- Charges earned on a test build under a goal that changed are open again.
+
 ## Run #138 — Android: the whole of 2.0 as an app for friends (2026-12-23)
 Maintainer: make an APK that friends with an Android phone can play, do all that it needs and test it well.
 - **`Android/`** (D42, `docs/ANDROID.md`): BREACH, TAKEDOWN, the tap modes, shops, tutorial, music and effects. Not there:
