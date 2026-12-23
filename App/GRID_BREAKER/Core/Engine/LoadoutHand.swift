@@ -83,13 +83,14 @@ struct LoadoutHand: Sendable {
         }
         if target.map({ !isFree(at, $0) }) == true { target = nil }
         guard let next = target else {
-            let open = engine.nodes.filter { !$0.linked && $0.kind != .firewall }.map(middle).filter { isFree(at, $0) }
+            func far(_ p: Point) -> Double { (p.x - at.x) * (p.x - at.x) + (p.y - at.y) * (p.y - at.y) }
+            // Not the one it is on: an armored daemon is still open there, and only links when the line comes back.
+            let open = engine.nodes.filter { !$0.linked && $0.kind != .firewall }.map(middle).filter { far($0) > 0.25 && isFree(at, $0) }
             if engine.chain.count >= goal || held > 5 || (open.isEmpty && engine.chain.count > 2) {
                 let events = engine.release()
                 rest(0.75)
                 return events
             }
-            func far(_ p: Point) -> Double { (p.x - at.x) * (p.x - at.x) + (p.y - at.y) * (p.y - at.y) }
             target = open.min { far($0) < far($1) }
             return []
         }
