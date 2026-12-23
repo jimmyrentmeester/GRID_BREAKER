@@ -4,7 +4,7 @@
     python3 docs/release/2.0/metadata.py          checks Apple's limits and wasted keywords
     python3 docs/release/2.0/metadata.py --json   also writes metadata.json for the upload
 
-Two parts of the game were still open when this was written. Switch them on when they are in
+Protocol was still open when this was written. Switch it on when the new one is in
 `main`, run this again, and read the result once more.
 """
 import json
@@ -12,7 +12,7 @@ import re
 import sys
 from pathlib import Path
 
-LOADOUT = False         # PR 14: the Loadout replaces the cosmetics shop
+LOADOUT = True          # in main since 2026-12-23 (PR 14)
 PROTOCOL_JOBS = False   # Protocol becomes a run of Takedown jobs
 
 STYLE_EN = ("• LOADOUT: try every line, daemon set, core and palette on a live board, then wear it in every mode. "
