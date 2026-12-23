@@ -31,6 +31,8 @@ struct CampaignView: View {
         var offer: [BreachExploit] = []
         /// What it earned for the Loadout.
         var looks: [LoadoutItem] = []
+        /// And what it put on the rap sheet.
+        var charges: [Charge] = []
     }
 
     private var corp: Corp? {
@@ -136,10 +138,10 @@ struct CampaignView: View {
         let won = run.phase == .won
         let result = JobResult(job: job, fullAlert: fullAlert && job.isBoss, won: won, cuts: run.stats.cuts,
                                seconds: seconds, progress: won ? 1 : 1 - run.coreFraction)
-        let paid = store.recordJob(result)
+        let paid = store.recordJob(result), charges = RapDesk.shared.close()
         reward = Reward(isFirst: paid.first, credits: paid.credits,
                         offer: paid.first && !job.isBoss ? store.campaign.offer(for: job) : [],
-                        looks: PrestigeUnlocks.sync(store: store))
+                        looks: PrestigeUnlocks.sync(store: store), charges: charges)
         if paid.first && !job.isBoss { fallen = job }
         if paid.first && job.isBoss { AudioEngine.shared.play(.record) }
         go(.result(result))
@@ -694,6 +696,7 @@ private struct ResultPage: View {
             }
             Label("+\(reward.credits.formatted()) CR", systemImage: "bitcoinsign.circle.fill")
                 .font(.neonBody(16, .bold)).foregroundStyle(NeonTheme.gold)
+            if !reward.charges.isEmpty { ChargesRow(charges: reward.charges).padding(.top, 4) }
             if !reward.looks.isEmpty { UnlockedLooks(items: reward.looks, onEquip: onEquip).padding(.top, 4) }
             if !reward.offer.isEmpty {
                 Text("Keep one exploit for \(job.corp.name)").font(.neonTitle(18)).foregroundStyle(NeonTheme.textPrimary)

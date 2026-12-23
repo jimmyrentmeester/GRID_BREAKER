@@ -37,10 +37,11 @@ struct BreachView: View {
     /// PROTOCOL: a run of jobs, with the draft and recap of a run.
     init(protocolRun cleared: Set<Int>, deck: Cyberdeck, seed: UInt64, known: Set<BreachKind>, onMeet: @escaping (BreachKind) -> Void,
          taught: Set<String>, onTeach: @escaping (String) -> Void,
-         onExit: @escaping () -> Void, record: @escaping (BreachSnapshot) -> BreachOutcome) {
+         onExit: @escaping () -> Void, onEquip: @escaping (LoadoutItem) -> Void, record: @escaping (BreachSnapshot) -> BreachOutcome) {
         _model = State(initialValue: BreachModel(protocolRun: cleared, deck: deck, seed: seed, known: known, onMeet: onMeet,
                                                  taught: taught, onTeach: onTeach, record: record))
         self.onExit = onExit
+        self.onEquip = onEquip
     }
 
     init(training deck: Cyberdeck, onPlay: @escaping () -> Void, onCyberdeck: @escaping () -> Void,
@@ -639,9 +640,10 @@ private struct BreachRecap: View {
     /// What the run earned, or what a deeper one will.
     @ViewBuilder private var looks: some View {
         if let outcome = model.outcome {
+            if !outcome.charges.isEmpty { ChargesRow(charges: outcome.charges) }
             if !outcome.unlocked.isEmpty {
                 UnlockedLooks(items: outcome.unlocked, onEquip: onEquip)
-            } else if let next = outcome.next {
+            } else if let next = outcome.next, outcome.charges.isEmpty {
                 NextLookRow(next: next)
             }
         }

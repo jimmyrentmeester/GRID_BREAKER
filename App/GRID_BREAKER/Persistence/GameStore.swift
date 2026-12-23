@@ -127,6 +127,8 @@ final class GameStore {
         fresh.tutorialSeen = save.tutorialSeen
         // Onboarding state isn't "gameplay progress" — keep it so we don't re-grant CR.
         fresh.starterCreditsGranted = save.starterCreditsGranted
+        // Or Game Center would hand every old achievement back at the next launch.
+        fresh.rapSheet.imported = true
         save = fresh
         persist()
     }
@@ -145,7 +147,8 @@ final class GameStore {
     var lastDailyStreak: Int { save.dailyStreak }
     var feats: Feats {
         Feats(stars: totalStars, campaignProgress: campaignProgress, dailyStreak: lastDailyStreak,
-              breachLayer: breachBestLayer, bosses: Set(Corp.allCases.filter { save.takedown.isDone($0.boss) }))
+              breachLayer: breachBestLayer, bosses: Set(Corp.allCases.filter { save.takedown.isDone($0.boss) }),
+              threat: save.rapSheet.threat.level)
     }
 
     /// Grant an earn-only palette (idempotent, no Credits involved).
@@ -371,6 +374,22 @@ final class GameStore {
         return earned
     }
 
+    // MARK: Rap sheet
+
+    var rapSheet: RapSheet { save.rapSheet }
+
+    /// The one way to change the sheet. Reads the rest of the save first, then files what is due.
+    func updateSheet(on date: Date = Date(), _ change: (inout RapSheet) -> Void = { _ in }) -> [Charge] {
+        var sheet = save.rapSheet
+        change(&sheet)
+        sheet.read(save)
+        let filed = sheet.settle(on: date)
+        guard sheet != save.rapSheet else { return [] }
+        save.rapSheet = sheet
+        persist()
+        return filed
+    }
+
     // MARK: Daily hack
 
     /// Today's best on the daily hack (0 if the stored best is from another day).
@@ -396,6 +415,7 @@ final class GameStore {
             save.dailyStreak = (save.dailyStreakDay == day.yesterday) ? save.dailyStreak + 1 : 1
             save.dailyStreakDay = day.key
         }
+        save.rapSheet.rules.insert(day.twist.rawValue)
         persist()
         return (earned, isBest, save.dailyStreak)
     }
