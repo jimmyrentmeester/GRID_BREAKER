@@ -12,6 +12,8 @@ struct RootView: View {
     /// The PROTOCOL run on its page, so the job shown there is the one that opens it.
     @State private var protocolSeed: UInt64 = 1
     @State private var showBoot = true            // animated boot splash on cold launch
+    /// Where the menu leaves room for its core, as a fraction of the height.
+    @State private var coreHeight: CGFloat = 0.4
 
     private enum Screen { case menu, breach, modifiers, endless, dailySetup, daily, protocolSetup, protocolRun, campaign, cyberdeck, cosmetics, scores, rapSheet, tutorial, codex, settings }
     /// The guided onboarding tour through the shops (Phase C): buy → equip → done.
@@ -62,7 +64,7 @@ struct RootView: View {
             let _ = store.equippedPaletteID
             NeonTheme.background.ignoresSafeArea()
             if !isPlaying {
-                NeonBackdrop(coreHeight: 0.31, showsCore: screen == .menu && !showBoot, place: placeInMenus,
+                NeonBackdrop(coreHeight: coreHeight, showsCore: screen == .menu && !showBoot, place: placeInMenus,
                              palette: NeonTheme.current.id, calm: reduceMotion)
                     .ignoresSafeArea()
                     .accessibilityHidden(true)
@@ -198,7 +200,7 @@ struct RootView: View {
             if !prestigeToast.isEmpty, screen == .menu, !showBoot {
                 GeometryReader { geo in
                     PrestigeUnlockToast(items: prestigeToast)
-                        .position(x: geo.size.width / 2, y: geo.size.height * 0.31)
+                        .position(x: geo.size.width / 2, y: geo.size.height * coreHeight)
                 }
                     .ignoresSafeArea()
                     .allowsHitTesting(false)
@@ -291,6 +293,10 @@ struct RootView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
 
             Spacer(minLength: 120)       // the core lives here
+                .frame(maxWidth: .infinity)
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).midY } action: { middle in
+                    coreHeight = middle / UIScreen.main.bounds.height
+                }
 
             NeonCTA(title: "Jack in",
                     detail: store.breachBestScore > 0 ? "Best \(store.breachBestScore.formatted())" : "Breach") {
