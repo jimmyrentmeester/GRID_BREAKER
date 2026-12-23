@@ -39,8 +39,8 @@ struct WhatsNewView: View {
             row("infinity", NeonTheme.cyan, "Endless is called Classic",
                 "Same rules, same scores. You find it at the bottom of the menu.")
             row("checkmark.circle.fill", NeonTheme.gold, "What you earned is still yours",
-                credits > 0 ? "Your \(credits.formatted()) Credits, your upgrades and your cosmetics."
-                            : "Your upgrades and your cosmetics.")
+                credits > 0 ? "Your \(credits.formatted()) Credits, your upgrades and your looks."
+                            : "Your upgrades and your looks.")
         }
         .padding(.top, 6)
     }
@@ -96,7 +96,7 @@ struct GuideRow: View {
         case .upgrade:   return ("Cyberdeck", "cpu.fill", NeonTheme.gold)
         case .campaign:  return ("Campaign", "flag.fill", NeonTheme.cyan)
         case .daily:     return ("Daily hack", "calendar", NeonTheme.magenta)
-        case .look:      return ("Cosmetics", "paintpalette.fill", NeonTheme.gold)
+        case .look:      return ("Loadout", "paintpalette.fill", NeonTheme.gold)
         case .modifiers: return ("Modifiers", "slider.horizontal.3", NeonTheme.cyan)
         }
     }

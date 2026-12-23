@@ -36,6 +36,8 @@ final class NeonPipelines {
     let device: MTLDevice
     let queue: MTLCommandQueue
     let tunnel, quad, down, up, finish: MTLRenderPipelineState
+    /// The signs some daemon sets carry.
+    let signs: MTLTexture
 
     static let sceneFormat = MTLPixelFormat.rgba16Float
     static let screenFormat = MTLPixelFormat.bgra8Unorm
@@ -43,7 +45,8 @@ final class NeonPipelines {
     private init?() {
         guard let device = MTLCreateSystemDefaultDevice(),
               let queue = device.makeCommandQueue(),
-              let library = device.makeDefaultLibrary() else { return nil }
+              let library = device.makeDefaultLibrary(),
+              let signs = GlyphAtlas.make(device) else { return nil }
 
         func pipeline(_ vertex: String, _ fragment: String, _ format: MTLPixelFormat,
                       source: MTLBlendFactor? = nil, destination: MTLBlendFactor = .zero) throws
@@ -78,6 +81,7 @@ final class NeonPipelines {
         }
         self.device = device
         self.queue = queue
+        self.signs = signs
     }
 }
 
@@ -174,6 +178,7 @@ final class NeonRenderer {
             if count > 0 {
                 encoder.setRenderPipelineState(pipelines.quad)
                 encoder.setVertexBuffer(buffer, offset: 0, index: 1)
+                encoder.setFragmentTexture(pipelines.signs, index: 0)
                 encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4,
                                        instanceCount: count)
             }

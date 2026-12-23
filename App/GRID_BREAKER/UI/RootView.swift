@@ -18,18 +18,15 @@ struct RootView: View {
     private enum GuidedStep { case none, cyberdeck, cosmetics }
 
     /// Newly-earned prestige cosmetics awaiting their celebration toast (Cosmetics 2.0).
-    @State private var prestigeToast: [String] = []
+    @State private var prestigeToast: [LoadoutItem] = []
     @State private var prestigeToastTask: Task<Void, Never>?
-    /// Palette being live-previewed in the shop (transient, never persisted). Owned
-    /// here so the full-screen backdrop below re-renders when the preview changes.
-    @State private var shopPreviewPaletteID: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
 
     /// These screens bring their own stage, so the menu's one stops.
     private var isPlaying: Bool {
         switch screen {
-        case .breach, .tutorial, .endless, .daily, .protocolMode, .campaign: return true
+        case .breach, .tutorial, .endless, .daily, .protocolMode, .campaign, .cosmetics: return true
         default: return false
         }
     }
@@ -105,10 +102,9 @@ struct RootView: View {
     var body: some View {
         ZStack {
             // NeonTheme's statics aren't observable — these tracked reads make the
-            // full-screen backdrop re-theme LIVE on an equip or a shop preview
+            // full-screen backdrop re-theme LIVE on an equip
             // (without them it only re-rendered on the next screen change).
             let _ = store.equippedPaletteID
-            let _ = shopPreviewPaletteID
             NeonTheme.background.ignoresSafeArea()
             if !isPlaying {
                 NeonBackdrop(coreHeight: 0.31, showsCore: screen == .menu && !showBoot, place: placeInMenus,
@@ -129,13 +125,17 @@ struct RootView: View {
                            teaching: store.breachBestScore == 0, coaching: store.breachBestLayer < 5,
                            known: store.breachSeenKinds, onMeet: { store.meetBreachKind($0) },
                            taught: store.campaign.taught, onTeach: { store.teach($0) },
-                           onGuide: open, onExit: { screen = .menu }) { run in
+                           onGuide: open, onExit: { screen = .menu },
+                           onEquip: { $0.equip(in: store) }) { run in
                     let isBest = run.score > store.breachBestScore
                     let pays = store.runCreditMultiplier
                     let earned = store.recordBreach(score: run.score, layer: run.layer, creditMultiplier: pays)
                     GameCenterService.shared.reportRunEnd(run, daily: false)
-                    return BreachOutcome(creditsEarned: earned, isBest: isBest, best: store.breachBestScore, multiplier: pays,
-                                         guide: store.guideStep)
+                    let unlocked = PrestigeUnlocks.sync(store: store), best = store.breachBestLayer
+                    if !unlocked.isEmpty { AudioEngine.shared.play(.record) }
+                    return BreachOutcome(creditsEarned: earned, isBest: isBest, best: store.breachBestScore, unlocked: unlocked,
+                                         next: PrestigeUnlocks.next(after: best).map { NextLook(item: $0.item, layer: $0.layer, best: best) },
+                                         multiplier: pays, guide: store.guideStep)
                 }
                 .transition(.opacity)
             case .modifiers:
@@ -169,12 +169,15 @@ struct RootView: View {
                            teaching: store.breachBestScore == 0 && store.dailyBest(forDay: day.key) == 0,
                            known: store.breachSeenKinds, onMeet: { store.meetBreachKind($0) },
                            taught: store.campaign.taught, onTeach: { store.teach($0) },
-                           onExit: { screen = .menu }) { run in
+                           onExit: { screen = .menu },
+                           onEquip: { $0.equip(in: store) }) { run in
                     let result = store.recordDaily(score: run.score, on: day)
                     GameCenterService.shared.reportRunEnd(run, daily: true)
+                    let unlocked = PrestigeUnlocks.sync(store: store)
+                    if !unlocked.isEmpty { AudioEngine.shared.play(.record) }
                     return BreachOutcome(
                         creditsEarned: result.credits, isBest: result.isBest,
-                        best: store.dailyBest(forDay: day.key), days: result.streak,
+                        best: store.dailyBest(forDay: day.key), unlocked: unlocked, days: result.streak,
                         share: day.shareText(score: run.score, layer: run.layer, longest: run.stats.bestChain,
                                              streak: result.streak, link: GameStore.shareURL))
                 }
@@ -197,11 +200,10 @@ struct RootView: View {
                               onGuidedDone: { guidedTour = .cosmetics; store.teach(GuideStep.look.id); screen = .cosmetics },
                               onBack: { guidedTour = .none; screen = .menu }).playColumn().transition(.opacity)
             case .cosmetics:
-                CosmeticsView(store: store,
-                              previewPaletteID: $shopPreviewPaletteID,
-                              guided: guidedTour == .cosmetics,
-                              onGuidedDone: { guidedTour = .none; screen = .menu },
-                              onBack: { guidedTour = .none; screen = .menu }).playColumn().transition(.opacity)
+                LoadoutView(store: store,
+                            guided: guidedTour == .cosmetics,
+                            onGuidedDone: { guidedTour = .none; screen = .menu },
+                            onBack: { guidedTour = .none; screen = .menu }).transition(.opacity)
             case .scores:
                 HighScoresView(breachBest: store.breachBestScore,
                                breachLayer: store.breachBestLayer,
@@ -229,7 +231,7 @@ struct RootView: View {
             // Over the menu's core, the one spot with nothing to read or press.
             if !prestigeToast.isEmpty, screen == .menu, !showBoot {
                 GeometryReader { geo in
-                    PrestigeUnlockToast(names: prestigeToast)
+                    PrestigeUnlockToast(items: prestigeToast)
                         .position(x: geo.size.width / 2, y: geo.size.height * 0.31)
                 }
                     .ignoresSafeArea()
@@ -245,9 +247,7 @@ struct RootView: View {
         }
         .animation(.easeInOut(duration: 0.3), value: screen)
         .onAppear {
-            NeonTheme.current = Palettes.byID(store.equippedPaletteID)   // apply cosmetics
-            TrailSkins.equipped = TrailSkins.byID(store.equippedTrailID)
-            GlyphSets.equipped = GlyphSets.byID(store.equippedGlyphID)
+            LoadoutItem.applyEquipped(from: store)
             Haptics.enabled = store.hapticsEnabled
             AudioEngine.shared.musicVolume = store.musicVolume
             AudioEngine.shared.sfxVolume = store.sfxVolume
@@ -329,7 +329,7 @@ struct RootView: View {
                          color: NeonTheme.gold, next: next == .upgrade ? next : nil) {
                     if next == .upgrade { open(.upgrade) } else { tap(); screen = .cyberdeck }
                 }
-                MenuTile(label: "Cosmetics", detail: "Restyle", systemImage: "paintpalette.fill",
+                MenuTile(label: "Loadout", detail: "Your look", systemImage: "paintpalette.fill",
                          color: NeonTheme.gold, next: next == .look ? next : nil) { open(.look) }
             }
             HStack(spacing: 0) {
@@ -466,15 +466,20 @@ private struct BootSplash: View {
 /// gold, over the core, auto-dismissing. A pure opacity fade (reduce-motion-safe);
 /// never blocks input.
 private struct PrestigeUnlockToast: View {
-    let names: [String]
+    let items: [LoadoutItem]
+
+    /// An update can bring a whole row at once.
+    private var names: String {
+        items.prefix(3).map(\.fullName).joined(separator: " · ") + (items.count > 3 ? " and \(items.count - 3) more" : "")
+    }
 
     var body: some View {
         VStack(spacing: 4) {
-            Label("Prestige unlocked", systemImage: "star.fill")
+            Label("Unlocked in Loadout", systemImage: "star.fill")
                 .font(.neonTitle(17))
                 .foregroundStyle(NeonTheme.gold)
                 .neonGlow(NeonTheme.gold, radius: 8)
-            Text(names.joined(separator: " · "))
+            Text(names)
                 .font(.neonBody(13, .semibold))
                 .foregroundStyle(NeonTheme.textPrimary)
                 .multilineTextAlignment(.center)

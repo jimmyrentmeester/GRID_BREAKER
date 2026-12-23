@@ -21,6 +21,15 @@ Second of three steps from the proposal about the other modes (D35). #129 is the
 - Checked in the cloud: bot runs per modifier, and the recorded BREACH runs come out of the reference engine unchanged.
   The pull request says what was checked on the Mac.
 
+## Run #129 — The Loadout (2026-12-23)
+Maintainer: look critically at unlocks and cosmetics, and take them to the next level. Approved from a web prototype (D36).
+- **Fitting room** instead of the shop: a live board that plays itself, five shelves, and a tap to try anything on.
+- **Looks show everywhere**: every line and daemon set has its own shader form in BREACH, TAKEDOWN and the tap modes. Six cores.
+- **Goals**: a core from each boss; layers 5, 8, 12 and 15 of BREACH each bring a look. New looks appear at the end of the run.
+- **Cyberdeck**: numbers for BREACH too, and a finished upgrade can start your runs with its exploit (JS reference included).
+- Checked: all 14 engine checks (recorded games replay exactly), a clean build, and pictures of every line, set and core on an
+  iPhone 17 and iPhone SE simulator. Not checked: iPad, Reduce Motion, tapping through it by hand, a real iPhone.
+
 ## Run #128 — The daily hack becomes a BREACH run (2026-12-23)
 Maintainer: weigh all other modes, do they still fit or can they be better? From the proposal: start with the daily.
 - **One run for everyone**: every layer and every draft has its own seed from the date, with a standard deck (D35).

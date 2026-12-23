@@ -191,6 +191,8 @@ struct BreachEngine: Sendable {
         ramMax = config.ramBase + deck.ramBonus
         ram = ramMax
         deckGhosts = deck.ghosts
+        // Like in the draft: no Surge in a run without Fever.
+        if let start = deck.start, !(start == .surge && config.heatPerLink == 0) { install(start) }
         enterLayer()
     }
 
