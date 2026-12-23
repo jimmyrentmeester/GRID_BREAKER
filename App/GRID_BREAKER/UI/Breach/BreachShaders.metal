@@ -9,7 +9,7 @@ using namespace metal;
 struct Uniforms {
     float4 res;      // width, height (points), time, slow motion 0...1
     float4 cA, cB, cC, cBG;
-    float4 coreTint, wallTint;
+    float4 coreTint, wallTint;   // coreTint.w: the core's light on the beat, 1 at rest
     float4 core;     // centre x, y, light radius, camera zoom toward it
     float4 board;    // centre x, y, half width, half height
     float4 motion;   // time, camera z, warp, fever
@@ -114,7 +114,7 @@ fragment float4 breachTunnel(ScreenOut in [[stage_in]], constant Uniforms &u [[b
     // The light at the end.
     float r0 = length((px - u.core.xy) / u.core.z);
     col += mix(u.coreTint.rgb, mix(u.wallTint.rgb, u.cC.rgb, fever), .35)
-         * (.07 * exp(-r0 * 1.2) + .10 * exp(-r0 * r0 * 1.1)) * (1 + warp * 1.5);
+         * (.07 * exp(-r0 * 1.2) + .10 * exp(-r0 * r0 * 1.1)) * (1 + warp * 1.5) * u.coreTint.w;
     col *= 1 + warp * 1.3;
 
     // Slow motion drains the world of colour and lets rings of light hang in the air.

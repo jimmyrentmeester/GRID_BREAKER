@@ -107,6 +107,10 @@ final class AudioEngine {
     /// How deep in slow motion the game is (0…1): the music brakes and goes under water.
     var slow: Double = 0 { didSet { soundtrack.slow = slow } }
 
+    /// How hard the music hits right now (0…1), for the core on screen. A picture drawn now is
+    /// on the glass about a frame and a half later, so look that far ahead.
+    var beat: Double { isRunning ? soundtrack.beat(at: CACurrentMediaTime() + 0.02) : 0 }
+
     /// Why there is no music while the slider is up. Shown in Settings: silence must explain itself.
     var musicNote: String? {
         if soundtrack.yields { return "Silent while another app is playing" }
@@ -193,6 +197,13 @@ final class AudioEngine {
         }
         soundtrack.start()
         makeRoom()
+        measureLatency()
+    }
+
+    private func measureLatency() {
+        #if canImport(UIKit)
+        soundtrack.latency = AVAudioSession.sharedInstance().outputLatency
+        #endif
     }
 
     /// Someone who is already listening to music or a video keeps it: ours stays silent, the
@@ -226,6 +237,7 @@ final class AudioEngine {
         }
         startPool()
         makeRoom()
+        measureLatency()
     }
 
     /// A player may only start while the engine runs, and the engine can stop at any moment.
@@ -249,6 +261,10 @@ final class AudioEngine {
         // Another app starts or stops its music while the game is open.
         nc.addObserver(forName: AVAudioSession.silenceSecondaryAudioHintNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.makeRoom() }
+        }
+        // Headphones in or out: the sound takes another road to the ear.
+        nc.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.measureLatency() }
         }
         // Returning to the foreground is a reliable moment to re-check audio.
         nc.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in

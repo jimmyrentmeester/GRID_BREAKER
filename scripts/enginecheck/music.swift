@@ -117,5 +117,33 @@ check(roughest(mark, out.count) < steady * 1.6 && out[(mark + 8000)..<(mark + 90
 mixer.set(score: score, volume: 0, slow: 0); play(2)
 check(out.suffix(512).allSatisfy { $0 == 0 }, "sound off is silence")
 
+// MARK: The beat on screen
+
+/// Four kicks in a bar (a 50 Hz thump of 0.1 s), with a snare-like 2 kHz burst in between.
+let kicks = LoopSamples(frames: LoopMixer.barFrames)
+for i in 0..<kicks.frames {
+    let since = i % 24_500, off = (i + 12_250) % 24_500
+    let thump = since < 4410 ? 20_000 * sin(2 * .pi * 50 * Double(since) / 44_100) * (1 - Double(since) / 4410) : 0
+    let snap = off < 4410 ? 9000 * sin(2 * .pi * 2000 * Double(off) / 44_100) : 0
+    kicks.data[i * 2] = Int16(thump + snap); kicks.data[i * 2 + 1] = Int16(thump + snap)
+}
+let hits = LoopPulse(kicks)
+check((0..<4).allSatisfy { beat in (0..<3000).contains { hits.value(at: Double(beat * 24_500 + $0)) > 0.95 } }, "the core pulses on every kick")
+check((0..<4).allSatisfy { hits.value(at: Double($0 * 24_500 + 12_800)) < 0.15 }, "and not on a snare")
+check((0..<98).allSatisfy { abs(hits.value(at: Double($0 * 1000)) - hits.value(at: Double($0 * 1000 + 98_000 * 3))) < 0.001 }
+      && hits.value(at: -23_000) == hits.value(at: 75_000), "the pulse goes round with the loop")
+check(LoopPulse(LoopSamples(frames: 98_000)).value(at: 500) == 0, "a silent loop has no pulse")
+
+let timed = LoopMixer()
+timed.set(score: score, volume: 0.5, slow: 0)
+timed.queue(tone(.skyline, unit * 420))
+for i in 0..<400 { timed.render(512, left, right, at: 100 + Double(i * 512) / 44_100) }
+if let (sector, clock) = timed.clock() {
+    check(sector == .skyline && abs((clock.time - 100) * 44_100 - clock.position) < 600 && clock.beat > 0.9, "the clock tells where the music is")
+} else { check(false, "the clock tells where the music is") }
+timed.set(score: score, volume: 0, slow: 0)
+for i in 400..<500 { timed.render(512, left, right, at: 100 + Double(i * 512) / 44_100) }
+check(timed.clock()?.1.beat == 0, "no music, no pulse")
+
 print(failures == 0 ? "music: all good" : "music: \(failures) failed")
 exit(failures == 0 ? 0 : 1)

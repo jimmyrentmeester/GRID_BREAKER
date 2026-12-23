@@ -3,6 +3,15 @@
 Append-only record of completed runs (newest first). This file — not commit
 prefixes — is the sole record of what's done.
 
+## Run #126 — The core moves to the music (2026-12-23)
+Maintainer: it would be nice if the core pulsed a little with the music.
+- **`LoopPulse`** measures the low end of the drum and bass loops when a track loads; `LoopMixer` publishes its position,
+  and `AudioEngine.beat` works out how hard the music hits at the ear (including the delay of Bluetooth headphones).
+- **On screen** the core grows at most 5% and its light swells: in BREACH, on every TAKEDOWN target and boss, in the tap modes and
+  on the main menu. No drums yet: it follows the bass, at half strength. Slow motion slows it too. No music, no pulse.
+- A hit still moves it more than a beat, the ring around it stays still, and no rule reads it. Reduce Motion keeps only the light.
+- New cases in the `music` check. Not checked: how strong it feels, and the timing on an iPhone.
+
 ## Run #125 — TAKEDOWN: a new campaign, in the app (2026-12-22)
 Maintainer on the web version: "Leuke toevoeging", and later that the whole campaign may be redone like this, as long as
 bosses and mechanics are explained well.

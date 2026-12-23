@@ -15,6 +15,47 @@ final class LoopSamples: @unchecked Sendable {
     deinit { data.deallocate() }
 }
 
+/// Where the low end of a loop hits, measured from its samples: 0...1 for every moment. The
+/// core on screen breathes with this, so it can never drift from what is heard.
+struct LoopPulse: Sendable {
+    /// Frames per value: 400 in a bar, about 6 ms each.
+    static let step = 245
+    private let values: [Float]
+
+    init(_ loop: LoopSamples) {
+        let count = loop.frames / Self.step
+        // Two gentle low-passes at 90 Hz leave the kick and the bass; snares and hats are gone.
+        let k = Float(1 - exp(-2 * .pi * 90 / LoopMixer.sampleRate))
+        var a: Float = 0, b: Float = 0
+        var level = [Float](repeating: 0, count: count)
+        for i in 0..<count {
+            var sum: Float = 0
+            for frame in (i * Self.step)..<((i + 1) * Self.step) {
+                a += (Float(loop.data[frame * 2]) + Float(loop.data[frame * 2 + 1]) - a) * k
+                b += (a - b) * k
+                sum += b * b
+            }
+            level[i] = (sum / Float(Self.step)).squareRoot()
+        }
+        guard let top = level.max(), top > 30 else { values = level.map { _ in 0 }; return }
+        // Up at once, down over a fifth of a second. Twice round, so the end runs into the start.
+        let fall = Float(exp(-Double(Self.step) / LoopMixer.sampleRate / 0.11))
+        var held: Float = 0
+        for i in 0..<(count * 2) {
+            held = max(level[i % count] / top, held * fall)
+            level[i % count] = i < count ? level[i] : held * top
+        }
+        values = level.map { let x = min(1, $0 / top); return x * x * (3 - 2 * x) }
+    }
+
+    func value(at position: Double) -> Float {
+        guard !values.isEmpty, position.isFinite else { return 0 }
+        let at = position / Double(Self.step), whole = at.rounded(.down)
+        let i = (Int(whole) % values.count + values.count) % values.count, f = Float(at - whole)
+        return values[i] * (1 - f) + values[(i + 1) % values.count] * f
+    }
+}
+
 /// One track, loaded: a loop for every `MusicLayer`, in case order.
 final class LoopDeck: Sendable {
     let sector: MusicSector
@@ -50,6 +91,15 @@ final class LoopMixer: @unchecked Sendable {
         /// Tracks the audio thread is done with. Freed on the main thread.
         var retired: (replaced: LoopDeck?, finished: LoopDeck?)
         var playing: MusicSector?
+        var clock = Clock()
+    }
+
+    /// Where the music was at one moment, so the picture can work out where it is now.
+    struct Clock {
+        var position = 0.0
+        var time = -Double.infinity     // host time in seconds
+        var rate = 1.0
+        var beat: Float = 0, bass: Float = 0
     }
     private let lock = OSAllocatedUnfairLock(uncheckedState: Wishes())
 
@@ -110,10 +160,16 @@ final class LoopMixer: @unchecked Sendable {
         return withExtendedLifetime(old) { playing }
     }
 
+    /// The track that sounds, and its clock. Only as fresh as the last render.
+    func clock() -> (MusicSector, Clock)? {
+        lock.withLockUnchecked { w in w.playing.map { ($0, w.clock) } }
+    }
+
     // MARK: Audio thread
 
-    func render(_ frames: Int, _ left: UnsafeMutablePointer<Float>, _ right: UnsafeMutablePointer<Float>) {
-        exchange()
+    /// `time` is when the first of these frames reaches the output, in seconds of host time.
+    func render(_ frames: Int, _ left: UnsafeMutablePointer<Float>, _ right: UnsafeMutablePointer<Float>, at time: Double = 0) {
+        exchange(time)
         if wish.volume == 0 && volume < 0.0001 {        // sound is off: cost nothing
             volume = 0
             for i in 0..<frames { left[i] = 0; right[i] = 0 }
@@ -128,7 +184,7 @@ final class LoopMixer: @unchecked Sendable {
     }
 
     /// Take over the wishes if nobody is writing them; otherwise the last ones still hold.
-    private func exchange() {
+    private func exchange(_ time: Double) {
         let mine = self
         _ = lock.withLockIfAvailableUnchecked { w in
             mine.wish.gains = w.gains
@@ -145,6 +201,9 @@ final class LoopMixer: @unchecked Sendable {
                 mine.leaving = nil
             }
             w.playing = mine.deck?.sector
+            let heard: Float = mine.volume > 0.0001 ? 1 : 0
+            w.clock = Clock(position: mine.position, time: time, rate: mine.rate,
+                            beat: mine.level[MusicLayer.beat.rawValue] * heard, bass: mine.level[MusicLayer.bass.rawValue] * heard)
         }
     }
 

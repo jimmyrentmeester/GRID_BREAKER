@@ -21,6 +21,10 @@ final class Soundtrack {
     /// stopped that can take forever, and decoding the same track again would not help.
     private var queued: MusicSector?
     private var timer: Timer?
+    /// Per track: where the drums and the bass hit.
+    private var pulses: [MusicSector: (beat: LoopPulse, bass: LoopPulse)] = [:]
+    /// Seconds between the engine and the ear. Next to nothing on the speaker, a lot over Bluetooth.
+    var latency = 0.0
 
     /// The files repeat themselves this many frames past both ends. See `scripts/sound/pack.py`.
     private nonisolated static let margin = 8_192
@@ -32,10 +36,13 @@ final class Soundtrack {
     /// Outside the main actor, because the block runs on the audio thread.
     private nonisolated static func source(_ mixer: LoopMixer) -> AVAudioSourceNode {
         let format = AVAudioFormat(standardFormatWithSampleRate: LoopMixer.sampleRate, channels: 2)!
-        return AVAudioSourceNode(format: format) { _, _, frames, output in
+        return AVAudioSourceNode(format: format) { _, stamp, frames, output in
             let channels = UnsafeMutableAudioBufferListPointer(output)
             guard channels.count == 2, let left = channels[0].mData, let right = channels[1].mData else { return noErr }
-            mixer.render(Int(frames), left.assumingMemoryBound(to: Float.self), right.assumingMemoryBound(to: Float.self))
+            let known = stamp.pointee.mFlags.contains(.hostTimeValid)
+            let host = known ? stamp.pointee.mHostTime : mach_absolute_time()
+            mixer.render(Int(frames), left.assumingMemoryBound(to: Float.self), right.assumingMemoryBound(to: Float.self),
+                         at: AVAudioTime.seconds(forHostTime: host))
             return noErr
         }
     }
@@ -54,6 +61,16 @@ final class Soundtrack {
 
     func duck(to depth: Double, release: Double) { mixer.duck(to: depth, release: release) }
 
+    /// How hard the music hits at this moment, 0...1: the kick, or the bass while there are no
+    /// drums. Zero when nothing sounds. `time` is host time in seconds.
+    func beat(at time: Double) -> Double {
+        guard let (sector, clock) = mixer.clock(), let pulse = pulses[sector] else { return 0 }
+        let since = time - latency - clock.time
+        guard abs(since) < 1 else { return 0 }            // the engine stands still
+        let position = clock.position + since * clock.rate * LoopMixer.sampleRate
+        return Double(min(1, max(pulse.beat.value(at: position) * clock.beat, pulse.bass.value(at: position) * clock.bass * 0.5)))
+    }
+
     private func push() {
         mixer.set(score: score, volume: enabled && !yields ? volume * 0.72 : 0, slow: slow)
     }
@@ -67,7 +84,9 @@ final class Soundtrack {
         Task.detached(priority: .userInitiated) { [mixer] in
             let (deck, missing) = Self.load(sector)
             if let deck { mixer.queue(deck) }
+            let hits = deck.map { (beat: LoopPulse($0.layers[MusicLayer.beat.rawValue]), bass: LoopPulse($0.layers[MusicLayer.bass.rawValue])) }
             await MainActor.run {
+                if let hits { self.pulses[sector] = hits }
                 if deck != nil { self.queued = sector }
                 self.unreadable.formUnion(missing)
             }
