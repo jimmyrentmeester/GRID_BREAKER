@@ -3,9 +3,9 @@
 Append-only record of completed runs (newest first). This file — not commit
 prefixes — is the sole record of what's done.
 
-## Run #131 — Android: the whole of 2.0 as an app for friends (2026-12-23)
+## Run #132 — Android: the whole of 2.0 as an app for friends (2026-12-23)
 Maintainer: make an APK that friends with an Android phone can play, do all that it needs and test it well.
-- **`Android/`** (D38, `docs/ANDROID.md`): BREACH, TAKEDOWN, the tap modes, shops, tutorial, music and effects. Not there:
+- **`Android/`** (D39, `docs/ANDROID.md`): BREACH, TAKEDOWN, the tap modes, shops, tutorial, music and effects. Not there:
   Game Center, the choice of app icon.
 - **Rules**: 3 BREACH recordings, 36 TAKEDOWN games, 16 examples and the tutorial replay exactly.
 - **Picture**: the Metal shaders in GLSL, on their own thread. A phone that cannot keep up gets a softer picture first. The
@@ -16,8 +16,19 @@ Maintainer: make an APK that friends with an Android phone can play, do all that
 - An old software driver (SwiftShader 4) shows some colours of the core wrong; the exact one (ANGLE) shows them right.
 - Not checked: a real phone. So not how it feels, sounds and vibrates, nor how smooth it is on a cheap one.
 - QUARANTINE's thin bar shows its spores as twelve red blocks with a count above them, as on the iPhone: it looked like Fever.
-- Based on 2.0 as it was before #126 to #130. The pulse of the core, the BREACH daily, modifiers on BREACH and the name
-  Classic are not on Android yet.
+- Based on 2.0 as it was before #126 to #131. The pulse of the core, the BREACH daily and Protocol, modifiers on BREACH, the
+  Loadout and the name Classic are not on Android yet.
+
+## Run #131 — Protocol becomes a run of campaign jobs (2026-12-23)
+Last of the three steps from the proposal about the other modes (D35).
+- **Protocol on BREACH** (D38): a campaign job per layer, a draft in between, a boss every fourth layer, RAM carries over.
+  `ProtocolRun.swift`, `ProtocolRules.swift`; reference and bots in `scripts/breach/protocol*.mjs`.
+- **A page of its own** with the first job in a playing example and three steps. The draft says which job is next.
+- **Its own best score**, in Top runs and on the menu, paid on the BREACH curve.
+- The Protocol on tap rules is gone from the app. Its objectives are still in `GridEngine`, unused, with their checks.
+- **Share sheet**: the daily result showed a generic text icon; now the icon of the game. It is the only share button.
+- Checked in the cloud: bot runs, and the recorded campaign and BREACH runs come out of the reference engine unchanged.
+  The pull request says what was checked on the Mac.
 
 ## Run #130 — Modifiers, leaderboard and achievements move to BREACH; Endless becomes Classic (2026-12-23)
 Second of three steps from the proposal about the other modes (D35). #129 is the Loadout, on its own branch.
@@ -29,6 +40,15 @@ Second of three steps from the proposal about the other modes (D35). #129 is the
   rules, scores and leaderboard, but without modifiers.
 - Checked in the cloud: bot runs per modifier, and the recorded BREACH runs come out of the reference engine unchanged.
   The pull request says what was checked on the Mac.
+
+## Run #129 — The Loadout (2026-12-23)
+Maintainer: look critically at unlocks and cosmetics, and take them to the next level. Approved from a web prototype (D36).
+- **Fitting room** instead of the shop: a live board that plays itself, five shelves, and a tap to try anything on.
+- **Looks show everywhere**: every line and daemon set has its own shader form in BREACH, TAKEDOWN and the tap modes. Six cores.
+- **Goals**: a core from each boss; layers 5, 8, 12 and 15 of BREACH each bring a look. New looks appear at the end of the run.
+- **Cyberdeck**: numbers for BREACH too, and a finished upgrade can start your runs with its exploit (JS reference included).
+- Checked: all 14 engine checks (recorded games replay exactly), a clean build, and pictures of every line, set and core on an
+  iPhone 17 and iPhone SE simulator. Not checked: iPad, Reduce Motion, tapping through it by hand, a real iPhone.
 
 ## Run #128 — The daily hack becomes a BREACH run (2026-12-23)
 Maintainer: weigh all other modes, do they still fit or can they be better? From the proposal: start with the daily.

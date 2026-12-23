@@ -143,6 +143,10 @@ final class GameStore {
     /// The last *counted* Daily-Hack streak, regardless of whether it has lapsed
     /// since — prestige grants are permanent, so "reached 7 at some point" counts.
     var lastDailyStreak: Int { save.dailyStreak }
+    var feats: Feats {
+        Feats(stars: totalStars, campaignProgress: campaignProgress, dailyStreak: lastDailyStreak,
+              breachLayer: breachBestLayer, bosses: Set(Corp.allCases.filter { save.takedown.isDone($0.boss) }))
+    }
 
     /// Grant an earn-only palette (idempotent, no Credits involved).
     /// Returns true only when newly granted — the caller celebrates on true.
@@ -218,6 +222,33 @@ final class GameStore {
         persist()
     }
 
+    // MARK: Cosmetics (cores) — earn-only, same contract as the rest.
+
+    var equippedCoreID: String { save.equippedCoreID }
+    func ownsCore(_ id: String) -> Bool { save.ownedCoreIDs.contains(id) }
+
+    @discardableResult
+    func grantCore(id: String) -> Bool {
+        guard !ownsCore(id) else { return false }
+        save.ownedCoreIDs.append(id)
+        persist()
+        return true
+    }
+
+    func equipCore(_ id: String) {
+        guard ownsCore(id) else { return }
+        save.equippedCoreID = id
+        persist()
+    }
+
+    @discardableResult
+    func grantGlyphs(id: String) -> Bool {
+        guard !ownsGlyphs(id) else { return false }
+        save.ownedGlyphIDs.append(id)
+        persist()
+        return true
+    }
+
     // MARK: Cosmetics (app icons) — earn-only; equip state lives in iOS itself.
 
     func ownsIcon(_ id: String) -> Bool { save.ownedIconIDs.contains(id) }
@@ -288,17 +319,6 @@ final class GameStore {
         return earned
     }
 
-    /// Record a finished PROTOCOL run: pays Credits (shared economy) but does NOT touch
-    /// the Endless high-score list / leaderboard — PROTOCOL's score isn't comparable to
-    /// Endless, so it must not pollute that board.
-    @discardableResult
-    func recordProtocolRun(score: Int) -> Int {
-        let earned = salvaged(forScore: score)
-        save.cyberdeck.credits += earned
-        persist()
-        return earned
-    }
-
     // MARK: BREACH
 
     var breachBestScore: Int { save.breachBestScore }
@@ -324,6 +344,21 @@ final class GameStore {
         let earned = payBreach(score, multiplier: creditMultiplier)
         save.breachBestScore = max(save.breachBestScore, score)
         save.breachBestLayer = max(save.breachBestLayer, layer)
+        persist()
+        return earned
+    }
+
+    var protocolBestScore: Int { save.protocolBestScore }
+    var protocolBestLayer: Int { save.protocolBestLayer }
+    /// Jobs beaten in the campaign, which PROTOCOL adds to its pool.
+    var clearedJobs: Set<Int> { Set(TakedownJob.all.filter(save.takedown.isDone).map(\.id)) }
+
+    /// Record a finished PROTOCOL run. It scores in the range of BREACH and pays on the same curve,
+    /// but it is its own game with its own best. Returns Credits earned.
+    func recordProtocol(score: Int, layer: Int) -> Int {
+        let earned = payBreach(score)
+        save.protocolBestScore = max(save.protocolBestScore, score)
+        save.protocolBestLayer = max(save.protocolBestLayer, layer)
         persist()
         return earned
     }
@@ -385,8 +420,20 @@ final class GameStore {
         case .feverCapacitor: save.cyberdeck.feverLevel += 1
         case .salvage:        save.cyberdeck.salvageLevel += 1
         }
+        // The first finished track is used right away; after that the choice is the player's.
+        if save.cyberdeck.start == nil, upgrade.isMaxed(in: save.cyberdeck),
+           CyberdeckUpgrade.allCases.filter({ $0.isMaxed(in: save.cyberdeck) }).count == 1 {
+            save.cyberdeck.start = upgrade
+        }
         persist()
         return true
+    }
+
+    /// Choose which finished upgrade gives its exploit at the start of a BREACH run; nil for none.
+    func startRuns(with upgrade: CyberdeckUpgrade?) {
+        guard upgrade?.isMaxed(in: save.cyberdeck) != false else { return }
+        save.cyberdeck.start = upgrade
+        persist()
     }
 
     private func persist() {

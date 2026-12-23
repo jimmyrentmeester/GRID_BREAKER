@@ -419,6 +419,21 @@ the first BREACH run shows the verb with a ghost finger, the lessons are in Sett
   lower, to the old one. It has to be made in App Store Connect before the release; until then reports fail silently.
 - It does not count toward the BREACH best: other deck, other rules.
 
+## D38 — Protocol is a run of campaign jobs (replaces the tap Protocol)
+**2026-12-23.** The tap Protocol gave orders in a game that is no longer the main one. The campaign has sixteen jobs that are
+each played for half a minute and then done. In a row, with a draft in between, they make the run that BREACH itself is not:
+a different question every layer.
+- **HALCYON is always in**, the rest joins when beaten in the campaign, so the harder ones have had their
+  briefing and the campaign has a reward that lasts. HALCYON's are explained on the start page and in the draft.
+- **Shorter jobs**: 45% of the campaign goal (bosses 42%), growing 13% a layer for damage and 5% for things you count, because
+  exploits do not carry packets. Pace and pieces go up one BREACH layer per job.
+- **Bosses gain defences**, none for the first and one more for each next. A beaten boss gives its weapon for the rest of the run.
+- **Points per job, not per hit**: 500 for the first, 100 more for each next, double for a boss, a quarter extra without a cut.
+  The rules make damage incomparable (a lock counts to eight), and this way no job is worth stalling in.
+- **The next job is drawn before the draft**, so picking an exploit is a choice for something.
+- **Bots**: casual about 70 to 85 seconds and 4 or 5 layers, good about 205 to 225 seconds and 15 or 16.
+- **No leaderboard**: what is in the pool depends on campaign progress. Three achievements count (Fever twice, ghost charge).
+
 ## D37 — Run modifiers belong to BREACH, Endless is Classic
 **2026-12-23.** The main mode had no handicaps, no leaderboard and hardly an achievement; the old one had all three.
 - **Four modifiers, tuned with bots** (`scripts/breach/modifiers-sim.mjs`). Each cuts a run by a fifth to almost half. The bonus
@@ -452,7 +467,27 @@ the first BREACH run shows the verb with a ghost finger, the lessons are in Sett
 - **Own music wins** (same day). The session mixes with other apps, so two songs could play at once. While another app
   plays, ours is silent, and Settings says so (the maintainer took it for a bug with YouTube open). The three takes of a frequent effect are played in turn, not at random: never the same twice.
 
-## D38 — Android is a native Kotlin app, fed by the same files
+## D36 — The Loadout: looks that show in every mode, and a start exploit for a finished upgrade
+**2026-12-23.** The maintainer asked for a critical look at unlocks and cosmetics, tried a web prototype and approved it,
+start exploit included. What was wrong in 2.0: daemon sets did nothing in BREACH and TAKEDOWN, a trail was only a colour
+there, depth unlocked nothing, and the Cyberdeck listed tap-mode numbers.
+- **Four things to wear, plus the icon**: Line, Daemons, Core, Colours. Each line and each set has a form of its own in the
+  shaders, drawn on the same stage in every mode, so a look is never a mode's leftover.
+- **A look never tells a lie.** Firewalls stay red and every kind stays recognisable in every set. Nodes with a number or a
+  symbol of their own keep the plain crystal. No rule reads what you wear.
+- **Try before you choose.** The Loadout is a real board on the real engine that plays itself until you touch it. A tap tries
+  a look on, owned or not. Nothing on that board counts, and what you did not equip comes off when you leave.
+- **Cores are only earned**: one per TAKEDOWN boss, and Singularity at layer 12. BREACH depth (your best layer) also brings a
+  daemon set at 5, a line at 8 and a palette at 15.
+  Prices and older goals did not change, nor did any id in the save: everyone keeps what they had, and what was already
+  earned arrives at the first launch. Still no rarity, no timers, nothing for sale but for Credits.
+- **The end of a run tells you.** New looks are shown there, with a button to put them on; otherwise one quiet line names the
+  next one. No pop-ups in play.
+- **A finished upgrade starts your BREACH runs with its exploit** (RAM: Deep buffer, decode: Leech, shield: Ghost line, fever:
+  Surge, salvage: Honeypot), one at a time, your choice. In bot runs (60 each) that was worth 0 to 2 layers: a different start, not
+  a different game. The campaign and the daily ignore it, and default runs replay exactly as before.
+
+## D39 — Android is a native Kotlin app, fed by the same files
 - **Why not Skip** (the June port in `GridBreakerSkip/`): it has no Metal and only part of Canvas, and 2.0 is a Metal game.
   Why not one shared engine: the iPhone app is finished and stays as it is.
 - **Core** is `Core/` rewritten line by line, and proven by replaying the same recorded games. A rule changes in Swift

@@ -192,6 +192,11 @@ extension BreachEngine {
         exploits = loadout.exploits.filter { $0.value > 0 }
         ramMax += 5 * Double(level(.buffer))
         ram = ramMax
+        start(job, loadout)
+    }
+
+    /// Puts a job on the board. RAM, exploits and heat stay as they are, so a run can go on to the next one.
+    mutating func start(_ job: TakedownJob, _ loadout: TakedownLoadout) {
         layer = job.tier
         columns = job.columns
         cooldowns = Array(repeating: 0, count: cellCount)
@@ -430,13 +435,17 @@ extension BreachEngine {
         blast.good = result.good ?? (blast.gain > 0)
         events[at] = .detonated(blast)
         core -= blast.gain
-        guard core <= 0 else { return }
+        guard core <= 0 else {
+            countContract()
+            return
+        }
         core = 0
         phase = .breach
         phaseTimer = 0
         nodes = []
         sweeps = []
-        events.append(.breached(layer: layer, bonus: 0))
+        let bonus = finishContract()
+        events.append(.breached(layer: contract?.depth ?? layer, bonus: bonus))
     }
 
     /// Before a line goes off. An empty chain afterwards means nothing detonates.

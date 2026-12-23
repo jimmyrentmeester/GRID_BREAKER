@@ -57,6 +57,9 @@ struct SaveData: Codable, Sendable {
     var ownedGlyphIDs: [String] = ["classic"]
     /// Currently equipped node glyph set.
     var equippedGlyphID: String = "classic"
+    /// Core IDs owned ("data" is always owned; the rest is earned) and the one that is equipped.
+    var ownedCoreIDs: [String] = ["data"]
+    var equippedCoreID: String = "data"
     /// App-icon style IDs owned ("classic" is always owned). Which icon is *equipped*
     /// lives in iOS itself (`UIApplication.alternateIconName`), not here.
     var ownedIconIDs: [String] = ["classic"]
@@ -67,6 +70,9 @@ struct SaveData: Codable, Sendable {
     /// Best BREACH run: its score, and the deepest layer ever reached.
     var breachBestScore: Int = 0
     var breachBestLayer: Int = 0
+    /// Best PROTOCOL run since it is a run of TAKEDOWN jobs.
+    var protocolBestScore: Int = 0
+    var protocolBestLayer: Int = 0
     /// Raw values of the `BreachKind`s that have been introduced, so each is explained once.
     var breachSeenKinds: [Int] = []
 
@@ -74,10 +80,11 @@ struct SaveData: Codable, Sendable {
         case version, cyberdeck, highScores, soundEnabled, hapticsEnabled, campaignProgress, tutorialSeen
         case musicVolume, sfxVolume, tracksOff, shuffleTracks, dailyBestScore, dailyBestDay, dailyStreak, dailyStreakDay
         case ownedPaletteIDs, equippedPaletteID, ownedTrailIDs, equippedTrailID
-        case ownedGlyphIDs, equippedGlyphID, ownedIconIDs
+        case ownedGlyphIDs, equippedGlyphID, ownedCoreIDs, equippedCoreID, ownedIconIDs
         case starterCreditsGranted, campaignBests, campaignStars
         case enabledModifierIDs
         case breachBestScore, breachBestLayer, breachSeenKinds, takedown
+        case protocolBestScore, protocolBestLayer
     }
 
     static let empty = SaveData()
@@ -129,6 +136,7 @@ extension Cyberdeck {
         feverLevel = c.lenient(.feverLevel, or: feverLevel)
         salvageLevel = c.lenient(.salvageLevel, or: salvageLevel)
         credits = c.lenient(.credits, or: credits)
+        start = c.lenient(.start, or: start)
     }
 }
 
@@ -175,11 +183,16 @@ extension SaveData {
         ownedGlyphIDs = c.lenient(.ownedGlyphIDs, or: ownedGlyphIDs)
         if !ownedGlyphIDs.contains("classic") { ownedGlyphIDs.append("classic") }
         equippedGlyphID = c.lenient(.equippedGlyphID, or: equippedGlyphID)
+        ownedCoreIDs = c.lenient(.ownedCoreIDs, or: ownedCoreIDs)
+        if !ownedCoreIDs.contains("data") { ownedCoreIDs.append("data") }
+        equippedCoreID = c.lenient(.equippedCoreID, or: equippedCoreID)
         ownedIconIDs = c.lenient(.ownedIconIDs, or: ownedIconIDs)
         if !ownedIconIDs.contains("classic") { ownedIconIDs.append("classic") }
         enabledModifierIDs = c.lenient(.enabledModifierIDs, or: enabledModifierIDs)
         breachBestScore = c.lenient(.breachBestScore, or: breachBestScore)
         breachBestLayer = c.lenient(.breachBestLayer, or: breachBestLayer)
+        protocolBestScore = c.lenient(.protocolBestScore, or: protocolBestScore)
+        protocolBestLayer = c.lenient(.protocolBestLayer, or: protocolBestLayer)
         breachSeenKinds = c.lenient(.breachSeenKinds, or: breachSeenKinds)
     }
 }

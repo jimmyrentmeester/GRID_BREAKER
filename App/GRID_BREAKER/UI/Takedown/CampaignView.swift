@@ -29,6 +29,8 @@ struct CampaignView: View {
         var isFirst = false
         var credits = 0
         var offer: [BreachExploit] = []
+        /// What it earned for the Loadout.
+        var looks: [LoadoutItem] = []
     }
 
     private var corp: Corp? {
@@ -93,6 +95,7 @@ struct CampaignView: View {
             EmptyView()     // body draws the fight itself, on a stage of its own
         case let .result(result):
             ResultPage(result: result, reward: reward, save: store.campaign,
+                       onEquip: { $0.equip(in: store) },
                        onKeep: { exploit in
                            AudioEngine.shared.play(.install)
                            store.keepLoot(exploit, in: result.job.corp)
@@ -135,7 +138,8 @@ struct CampaignView: View {
                                seconds: seconds, progress: won ? 1 : 1 - run.coreFraction)
         let paid = store.recordJob(result)
         reward = Reward(isFirst: paid.first, credits: paid.credits,
-                        offer: paid.first && !job.isBoss ? store.campaign.offer(for: job) : [])
+                        offer: paid.first && !job.isBoss ? store.campaign.offer(for: job) : [],
+                        looks: PrestigeUnlocks.sync(store: store))
         if paid.first && !job.isBoss { fallen = job }
         if paid.first && job.isBoss { AudioEngine.shared.play(.record) }
         go(.result(result))
@@ -150,7 +154,7 @@ struct StagePropKey: PreferenceKey {
 }
 
 /// An empty square the stage fills with a boss or a piece.
-private struct Spot: View {
+struct Spot: View {
     let id: String
     let kind: StageProp.Kind
     var alpha: Float = 1
@@ -604,6 +608,7 @@ private struct ResultPage: View {
     let result: JobResult
     let reward: CampaignView.Reward
     let save: TakedownSave
+    let onEquip: (LoadoutItem) -> Void
     let onKeep: (BreachExploit) -> Void
     let onNext: () -> Void
     let onOther: () -> Void
@@ -689,6 +694,7 @@ private struct ResultPage: View {
             }
             Label("+\(reward.credits.formatted()) CR", systemImage: "bitcoinsign.circle.fill")
                 .font(.neonBody(16, .bold)).foregroundStyle(NeonTheme.gold)
+            if !reward.looks.isEmpty { UnlockedLooks(items: reward.looks, onEquip: onEquip).padding(.top, 4) }
             if !reward.offer.isEmpty {
                 Text("Keep one exploit for \(job.corp.name)").font(.neonTitle(18)).foregroundStyle(NeonTheme.textPrimary)
                     .lineLimit(1).minimumScaleFactor(0.7)

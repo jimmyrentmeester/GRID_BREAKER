@@ -5,11 +5,20 @@ struct BreachOutcome: Equatable {
     var creditsEarned: Int
     var isBest: Bool
     var best: Int
+    /// Looks this run earned, or else the next one that depth brings.
+    var unlocked: [LoadoutItem] = []
+    var next: NextLook?
     /// Daily only: days in a row, and a result to send to friends.
     var days: Int?
     var share: String?
     /// What the run's modifiers did to the Credits.
     var multiplier = 1.0
+}
+
+struct NextLook: Equatable {
+    var item: LoadoutItem
+    var layer: Int
+    var best: Int
 }
 
 /// How a campaign job ended.
@@ -50,9 +59,16 @@ final class BreachModel {
     private(set) var lesson: Int?
     private(set) var lessonNote = ""
     private(set) var lessonDone = false
-    /// Campaign: the job at hand, nil in a run. `score` then counts toward its goal.
-    let job: TakedownJob?
-    let weapon: StolenWeapon?
+    /// Campaign and PROTOCOL: the job at hand. In the campaign `score` counts toward its goal.
+    private(set) var job: TakedownJob?
+    private(set) var weapon: StolenWeapon?
+    /// PROTOCOL: how far the job is. `score` is that of the whole run there.
+    private(set) var progress = 0
+    /// PROTOCOL: the jobs beaten in the campaign, nil in every other mode.
+    let cleared: Set<Int>?
+    var isProtocol: Bool { cleared != nil }
+    /// PROTOCOL: what comes after the draft.
+    var upcoming: ProtocolRun.Turn? { snapshot.contract?.next }
     /// The daily: today's rule and seed. A restart plays the very same run again.
     let daily: DailyHack?
     /// Handicaps chosen for this run. The daily has none: it is the same for everyone.
@@ -71,7 +87,7 @@ final class BreachModel {
     @ObservationIgnored private(set) var snapshot: BreachSnapshot
     @ObservationIgnored private let deck: BreachDeck
     @ObservationIgnored private let record: (BreachSnapshot) -> BreachOutcome
-    @ObservationIgnored let loadout: TakedownLoadout
+    @ObservationIgnored private(set) var loadout: TakedownLoadout
     @ObservationIgnored private var onFinish: (BreachSnapshot, Double) -> Void = { _, _ in }
     /// Campaign and daily: lessons given before, and who to tell about a new one.
     @ObservationIgnored private var taught: Set<String> = []
@@ -108,6 +124,7 @@ final class BreachModel {
         self.onTeach = onTeach
         job = nil
         weapon = nil
+        cleared = nil
         loadout = TakedownLoadout()
         let engine = daily.map { BreachEngine(day: $0) }
             ?? BreachEngine(seed: .random(in: .min ... .max), deck: self.deck, config: RunModifier.config(self.modifiers))
@@ -131,6 +148,7 @@ final class BreachModel {
         teaching = false
         job = nil
         weapon = nil
+        cleared = nil
         loadout = TakedownLoadout()
         let engine = BreachEngine(seed: 7, config: .training)
         self.engine = engine
@@ -156,6 +174,7 @@ final class BreachModel {
         teaching = false
         self.job = job
         weapon = loadout.weapon
+        cleared = nil
         self.loadout = loadout
         self.onFinish = onFinish
         self.taught = taught
@@ -173,6 +192,39 @@ final class BreachModel {
         begin()
     }
 
+    /// PROTOCOL: one job after another. The page before it already showed the first one, so it brings the seed.
+    init(protocolRun cleared: Set<Int>, deck: Cyberdeck, seed: UInt64, known: Set<BreachKind>, onMeet: @escaping (BreachKind) -> Void,
+         taught: Set<String>, onTeach: @escaping (String) -> Void, record: @escaping (BreachSnapshot) -> BreachOutcome) {
+        self.deck = BreachDeck(deck)
+        self.cleared = cleared
+        daily = nil
+        modifiers = []
+        self.known = known
+        self.onMeet = onMeet
+        self.record = record
+        teaching = false
+        self.taught = taught
+        self.onTeach = onTeach
+        loadout = TakedownLoadout()
+        let engine = BreachEngine(protocolRun: cleared, deck: self.deck, seed: seed)
+        self.engine = engine
+        snapshot = engine.snapshot
+        scene = BreachScene(colors: .equipped())
+        scene.onCue = { [weak self] in self?.feel($0) }
+        scene.onText = { [weak self] in self?.show($0) }
+        haptics.prepare()
+        begin()
+    }
+
+    /// PROTOCOL: the engine decides which job is on the board.
+    private func followJob() {
+        guard isProtocol, let rule = snapshot.rule else { return }
+        job = rule.job
+        weapon = rule.weapon
+        loadout = TakedownLoadout(exploits: snapshot.exploits, weapon: rule.weapon, defences: rule.up)
+        scene.beginJob(for: rule.job.corp)
+    }
+
     /// The example of a job; nil when there is none.
     convenience init?(exampleOf job: TakedownJob) {
         guard let demo = TakedownDemo.all[job.id] else { return nil }
@@ -182,7 +234,8 @@ final class BreachModel {
 
     func restart() {
         let seed = UInt64.random(in: .min ... .max)
-        engine = job.map { BreachEngine(job: $0, loadout: loadout, seed: seed) }
+        engine = cleared.map { BreachEngine(protocolRun: $0, deck: deck, seed: seed) }
+            ?? job.map { BreachEngine(job: $0, loadout: loadout, seed: seed) }
             ?? daily.map { BreachEngine(day: $0) }
             ?? BreachEngine(seed: seed, deck: deck, config: RunModifier.config(modifiers))
         AudioEngine.shared.nextRun()
@@ -190,8 +243,15 @@ final class BreachModel {
         AudioEngine.shared.play(.start)
     }
 
+    /// Takes over what is equipped now.
+    func dress() {
+        scene.colors = .equipped()
+        scene.wear = .equipped()
+    }
+
     private func begin() {
         snapshot = engine.snapshot
+        dress()
         tempo = BreachTempo()
         stage = .playing
         outcome = nil
@@ -203,6 +263,7 @@ final class BreachModel {
         tip = teaching ? "Drag through the crystals, let go" : ""
         tipTime = teaching ? .infinity : 0
         tauntIn = 3
+        followJob()
         if let job {
             tip = job.hint
             tipTime = 9
@@ -301,10 +362,11 @@ final class BreachModel {
     private func refresh(_ dt: Double) {
         let s = snapshot
         // A boss can heal, so in the campaign the count may also go down.
-        let score = Double(job == nil ? s.score : s.coreMax - s.core)
+        let score = Double(job == nil || isProtocol ? s.score : s.coreMax - s.core)
         shownScore = abs(score - shownScore) < 1 ? score : shownScore + (score - shownScore) * min(1, dt * 13)
         // Write only what changed: every write is a SwiftUI update.
         set(\.score, Int(shownScore.rounded()))
+        set(\.progress, s.coreMax - s.core)
         set(\.layer, s.layer)
         set(\.isBoss, s.isBoss)
         set(\.ram, (s.ramFraction * 300).rounded() / 300)
@@ -434,12 +496,19 @@ final class BreachModel {
         draft = []
         scene.beginLayer()
         apply(events)
+        followJob()
         refresh(0)
         guard lesson == nil else {
             stage = .trained
             return
         }
         if snapshot.isBoss { AudioEngine.shared.play(.warden) }
+        if isProtocol, let job {
+            tauntIn = 3
+            scene.announce(job.name, danger: job.isBoss)
+            hint(job.hint, seconds: 9)
+            return
+        }
         scene.announce(snapshot.isBoss ? "WARDEN" : "LAYER \(snapshot.layer)", danger: snapshot.isBoss)
         if snapshot.core < snapshot.coreMax { scene.announceOverkill(1 - snapshot.coreFraction) }
         switch snapshot.layer {
@@ -483,7 +552,7 @@ final class BreachModel {
             }
             haptics.decodeStreak(count, threshold: 7, fever: snapshot.fever > 0)
         case let .cracked(cell), let .ghosted(cell):
-            if case .ghosted = event, job == nil, lesson == nil { GameCenterService.shared.report(.failsafe) }
+            if case .ghosted = event, job == nil || isProtocol, lesson == nil { GameCenterService.shared.report(.failsafe) }
             audio.play(.crack, pan: side(cell))
             haptics.impact(.rigid, intensity: 0.7)
         case let .corrupted(cell):

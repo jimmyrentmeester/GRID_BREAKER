@@ -123,8 +123,9 @@ struct TakedownJob: Identifiable, Sendable, Equatable {
     let rule: Rule
     let columns: Int
     /// The BREACH layer whose pace and pieces this job borrows.
-    let tier: Int
-    let goal: Int
+    var tier: Int
+    /// PROTOCOL plays the same jobs with goals and paces of its own.
+    var goal: Int
     let unit: String
     /// Seconds to beat for the third star.
     let par: Int

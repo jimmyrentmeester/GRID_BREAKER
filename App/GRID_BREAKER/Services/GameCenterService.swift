@@ -20,7 +20,7 @@ enum GCLeaderboard: String {
 /// Achievements. All earnable through normal play — never purchasable (see
 /// docs/MONETIZATION.md: real money must not touch the gameplay economy).
 enum GCAchievement: String, CaseIterable {
-    // Run achievements: 1, 2, 4 and 6 also in BREACH and the daily, the others in the tap modes.
+    // Run achievements: 1, 2, 4 and 6 also in BREACH and the daily (1, 2 and 4 in PROTOCOL), the others in Classic.
     case firstFever   = "nl.gridbreaker.ach.firstfever"    // trigger Fever Mode once
     case feverLoop    = "nl.gridbreaker.ach.feverloop"     // 3 fevers in one run
     case cleanStreak  = "nl.gridbreaker.ach.streak25"      // clean streak of 25
@@ -40,7 +40,7 @@ enum GCAchievement: String, CaseIterable {
 
 /// Which ruleset a finished run was played under (for routing reports).
 enum GCRunMode {
-    case endless, campaign, protocolMode
+    case endless, campaign
 }
 
 // MARK: - Diagnostics
@@ -196,27 +196,27 @@ final class GameCenterService {
     func reportRunEnd(_ s: SessionSnapshot, mode: GCRunMode) {
         switch mode {
         case .endless: submit(score: s.score, to: .endless)
-        case .campaign, .protocolMode: break    // campaign/PROTOCOL rank ≠ comparable score
+        case .campaign: break    // no comparable score
         }
-        // Run achievements still earn in PROTOCOL (it's a real challenge run).
         if s.feversTriggered >= 1 { report(.firstFever) }
         if s.feversTriggered >= 3 { report(.feverLoop) }
         if s.bestCleanStreak >= 25 { report(.cleanStreak) }
         if s.gridSize == .fourByFour { report(.gridExpanded) }
-        if mode != .campaign && mode != .protocolMode {   // score landmarks: endless only
+        if mode != .campaign {   // score landmarks: endless only
             if s.score >= 100 { report(.score100) }
             if s.score >= 250 { report(.score250) }
             if s.score >= 500 { report(.score500) }
         }
     }
 
-    /// The same for a BREACH run, daily or not. A mistake caught by a ghost charge is
+    /// The same for a run on BREACH rules. PROTOCOL has no board, and its jobs decide the size of the
+    /// grid, so that one is no achievement there. A mistake caught by a ghost charge is
     /// reported when it happens, like the shield in the tap modes.
-    func reportRunEnd(_ s: BreachSnapshot, daily: Bool) {
-        submit(score: s.score, to: daily ? .daily : .breach)
+    func reportRunEnd(_ s: BreachSnapshot, board: GCLeaderboard?) {
+        if let board { submit(score: s.score, to: board) }
         if s.stats.fevers >= 1 { report(.firstFever) }
         if s.stats.fevers >= 3 { report(.feverLoop) }
-        if s.columns > 4 { report(.gridExpanded) }
+        if board != nil && s.columns > 4 { report(.gridExpanded) }
     }
 
     /// Sync meta achievements from persisted progress. Idempotent — call on
