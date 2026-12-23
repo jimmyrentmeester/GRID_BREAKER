@@ -7,6 +7,9 @@ final class NeonStageView: MTKView, MTKViewDelegate {
     var onFrame: ((Double) -> (NeonUniforms, [NeonInstance])?)?
     var onLayout: ((CGSize) -> Void)?
     var model: BreachModel?
+    /// Raw touches for a board that is not a run.
+    var onPress: ((Press) -> Void)?
+    enum Press { case down(CGPoint), move(CGPoint), up, lost }
     /// Numbers are never smaller than this; higher where the stage is shown shrunk.
     var smallestText: CGFloat = 0
 
@@ -127,16 +130,18 @@ final class NeonStageView: MTKView, MTKViewDelegate {
     // MARK: Touches
 
     override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-        guard let model, tracked == nil, let touch = touches.first else { return }
+        guard model != nil || onPress != nil, tracked == nil, let touch = touches.first else { return }
         tracked = touch
-        model.touchBegan(touch.location(in: self))
+        model?.touchBegan(touch.location(in: self))
+        onPress?(.down(touch.location(in: self)))
     }
 
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) {
-        guard let model, let touch = tracked, touches.contains(touch) else { return }
+        guard let touch = tracked, touches.contains(touch) else { return }
         // Every sample the digitizer took, so a fast flick never skips a node.
         for sample in event?.coalescedTouches(for: touch) ?? [touch] {
-            model.touchMoved(sample.location(in: self))
+            model?.touchMoved(sample.location(in: self))
+            onPress?(.move(sample.location(in: self)))
         }
     }
 
@@ -145,12 +150,14 @@ final class NeonStageView: MTKView, MTKViewDelegate {
         tracked = nil
         model?.touchMoved(touch.location(in: self))
         model?.touchEnded()
+        onPress?(.up)
     }
 
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) {
         guard let touch = tracked, touches.contains(touch) else { return }
         tracked = nil
         model?.dropLine()
+        onPress?(.lost)
     }
 }
 
@@ -243,6 +250,7 @@ struct NeonBackdrop: UIViewRepresentable {
         let coordinator = context.coordinator, scene = coordinator.scene
         let height = coreHeight, showsCore = showsCore
         scene.colors = .equipped()
+        scene.wear = .equipped()
         scene.calm = calm
         scene.corp = corp
         scene.props = props

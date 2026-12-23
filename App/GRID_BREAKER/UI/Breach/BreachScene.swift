@@ -20,9 +20,10 @@ final class BreachScene {
         static let white = Tint(repeating: 1)
         static let packet = Tint(0.90, 0.96, 1)
 
-        @MainActor static func equipped() -> Colors {
-            let trail = TrailSkins.equipped
-            let primary = NeonTheme.cyan.tint, secondary = NeonTheme.magenta.tint, accent = NeonTheme.gold.tint
+        @MainActor static func equipped() -> Colors { of(NeonTheme.current, TrailSkins.equipped) }
+
+        @MainActor static func of(_ palette: Palette, _ line: TrailSkin) -> Colors {
+            let primary = palette.primary.tint, secondary = palette.secondary.tint, accent = palette.accent.tint
             var used = [danger, primary]
             // The palette's own colour first; a stand-in when it sits too close to one in use.
             func pick(_ wishes: [Tint]) -> Tint {
@@ -33,10 +34,10 @@ final class BreachScene {
                 used.append(choice)
                 return choice
             }
-            return Colors(background: NeonTheme.background.tint, primary: primary,
+            return Colors(background: palette.background.tint, primary: primary,
                           secondary: secondary, accent: accent,
-                          dim: NeonTheme.gridLineDim.tint,
-                          wire: (trail.isOff ? NeonTheme.cyan : trail.color()).tint,
+                          dim: palette.gridDim.tint,
+                          wire: line.color(in: palette).tint,
                           armored: pick([secondary, Tint(1, 0.25, 0.80), Tint(0.62, 0.38, 1), Tint(0.72, 0.84, 1)]),
                           cache: pick([accent, Tint(1, 0.82, 0.25), white, Tint(0.20, 0.95, 1)]),
                           worm: pick([Tint(0.45, 1, 0.30), Tint(0.20, 0.95, 1), Tint(0.62, 0.38, 1)]))
@@ -65,7 +66,14 @@ final class BreachScene {
 
     var layout = BreachLayout()
     var colors: Colors
+    /// The equipped line, daemons and core. They change the picture and nothing else.
+    var wear = Wear.equipped()
+    var coreLook = CoreLook()
+    /// The Loadout screen: softer bangs, because this one never stops.
+    var isGentle = false
     var calm = false
+    /// The core of this layer is a Warden.
+    var isWarden = false
     /// How deep in slow motion this frame is, 0...1. Only colours the picture.
     var slow: Float = 0
     /// Menus only: where the core should drift to, and whether it is on show.
@@ -83,6 +91,8 @@ final class BreachScene {
     var job = JobLook()
     /// Campaign menus: bosses and pieces that sit on top of parts of the screen.
     var props: [StageProp] = []
+    /// Props fade out at the sides of this part of the screen; nil for the whole screen.
+    var propBounds: ClosedRange<CGFloat>?
     /// Numbers and words that lie on the board this frame.
     var marks: [StageMark] = []
     /// True while damage is still flying toward the core.
@@ -509,7 +519,7 @@ final class BreachScene {
     }
 
     enum Shape: Int { case socket, node, glow, spark, ring, wire, core, sweep, dial, shard,
-                          eye, light, port, heart, door, star, frost }
+                          eye, light, port, heart, door, star, frost, hole }
 
     func put(_ shape: Shape, _ p: Vec, _ half: Vec, _ tint: Tint, alpha: Float = 1,
                      rotation: Float = 0, seed: Float = 0, extra: Float = 0,
@@ -521,11 +531,16 @@ final class BreachScene {
     }
 
     func putSegment(_ shape: Shape, _ a: Vec, _ b: Vec, width: Float, pad: Float, _ tint: Tint,
-                            alpha: Float = 1, seed: Float = 0, _ p0: Float = 0, _ p1: Float = 0) {
+                            alpha: Float = 1, seed: Float = 0, _ p0: Float = 0, _ p1: Float = 0, _ p2: Float = 0) {
         let d = b - a, length = simd_length(d)
         guard length > 2 || shape == .spark else { return }
         put(shape, (a + b) / 2, Vec(length / 2 + pad, width), tint, alpha: alpha,
-            rotation: atan2(d.y, d.x), seed: seed, p0, p1)
+            rotation: atan2(d.y, d.x), seed: seed, p0, p1, p2)
+    }
+
+    /// A piece of your line, in the equipped style.
+    func putLine(_ a: Vec, _ b: Vec, _ tint: Tint, alpha: Float = 1, seed: Float, width: Float, arcs: Float) {
+        putSegment(.wire, a, b, width: 22, pad: 3, tint, alpha: alpha, seed: seed, width, arcs, Float(wear.line))
     }
 
     // MARK: Frame
@@ -565,11 +580,13 @@ final class BreachScene {
                         pull: state.holding ? 0.06 * Float(state.chain.count) : 0,
                         house: corp?.tint, gloom: job.gloom)
         marks.removeAll(keepingCapacity: true)
+        isWarden = state.isBoss
         if let rule = state.rule { job.follow(rule, state, self, dt) }
         return frame(dt, mood) { tint in
             drawCore(state, tint, dt)
             drawBoard(state, dt)
             if let rule = state.rule { drawMarks(state, rule) }
+            if !props.isEmpty { drawProps(dt) }
         }
     }
 
@@ -625,7 +642,8 @@ final class BreachScene {
         recoil = max(-14, min(14, recoil + recoilSpeed * dt))
         coreAppear = min(1, coreAppear + dt * 1.6)
         shatterAge += dt
-        zoom += ((calm ? 0 : zoomGoal) - zoom) * min(1, dt * 11)
+        zoom += ((calm || isGentle ? 0 : zoomGoal) - zoom) * min(1, dt * 11)
+        coreLook.follow(finger.map { ($0 - core) / max(200, Float(layout.board.width)) }, hit: coreHit, time: time, dt)
     }
 
     func drawCore(_ state: BreachSnapshot, _ tint: Tint, _ dt: Float) {
@@ -640,8 +658,8 @@ final class BreachScene {
         if let rule = state.rule {
             drawTarget(rule, core + jitter, size, ease)
         } else {
-            put(.core, core + jitter, Vec(repeating: size * 1.4), tint, alpha: ease, seed: 1,
-                state.isBoss ? 0 : Float((state.layer - 1) % 4), 1 - coreShown, coreHit, state.isBoss ? 1 : 0)
+            drawSkin(core + jitter, size, tint, alpha: ease, shape: Float((state.layer - 1) % 4), isWarden: state.isBoss,
+                     damage: 1 - coreShown, hit: coreHit)
         }
         let pending = min(coreShown, Float(state.pendingDamage) * perDamage)
         put(.dial, core, Vec(repeating: radius * 1.5 + 8), tint, coreShown, pending)
@@ -664,9 +682,30 @@ final class BreachScene {
         guard idleScale > 0.02 else { return }
         let radius = min(Float(layout.coreRadius), 170) * idleScale
         let cycle = time.truncatingRemainder(dividingBy: 6)
-        put(.core, core, Vec(repeating: radius * swell * 1.4), tint, alpha: idleScale, seed: 1,
-            floor(time / 6).truncatingRemainder(dividingBy: 4), 0.35 + 0.2 * sin(time * 0.7),
-            exp(-cycle * 4) * 0.7)
+        drawSkin(core, radius * swell, tint, alpha: idleScale, shape: floor(time / 6).truncatingRemainder(dividingBy: 4),
+                 damage: 0.35 + 0.2 * sin(time * 0.7), hit: wear.core == .data ? exp(-cycle * 4) * 0.7 : 0)
+    }
+
+    /// The equipped core. `r` already swells on the beat. A Warden never dresses up: you should know it at a glance.
+    func drawSkin(_ p: Vec, _ r: Float, _ tint: Tint, alpha: Float, shape: Float, isWarden: Bool = false,
+                  damage: Float, hit: Float, wearing skin: CoreSkin.Look? = nil) {
+        switch isWarden ? .data : skin ?? wear.core {
+        case .data:
+            put(.core, p, Vec(repeating: r * 1.4), tint, alpha: alpha, seed: 1, isWarden ? 0 : shape, damage, hit, isWarden ? 1 : 0)
+        case let .boss(corp):
+            var look = JobLook()
+            look.gaze = coreLook.gaze
+            look.lid = coreLook.lid
+            look.bare = 0.35 + damage * 0.65
+            look.door = max(0, damage - 0.25) * 1.1
+            look.wheel = time * 0.25 + damage * 5
+            look.heat = 0.1 + damage * 0.85
+            // Mostly your own colour, so the board stays one picture.
+            drawBoss(corp, p, r, alpha: alpha, damage: damage, hit: hit, look: look,
+                     tint: simd_mix(tint, corp.tint, Tint(repeating: 0.35)))
+        case .singularity:
+            put(.hole, p, Vec(repeating: r * 2), tint, alpha: alpha, damage, hit)
+        }
     }
 
     func drawBoard(_ state: BreachSnapshot, _ dt: Float) {
@@ -724,8 +763,8 @@ final class BreachScene {
         if let finger, state.holding { points.append(finger) }
         for i in points.indices.dropFirst() {
             let loose = finger != nil && state.holding && i == points.count - 1
-            putSegment(.wire, points[i - 1], points[i], width: 22, pad: 3, wire, alpha: loose ? 0.6 : 1,
-                       seed: Float(i), 1.6 + heat * 1.6, 0.6 + heat)
+            putLine(points[i - 1], points[i], wire, alpha: loose ? 0.6 : 1, seed: Float(i),
+                    width: 1.6 + heat * 1.6, arcs: 0.6 + heat)
         }
         if let finger {
             put(.glow, finger, Vec(repeating: 70 + heat * 50), wire, alpha: 0.45 + heat * 0.35)
@@ -743,6 +782,7 @@ final class BreachScene {
     /// `size` is half a node in cells, `pace` how fast it moves to another one.
     func drawNode(id: Int, cell: Int, shape: BreachKind, tint: Tint, life: Float, linked: Bool,
                   pulls: Bool, extra: Float, size: Float = 0.56, pace: Float = 22, alpha: Float = 1, gilds: Bool = true,
+                  set: Int? = nil,
                   _ dt: Float) {
         let home = center(cell), side = cellSize
         var body = bodies[id] ?? Body(p: home, kind: shape)
@@ -769,7 +809,7 @@ final class BreachScene {
         let base = shape == .firewall ? Colors.danger : gilds ? heated(tint) : tint
         put(.node, body.p, Vec(repeating: side * (size + 0.07 * near)),
             simd_mix(base, Colors.white, Tint(repeating: near * 0.25)), alpha: alpha, seed: Float(abs(id % 512)) * 1.7, extra: extra,
-            shape.look, life, linked ? 1 : 0, max(0.01, scale))
+            shape.look(in: set ?? wear.set), life, linked ? 1 : 0, max(0.01, scale))
     }
 
     // MARK: Classic modes
@@ -779,8 +819,8 @@ final class BreachScene {
             let radius = Float(layout.coreRadius), ease = 1 - pow(1 - coreAppear, 3)
             coreShown += (1 - Float(progress) - coreShown) * min(1, dt * 8)
             let jitter = Vec(.random(in: -3.5...3.5), .random(in: -3.5...3.5)) * coreHit
-            put(.core, core + jitter, Vec(repeating: radius * ease * (1 + coreHit * 0.07) * swell * 1.4), tint, alpha: ease,
-                seed: 1, 1, 1 - coreShown, coreHit, 0)
+            drawSkin(core + jitter, radius * ease * (1 + coreHit * 0.07) * swell, tint, alpha: ease, shape: 1,
+                     damage: 1 - coreShown, hit: coreHit)
             put(.dial, core, Vec(repeating: radius * 1.5 + 8), tint, 1 - coreShown, 0)
         }
         let half = cellSize / 2 - 2
@@ -795,7 +835,7 @@ final class BreachScene {
             let (shape, tint, extra) = look(node)
             let life = node.isPersistent ? 1 : Float(max(0, min(1, (node.expiresAt - state.elapsed) / node.lifespan)))
             drawNode(id: node.id.hashValue, cell: node.cellIndex, shape: shape, tint: tint, life: life,
-                     linked: false, pulls: false, extra: extra, dt)
+                     linked: false, pulls: false, extra: extra, set: node.hasOwnSign ? 0 : nil, dt)
         }
         bodies = bodies.filter { $0.value.seen == frameIndex }
     }
@@ -945,7 +985,7 @@ final class BreachScene {
             if k < 0.6 {
                 put(.node, pop.p, Vec(repeating: side * 0.56),
                     simd_mix(pop.tint, Colors.white, Tint(repeating: 0.35 * tension)), seed: Float(pop.cell) * 2.3,
-                    extra: pop.kind == .worm ? 0 : 1, pop.kind.look, 1, 1, 1 - 0.22 * tension + k)
+                    extra: pop.kind == .worm ? 0 : 1, pop.kind.look(in: wear.set), 1, 1, 1 - 0.22 * tension + k)
             }
         }
 
@@ -996,9 +1036,8 @@ final class BreachScene {
         var alive = false
         for i in 1..<max(1, points.count + (fuse.loop ? 1 : 0)) where fuse.age <= Self.breath + Float(i) * fuse.step {
             alive = true
-            putSegment(.wire, points[i - 1], points[i % points.count], width: 22, pad: 3,
-                       simd_mix(colors.accent, Colors.white, Tint(repeating: k)), alpha: 1 + k * 0.6,
-                       seed: Float(i), 2 + k * 3, 1.8 * (1 - k))
+            putLine(points[i - 1], points[i % points.count], simd_mix(colors.accent, Colors.white, Tint(repeating: k)),
+                    alpha: 1 + k * 0.6, seed: Float(i), width: 2 + k * 3, arcs: 1.8 * (1 - k))
         }
         self.fuse = alive ? fuse : nil
     }
@@ -1006,16 +1045,22 @@ final class BreachScene {
     func drawBolts(_ dt: Float) {
         for i in bolts.indices { bolts[i].t += dt / 0.30 }
         let radius = Float(layout.coreRadius)
+        // Nothing hits a black hole: it swallows, in a spiral.
+        let falls = wear.core == .singularity && corp == nil && !isWarden
         for bolt in bolts where bolt.t >= 1 && coreAppear > 0 {
             coreHit = min(1, coreHit + 0.3)
             coreShown = max(0, coreShown - bolt.share * perDamage)
-            burst(core + Vec(.random(in: -0.5...0.5), .random(in: -0.5...0.5)) * radius, bolt.tint, 5, 300, 0.9)
+            if !falls { burst(core + Vec(.random(in: -0.5...0.5), .random(in: -0.5...0.5)) * radius, bolt.tint, 5, 300, 0.9) }
             onCue(.coreHit)
         }
         bolts.removeAll { $0.t >= 1 }
         for bolt in bolts {
             func position(_ t: Float) -> Vec {
                 let u = t * t * (1.6 - 0.6 * t)
+                if falls {
+                    let d = bolt.from - core, a = atan2(d.y, d.x) + u * u * 4
+                    return core + Vec(cos(a), sin(a)) * simd_length(d) * (1 - u)
+                }
                 let p = bolt.from + (core - bolt.from) * u
                 return Vec(p.x + bolt.bend * sin(u * .pi) * 0.6, p.y)
             }
@@ -1030,7 +1075,7 @@ final class BreachScene {
     }
 
     func uniforms(_ mood: Mood, accent: Tint, coreTint: Tint) -> NeonUniforms {
-        let still: Float = calm ? 0 : 1
+        let still: Float = calm ? 0 : isGentle ? 0.25 : 1
         let shakeX = Float.random(in: -0.5...0.5) * shake * still
         let shakeY = (Float.random(in: -0.5...0.5) * shake + recoil) * still
         var u = NeonUniforms()
@@ -1057,7 +1102,7 @@ final class BreachScene {
             return SIMD4(w.p.x, w.p.y, w.age * w.speed, w.strength * (1 - w.age / w.life) * (calm ? 0.2 : 1))
         }
         u.waves = (packed(0), packed(1), packed(2), packed(3))
-        u.fx = SIMD4(aberration * (calm ? 0.2 : 1), flash * (calm ? 0.3 : 1), time,
+        u.fx = SIMD4(aberration * (calm ? 0.2 : 1), flash * (calm ? 0.3 : isGentle ? 0.4 : 1), time,
                      mood.over ? 0.55 : 0)
         u.flash = SIMD4(flashTint, 1)
         return u
