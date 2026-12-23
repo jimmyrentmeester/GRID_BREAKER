@@ -16,6 +16,11 @@ Maintainer: weigh all other modes, do they still fit or can they be better? From
   the daily page on all seven days on an iPhone 17 and an iPhone SE.
   Not checked: a run on screen, pause, draft and recap, the shortened page on the SE, and feel on a real iPhone.
 
+## Run #127 — Room for the Game Center icon (2026-12-23)
+Maintainer: the Game Center icon at the top right overlaps the UI.
+- Apple floats its access point over the top right corner of the main menu, exactly where the Credits stood. The Credits now
+  stand under the wordmark, on the left, and that corner stays empty. Other screens never show the icon.
+
 ## Run #126 — The core moves to the music (2026-12-23)
 Maintainer: it would be nice if the core pulsed a little with the music.
 - **`beats.json`** holds every kick and snare of the four tracks, written by the script that plays them (`music.py --beats`).

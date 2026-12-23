@@ -251,11 +251,12 @@ struct RootView: View {
         let today = DailyHack()
         let streak = store.dailyStreak(today: today.key, yesterday: today.yesterday)
         return VStack(spacing: 10) {
-            HStack(alignment: .top) {
+            // All on the left: Game Center floats its own icon in the top right corner.
+            VStack(alignment: .leading, spacing: 6) {
                 Wordmark(size: 32)
-                Spacer(minLength: 8)
-                CreditsLabel(credits: store.cyberdeck.credits).padding(.top, 8)
+                CreditsLabel(credits: store.cyberdeck.credits)
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
 
             Spacer(minLength: 120)       // the core lives here
 
