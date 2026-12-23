@@ -12,7 +12,7 @@ import UIKit
 /// recurring leaderboard (daily reset) so it mirrors the in-game daily challenge.
 enum GCLeaderboard: String {
     case endless = "nl.gridbreaker.lb.endless"
-    /// Not the board of v1.3 (`nl.gridbreaker.lb.daily`): those are tap scores, a hundred times smaller.
+    /// Not the board of v1.3 (`nl.gridbreaker.lb.daily`): those are tap scores, far lower than these.
     case daily   = "nl.gridbreaker.lb.dailybreach"
 }
 

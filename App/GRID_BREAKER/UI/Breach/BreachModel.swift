@@ -317,6 +317,7 @@ final class BreachModel {
             teaching = false
             scene.showsHint = false
             tipTime = 0
+            if let daily { hint(daily.twist.hint, seconds: 9) }
         }
         if tipTime > 0 { tipTime -= dt } else if !tip.isEmpty { tip = "" }
         advanceLesson(dt)

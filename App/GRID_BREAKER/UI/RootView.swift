@@ -108,7 +108,8 @@ struct RootView: View {
                           onBack: { screen = .menu }).playColumn().transition(.opacity)
             case .daily:
                 let day = day       // a run past midnight still counts for the day it started
-                BreachView(deck: store.cyberdeck, daily: day, teaching: store.breachBestScore == 0,
+                BreachView(deck: store.cyberdeck, daily: day,
+                           teaching: store.breachBestScore == 0 && store.dailyBest(forDay: day.key) == 0,
                            known: store.breachSeenKinds, onMeet: { store.meetBreachKind($0) },
                            taught: store.campaign.taught, onTeach: { store.teach($0) },
                            onExit: { screen = .menu }) { run in

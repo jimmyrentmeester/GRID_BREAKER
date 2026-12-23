@@ -66,7 +66,8 @@ App page ▸ left sidebar ▸ **Services ▸ Game Center ▸ Set up / Enable**.
 | Reference name | Leaderboard ID | Type | Score format | Sort |
 | --- | --- | --- | --- | --- |
 | Endless – All Time | `nl.gridbreaker.lb.endless` | **Classic** | Integer | High → Low |
-| Daily Challenge | `nl.gridbreaker.lb.daily` | **Recurring** (daily reset) | Integer | High → Low |
+| Daily hack, from 2.0 | `nl.gridbreaker.lb.dailybreach` | **Recurring** (daily reset) | Integer | High → Low |
+| Daily Challenge, up to 1.3 | `nl.gridbreaker.lb.daily` | **Recurring** (daily reset) | Integer | High → Low |
 - For the **daily** board choose **Recurring**, duration **1 day**, so it mirrors the
   in-game daily challenge. Each needs at least one **localization** (display name, e.g.
   "English (U.S.)" → "Endless" / "Daily"). Image optional.
