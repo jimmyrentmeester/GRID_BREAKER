@@ -130,10 +130,8 @@ struct BreachSnapshot: Sendable, Equatable {
     var ramFraction: Double { max(0, min(1, ram / ramMax)) }
     var coreFraction: Double { coreMax > 0 ? Double(core) / Double(coreMax) : 0 }
     func node(at cell: Int) -> BreachNode? { nodes.first { $0.cell == cell } }
-    /// QUARANTINE: how close the spores are to taking over, 0...1.
-    var sporeLoad: Double {
-        min(1, Double(nodes.filter { $0.kind == .firewall }.count) / Double(JobRule.sporeLimit))
-    }
+    /// QUARANTINE: spores on the grid. At `JobRule.sporeLimit` they take over.
+    var sporeCount: Int { nodes.filter { $0.kind == .firewall }.count }
     /// DEAD DROP: the line starts on the packet.
     var carriesPacket: Bool { chain.first.flatMap(node(at:))?.kind == .packet }
 }

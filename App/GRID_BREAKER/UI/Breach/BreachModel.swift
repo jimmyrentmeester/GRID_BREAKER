@@ -11,6 +11,8 @@ struct BreachOutcome: Equatable {
     /// Daily only: days in a row, and a result to send to friends.
     var days: Int?
     var share: String?
+    /// What the run put on your rap sheet.
+    var charges: [Charge] = []
     /// What the run's modifiers did to the Credits.
     var multiplier = 1.0
 }
@@ -49,6 +51,8 @@ final class BreachModel {
     private(set) var ramSeconds = 0
     private(set) var heat = 0.0
     private(set) var feverOn = false
+    /// QUARANTINE only, a job without Fever: how many spores there are, in the place of the heat bar.
+    private(set) var spores: Int?
     private(set) var exploits: [(exploit: BreachExploit, level: Int)] = []
     private(set) var draft: [BreachExploit] = []
     private(set) var stats = BreachStats()
@@ -96,6 +100,7 @@ final class BreachModel {
     @ObservationIgnored private var pilot: DemoPilot?
     @ObservationIgnored private var demoTime = 0.0
     private var isDemo: Bool { pilot != nil }
+    @ObservationIgnored private var isTraining = false
     @ObservationIgnored private var tauntIn = 3.0
     /// Kinds that have been explained, in this run or an earlier one.
     @ObservationIgnored private var known: Set<BreachKind>
@@ -109,6 +114,8 @@ final class BreachModel {
     @ObservationIgnored private var teaching: Bool
     /// Seconds until the next lesson (or the same one again) is laid out.
     @ObservationIgnored private var lessonIn: Double?
+    /// Takes notes for the rap sheet; nobody watches a lesson or an example.
+    @ObservationIgnored private var witness: Witness?
 
     init(deck: Cyberdeck, daily: DailyHack? = nil, modifiers: [RunModifier] = [], teaching: Bool, known: Set<BreachKind>,
          onMeet: @escaping (BreachKind) -> Void, taught: Set<String> = [], onTeach: @escaping (String) -> Void = { _ in },
@@ -157,6 +164,7 @@ final class BreachModel {
         scene.onCue = { [weak self] in self?.feel($0) }
         scene.onText = { [weak self] in self?.show($0) }
         haptics.prepare()
+        isTraining = true
         begin()
         startLesson(0)
     }
@@ -251,6 +259,7 @@ final class BreachModel {
 
     private func begin() {
         snapshot = engine.snapshot
+        watch()
         dress()
         tempo = BreachTempo()
         stage = .playing
@@ -273,6 +282,21 @@ final class BreachModel {
         scene.showsHint = teaching
         scene.beginRun()
         refresh(0)
+    }
+
+    private func watch() {
+        guard !isDemo, !isTraining else { return }
+        RapDesk.shared.beginRun()
+        let kind: Witness.Kind = isProtocol ? .protocolRun : job != nil ? .job : daily != nil ? .daily
+            : .breach(modifiers: modifiers.count)
+        witness = Witness(kind, sheet: RapDesk.shared.sheet)
+    }
+
+    /// Before the run is banked, so that the recap knows about it.
+    private func testify(_ events: [BreachEvent], _ before: BreachSnapshot) {
+        guard let filed = witness?.see(events, before: before, after: snapshot, on: Date()), let sheet = witness?.sheet else { return }
+        let isOver = snapshot.phase == .over || snapshot.phase == .won
+        if !filed.isEmpty || isOver { RapDesk.shared.commit(sheet, filed) }
     }
 
     // MARK: Frame
@@ -351,10 +375,12 @@ final class BreachModel {
     }
 
     private func apply(_ events: [BreachEvent]) {
+        let before = snapshot
         snapshot = engine.snapshot
         guard !events.isEmpty else { return }
         scene.handle(events, snapshot)
         guard !isDemo else { return }
+        testify(events, before)
         events.forEach(feel)
         judge(events)
     }
@@ -371,7 +397,8 @@ final class BreachModel {
         set(\.isBoss, s.isBoss)
         set(\.ram, (s.ramFraction * 300).rounded() / 300)
         set(\.ramSeconds, Int(max(0, s.ram).rounded(.up)))
-        let heat = job?.rule == .infection ? s.sporeLoad : s.fever > 0 ? min(1, s.fever / s.feverMax) : s.heat
+        set(\.spores, job?.rule == .infection ? s.sporeCount : nil)
+        let heat = s.fever > 0 ? min(1, s.fever / s.feverMax) : s.heat
         set(\.heat, (heat * 200).rounded() / 200)
         set(\.feverOn, s.fever > 0)
         let owned = BreachExploit.allCases.compactMap { e in s.exploits[e].map { (exploit: e, level: $0) } }
@@ -552,7 +579,6 @@ final class BreachModel {
             }
             haptics.decodeStreak(count, threshold: 7, fever: snapshot.fever > 0)
         case let .cracked(cell), let .ghosted(cell):
-            if case .ghosted = event, job == nil || isProtocol, lesson == nil { GameCenterService.shared.report(.failsafe) }
             audio.play(.crack, pan: side(cell))
             haptics.impact(.rigid, intensity: 0.7)
         case let .corrupted(cell):

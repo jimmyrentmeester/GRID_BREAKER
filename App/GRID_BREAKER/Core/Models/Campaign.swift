@@ -179,6 +179,8 @@ struct Feats: Sendable, Equatable {
     var breachLayer = 0
     /// Corps whose boss is beaten.
     var bosses: Set<Corp> = []
+    /// The threat level on the rap sheet, from 1.
+    var threat = 1
 }
 
 /// An earn-only unlock condition for a prestige cosmetic (Cosmetics 2.0 —
@@ -192,6 +194,7 @@ enum Prestige: Sendable, Equatable {
     case dailyStreak(Int)    // a counted Daily-Hack streak ≥ n days
     case breachLayer(Int)    // a BREACH run that reached layer n
     case boss(Corp)          // this corp's boss beaten in the campaign
+    case threat(Int)         // a threat level on the rap sheet
 
     /// How far along, and how far to go. Never past the goal.
     func progress(_ feats: Feats) -> (now: Int, goal: Int) {
@@ -203,6 +206,7 @@ enum Prestige: Sendable, Equatable {
         case .dailyStreak(let n): (now, goal) = (feats.dailyStreak, n)
         case .breachLayer(let n): (now, goal) = (feats.breachLayer, n)
         case .boss(let corp):     (now, goal) = (feats.bosses.contains(corp) ? 1 : 0, 1)
+        case .threat(let n):      (now, goal) = (feats.threat, n)
         }
         return (min(now, goal), goal)
     }
@@ -221,6 +225,7 @@ enum Prestige: Sendable, Equatable {
         case .dailyStreak(let n): return "\(n)-day Daily streak"
         case .breachLayer(let n): return "Reach Breach layer \(n)"
         case .boss(let corp):     return "Beat \(corp.boss.name)"
+        case .threat(let n):      return "Rap sheet: \(Threat.all[n - 1].name.lowercased())"
         }
     }
 
@@ -233,6 +238,7 @@ enum Prestige: Sendable, Equatable {
         case .dailyStreak:        return "\(now)/\(goal) days"
         case .breachLayer:        return "Layer \(now)/\(goal)"
         case .boss:               return self.goal
+        case .threat:             return "Threat \(now)/\(goal)"
         }
     }
 }

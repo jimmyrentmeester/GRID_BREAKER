@@ -73,30 +73,10 @@ App page ▸ left sidebar ▸ **Services ▸ Game Center ▸ Set up / Enable**.
   in-game daily challenge. Each needs at least one **localization** (display name, e.g.
   "English (U.S.)" → "Endless" / "Daily"). Image optional.
 
-### Achievements (▸ Achievements ▸ + ) — create all **13**
-For each: set **Achievement ID** (below), **Point value** (suggested; total ≤ 1000),
-**Hidden = No**, **Achievable more than once = No**, add a localization (title +
-pre-/post-earned description), and upload a **1024×1024** image (required).
-
-| Achievement ID | Suggested title | Pts |
-| --- | --- | --- |
-| `nl.gridbreaker.ach.firstfever` | First Fever | 10 |
-| `nl.gridbreaker.ach.feverloop` | Fever Loop (3 in a run) | 25 |
-| `nl.gridbreaker.ach.streak25` | Clean Streak ×25 | 50 |
-| `nl.gridbreaker.ach.failsafe` | Failsafe | 10 |
-| `nl.gridbreaker.ach.toolbelt` | Toolbelt (grab a power-up) | 10 |
-| `nl.gridbreaker.ach.grid4x4` | Grid Expanded (4×4) | 25 |
-| `nl.gridbreaker.ach.score100` | Score 100 | 10 |
-| `nl.gridbreaker.ach.score250` | Score 250 | 25 |
-| `nl.gridbreaker.ach.score500` | Score 500 | 50 |
-| `nl.gridbreaker.ach.core1` | First Core | 25 |
-| `nl.gridbreaker.ach.core5` | Core Depth (core 5) | 75 |
-| `nl.gridbreaker.ach.core10` | The Monolith (all 10) | 150 |
-| `nl.gridbreaker.ach.maxtrack` | Maxed Track | 100 |
-
-(Total = 565 / 1000.) The required **1024×1024 images are ready** in
-`docs/gamecenter/achievements/` — one PNG per ID (see that folder's README for the
-file→ID map). Regenerate with `swift scripts/makebadges.swift`.
+### Achievements (▸ Achievements ▸ + )
+The list for 2.0 is `docs/release/2.0/achievements.json`: 49 achievements, 13 of them live since v1.3 and 36 new. The pictures are in
+`docs/gamecenter/achievements/`. Update title, descriptions and picture of the thirteen; their id and points stay. **Achievable more
+than once = No** for all, **Hidden = Yes** for the three that say so. The total must stay at 1,000 points or less.
 
 ### Wire it to the build
 - The **`com.apple.developer.game-center`** entitlement is already in the project; with

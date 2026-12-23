@@ -40,6 +40,7 @@ MORE WAYS IN
 MAKE IT YOURS
 • CYBERDECK: permanent upgrades for a bigger RAM buffer, more RAM from every link, ghost charges and longer Fever.
 {STYLE_EN}
+• 49 achievements to chase.
 
 LOOK AND SOUND
 • A live 3D tunnel at the full resolution of your screen, with slow motion when it counts.
@@ -78,6 +79,7 @@ NOG MEER
 MAAK HET VAN JOU
 • CYBERDECK: blijvende upgrades voor een grotere RAM-buffer, meer RAM per link, ghost charges en langere Fever.
 {STYLE_NL}
+• 49 achievements om op te jagen.
 
 BEELD EN GELUID
 • Een levende 3D-tunnel op de volle resolutie van je scherm, met slow motion als het erop aankomt.
@@ -99,7 +101,7 @@ NEW_GB = f"""GRID_BREAKER 2.0 is a new game built around one line.
 • DAILY HACK is now a Breach run with a rule for every weekday. Your streak carries on.
 • PROTOCOL is now a run of Takedown jobs, one after the other.
 • A live 3D world, slow motion, new sound effects and a soundtrack that follows your run.
-• New menus, a new tutorial and a new icon.
+• 36 new achievements, new menus, a new tutorial and a new icon.
 • The LOADOUT: try every look on a live board. Looks now show in every mode.
 
 Coming from 1.3? You keep your Credits, upgrades, cosmetics and scores. The new campaign starts fresh, and Endless is now called Classic."""
@@ -111,7 +113,7 @@ NEW_NL = f"""GRID_BREAKER 2.0 is een nieuw spel rond één lijn.
 • DAILY HACK is nu een Breach-run met een regel per weekdag. Je reeks loopt gewoon door.
 • PROTOCOL is nu een run van Takedown-klussen, de ene na de andere.
 • Een levende 3D-wereld, slow motion, nieuwe geluidseffecten en een soundtrack die je run volgt.
-• Nieuwe menu's, een nieuwe tutorial en een nieuw icoon.
+• 36 nieuwe achievements, nieuwe menu's, een nieuwe tutorial en een nieuw icoon.
 • De LOADOUT: probeer elke look op een levend bord. Looks zie je nu in elke modus.
 
 Kom je van 1.3? Je houdt je Credits, upgrades, cosmetics en scores. De nieuwe campaign begint leeg, en Endless heet nu Classic."""

@@ -75,6 +75,8 @@ struct SaveData: Codable, Sendable {
     var protocolBestLayer: Int = 0
     /// Raw values of the `BreachKind`s that have been introduced, so each is explained once.
     var breachSeenKinds: [Int] = []
+    /// The achievements: what was filed, and the counts behind them.
+    var rapSheet = RapSheet()
 
     enum CodingKeys: String, CodingKey {
         case version, cyberdeck, highScores, soundEnabled, hapticsEnabled, campaignProgress, tutorialSeen
@@ -83,7 +85,7 @@ struct SaveData: Codable, Sendable {
         case ownedGlyphIDs, equippedGlyphID, ownedCoreIDs, equippedCoreID, ownedIconIDs
         case starterCreditsGranted, campaignBests, campaignStars
         case enabledModifierIDs
-        case breachBestScore, breachBestLayer, breachSeenKinds, takedown
+        case breachBestScore, breachBestLayer, breachSeenKinds, takedown, rapSheet
         case protocolBestScore, protocolBestLayer
     }
 
@@ -194,5 +196,6 @@ extension SaveData {
         protocolBestScore = c.lenient(.protocolBestScore, or: protocolBestScore)
         protocolBestLayer = c.lenient(.protocolBestLayer, or: protocolBestLayer)
         breachSeenKinds = c.lenient(.breachSeenKinds, or: breachSeenKinds)
+        rapSheet = c.lenient(.rapSheet, or: rapSheet)
     }
 }
