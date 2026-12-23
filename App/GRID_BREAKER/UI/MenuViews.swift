@@ -324,11 +324,11 @@ struct CodexView: View {
             Entry(icon: "bolt.fill", color: NeonTheme.gold, name: "Fever",
                   text: "Clean hits fill the thin bar. When it is full, everything turns gold and scores double for a while."),
             Entry(icon: "flame.fill", color: NeonTheme.magenta, name: "Clean streak",
-                  text: "In Endless, a long run without mistakes raises your score multiplier. One miss resets it."),
+                  text: "In Classic, a long run without mistakes raises your score multiplier. One miss resets it."),
             Entry(icon: "square.grid.4x3.fill", color: NeonTheme.cyan, name: "Bigger grid",
                   text: "The grid grows as you get further."),
             Entry(icon: "slider.horizontal.3", color: NeonTheme.magenta, name: "Modifiers",
-                  text: "Optional rules that make Endless harder and pay more Credits."),
+                  text: "Optional handicaps for Breach. Harder runs, more Credits."),
         ]
     }
 
@@ -349,10 +349,10 @@ struct CodexView: View {
                   text: "Draw lines, break cores, dive deeper. Every run builds a different set of exploits."),
             Entry(icon: "flag.fill", color: NeonTheme.cyan, name: "Campaign",
                   text: "Four corps, three jobs each, and a boss. Every job takes away one of the boss's defences."),
-            Entry(icon: "infinity", color: NeonTheme.cyan, name: "Endless",
-                  text: "Tap for as long as your reflexes hold."),
+            Entry(icon: "infinity", color: NeonTheme.cyan, name: "Classic",
+                  text: "The original game: tap for as long as your reflexes hold."),
             Entry(icon: "scope", color: NeonTheme.magenta, name: "Protocol",
-                  text: "Endless with orders: daemon sets and DMZ purges take turns."),
+                  text: "Classic with orders: daemon sets and DMZ purges take turns."),
             Entry(icon: "calendar", color: NeonTheme.magenta, name: "Daily hack",
                   text: "One Breach run a day, the same for everyone, with a rule for every weekday. Play every day to build a streak."),
         ]
@@ -1047,19 +1047,19 @@ private struct PaletteRow: View {
 
 /// Pick optional Endless challenges. Each makes the run harder and multiplies the Credits
 /// earned (never the leaderboard score — that stays fair). The choice persists.
-struct EndlessView: View {
+struct ModifiersView: View {
     @Bindable var store: GameStore
     let onPlay: () -> Void
     let onBack: () -> Void
 
     var body: some View {
         VStack(spacing: 16) {
-            ScreenHeader("Endless") {
+            ScreenHeader("Modifiers") {
                 Text(String(format: "×%.2f CR", store.runCreditMultiplier))
                     .font(.neonBody(16, .bold))
                     .foregroundStyle(NeonTheme.gold)
             }
-            Text("Tap daemons until your RAM runs out. Modifiers make a run harder and pay more Credits. Your score counts the same.")
+            Text("Handicaps for your Breach runs. Each makes a run harder and pays more Credits. Your score counts the same.")
                 .font(.neonBody(13))
                 .foregroundStyle(NeonTheme.textPrimary.opacity(0.8))
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -1076,7 +1076,7 @@ struct EndlessView: View {
             }
             .scrollIndicators(.hidden)
 
-            NeonCTA(title: "Jack in", detail: store.highScores.first.map { "Best \($0.score.formatted())" }, action: onPlay)
+            NeonCTA(title: "Jack in", detail: store.breachBestScore > 0 ? "Best \(store.breachBestScore.formatted())" : nil, action: onPlay)
             TerminalButton(title: "Back", color: NeonTheme.textDim, wide: true, action: onBack)
         }
         .padding(24)
@@ -1162,9 +1162,9 @@ struct HighScoresView: View {
                         statBox("Campaign", "\(campaignProgress)/\(campaignTotal)", NeonTheme.gold)
                     }
 
-                    Text("Endless").font(.neonTitle(18)).foregroundStyle(NeonTheme.textPrimary).padding(.top, 8)
+                    Text("Classic").font(.neonTitle(18)).foregroundStyle(NeonTheme.textPrimary).padding(.top, 8)
                     if scores.isEmpty {
-                        Text("Your five best Endless runs will show up here.")
+                        Text("Your five best Classic runs will show up here.")
                             .font(.neonBody(14)).foregroundStyle(NeonTheme.textDim)
                     }
                     ForEach(Array(scores.enumerated()), id: \.element.id) { index, entry in

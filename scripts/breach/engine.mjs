@@ -134,7 +134,7 @@ export class Breach{
  sweep(axis,index){this.sweeps.push({axis,index,t:0,fired:false});return{t:'sweepWarn',axis,index}}
  /** The daily rule may make a line worth more (daily.mjs). */
  twistBonus(){return 1}
- rollDraft(){const pool=EXPLOIT_IDS.filter(k=>this.lv(k)<EXPLOITS[k].max&&!(k==='reboot'&&this.rebootUsed)),o=[];while(o.length<3&&pool.length)o.push(pool.splice(this.rng.int(pool.length),1)[0]);return o}
+ rollDraft(){const pool=EXPLOIT_IDS.filter(k=>this.lv(k)<EXPLOITS[k].max&&!(k==='reboot'&&this.rebootUsed)&&!(k==='surge'&&!this.c.heatPerLink)),o=[];while(o.length<3&&pool.length)o.push(pool.splice(this.rng.int(pool.length),1)[0]);return o}
  pick(i){if(this.phase!=='draft')return[];const k=this.draft[i];if(!k&&this.draft.length)return[];if(k)this.ex[k]=this.lv(k)+1;if(k==='buffer'){this.ramMax+=5;this.ram=Math.min(this.ramMax,this.ram+5)}
   this.draft=[];this.enterLayer();return[{t:'layer',layer:this.layer,picked:k}]}
 }

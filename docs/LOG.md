@@ -3,6 +3,17 @@
 Append-only record of completed runs (newest first). This file — not commit
 prefixes — is the sole record of what's done.
 
+## Run #130 — Modifiers, leaderboard and achievements move to BREACH; Endless becomes Classic (2026-12-23)
+Second of three steps from the proposal about the other modes (D35). #129 is the Loadout, on its own branch.
+- **Run modifiers on BREACH** (D37): No Fever, Firewall storm, Sudden drain and the new Short fuse in place of Blitz.
+  They raise the Credits, never the score. No Fever takes Surge out of the draft, where it would do nothing.
+- **A leaderboard for BREACH** (`nl.gridbreaker.lb.breach`, still to be made) and four achievements that now also count
+  in BREACH and the daily: first Fever, three in one run, a mistake caught by a ghost charge, the bigger grid.
+- **Menu**: Modifiers takes the tile of Endless. Endless is called Classic and starts from the row at the bottom, with the same
+  rules, scores and leaderboard, but without modifiers.
+- Checked in the cloud: bot runs per modifier, and the recorded BREACH runs come out of the reference engine unchanged.
+  The pull request says what was checked on the Mac.
+
 ## Run #128 — The daily hack becomes a BREACH run (2026-12-23)
 Maintainer: weigh all other modes, do they still fit or can they be better? From the proposal: start with the daily.
 - **One run for everyone**: every layer and every draft has its own seed from the date, with a standard deck (D35).
