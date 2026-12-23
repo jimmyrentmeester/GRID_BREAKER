@@ -23,6 +23,8 @@ STYLES = {
                     top=(0.050, 0.040, 0.150), bottom=(0.008, 0.008, 0.030)),
     "gold": dict(crystal=(1.00, 0.66, 0.14), deep=(0.62, 0.20, 0.02), beam=(1.00, 0.52, 0.10),
                  top=(0.120, 0.075, 0.018), bottom=(0.020, 0.012, 0.004)),
+    "red": dict(crystal=(1.00, 0.12, 0.16), deep=(0.50, 0.01, 0.10), beam=(1.00, 0.78, 0.55),
+                top=(0.130, 0.020, 0.035), bottom=(0.022, 0.005, 0.008)),
 }
 
 
@@ -199,7 +201,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--out", type=Path, default=CATALOG)
     out = parser.parse_args().out
-    for name, style in (("AppIcon", "classic"), ("AppIconMonolith", "gold")):
+    for name, style in (("AppIcon", "classic"), ("AppIconMonolith", "gold"), ("AppIconWanted", "red")):
         folder = out / f"{name}.appiconset"
         save(render(STYLES[style]), folder / "icon1024.png")
         # The shop cannot read an app icon back out of the catalog, so it gets a small copy.

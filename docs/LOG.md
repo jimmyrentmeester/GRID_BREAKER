@@ -3,12 +3,44 @@
 Append-only record of completed runs (newest first). This file — not commit
 prefixes — is the sole record of what's done.
 
-## Run #133 — Onboarding for 2.0 (2026-12-23)
-Maintainer: make sure the onboarding is good. #131 and #132 are left for the other branches of this day.
+## Run #134 — Onboarding for 2.0 (2026-12-23)
+Maintainer: make sure the onboarding is good.
 - **The first run teaches itself**: four boards without a clock, a real draft, then the run (D40). Skip goes straight to the run.
 - **Tips in the first runs**, each once, with a frame around the RAM bar when it is about RAM.
 - **One next step** on the recap and in the menu. **A page for v1.3 players**, and a short word before Classic.
 - Who sees what is decided in `Core/Models/Newcomer.swift`, from the save alone. New check: `scripts/enginecheck/run.sh newcomer`.
+
+## Run #133 — The rap sheet: achievements from the ground up (2026-12-23)
+Maintainer: achievements may go to the next level, from the ground up.
+- **49 charges** in seven chapters (`Charge.swift`), with a bounty, six threat levels and three sealed ones (D39). They cover
+  BREACH, Takedown, the daily, Protocol, the gear and Classic.
+- **A page of its own**, from the main menu: threat level and bounty, what you are closest to, every badge with its progress,
+  a close-up you can tilt, and a wanted poster to share. New charges show in a banner during a run and again in the recap.
+- **49 pictures** drawn by `scripts/badges/badges.mjs`, the same in the app and in Game Center.
+- **Three looks**: Police tape (line), Hi-Vis (colours), Red Notice (app icon).
+- What an older save already earned is filed at the first launch. Check: `scripts/enginecheck/run.sh rapsheet`.
+- For App Store Connect: `docs/release/2.0/achievements.json`.
+- **Checked** on the Mac: Debug build passes; checks rapsheet, save, prestige, protocol, breach, takedown and daily pass. Screens
+  looked at on iPhone 17 and iPhone SE simulators, with a made-up save and recap. Found and fixed there: the menu's core sat
+  behind the new button, a card and the banner missed their frame, and a few texts were cut.
+- Not checked: iPad, a real phone, a charge earned while playing, the share sheet itself, and Game Center (simulators are not signed in).
+
+## Run #132 — QUARANTINE no longer looks like Fever (2026-12-23)
+Maintainer: "Bij quarantine start ik en heb ik continu fever lijkt het".
+- **Cause**: this job has no Fever. The thin bar under RAM counted the spores, in the colour and shape of the Fever bar.
+- **Now**: twelve separate red blocks, one per spore, with "Infected: 8 of 12" above them, from 8 on
+  also over a tip. The third step of the briefing points at the red bar. The rules are unchanged.
+
+## Run #131 — Protocol becomes a run of campaign jobs (2026-12-23)
+Last of the three steps from the proposal about the other modes (D35).
+- **Protocol on BREACH** (D38): a campaign job per layer, a draft in between, a boss every fourth layer, RAM carries over.
+  `ProtocolRun.swift`, `ProtocolRules.swift`; reference and bots in `scripts/breach/protocol*.mjs`.
+- **A page of its own** with the first job in a playing example and three steps. The draft says which job is next.
+- **Its own best score**, in Top runs and on the menu, paid on the BREACH curve.
+- The Protocol on tap rules is gone from the app. Its objectives are still in `GridEngine`, unused, with their checks.
+- **Share sheet**: the daily result showed a generic text icon; now the icon of the game. It is the only share button.
+- Checked in the cloud: bot runs, and the recorded campaign and BREACH runs come out of the reference engine unchanged.
+  The pull request says what was checked on the Mac.
 
 ## Run #130 — Modifiers, leaderboard and achievements move to BREACH; Endless becomes Classic (2026-12-23)
 Second of three steps from the proposal about the other modes (D35). #129 is the Loadout, on its own branch.

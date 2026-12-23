@@ -85,6 +85,7 @@ final class GameViewModel {
     }
 
     func restart(seed: UInt64) {
+        RapDesk.shared.beginRun()
         engine = GridEngine(config: config, deck: deck, gridSize: gridSize, seed: seed)
         lastDate = nil
         freezeRemaining = 0
@@ -135,11 +136,11 @@ final class GameViewModel {
             case let .missAbsorbed(cell):
                 scene.ward(cell: cell)
                 haptics.impact(.soft); audio.play(.crack, pan: side(cell))
-                GameCenterService.shared.report(.failsafe)
+                RapDesk.shared.note(.saves)
             case let .firewallDefused(cell):
                 scene.ward(cell: cell)
                 haptics.impact(.medium); audio.play(.decodeBig, pan: side(cell))
-                GameCenterService.shared.report(.failsafe)
+                RapDesk.shared.note(.saves)
             case let .firewallExploded(cell):
                 decodeRun = 0
                 scene.explode(cell: cell)
@@ -148,7 +149,7 @@ final class GameViewModel {
             case .feverStarted:
                 scene.rally("FEVER", size: 44, strength: 1.6)
                 haptics.success(); audio.play(.fever)
-                GameCenterService.shared.report(.firstFever)
+                RapDesk.shared.note(.fevers)
             case .feverEnded:
                 haptics.impact(.soft); audio.play(.feverEnd)
             case .ramCritical:
@@ -157,11 +158,11 @@ final class GameViewModel {
             case .gridExpanded:
                 scene.rally("GRID EXPANDED")
                 haptics.success(); audio.play(.milestone)
-                GameCenterService.shared.report(.gridExpanded)
+                RapDesk.shared.note(.bigGrid)
             case let .powerUpCollected(kind):
                 scene.rally(kind.title, strength: kind == .purge ? 2.4 : 1.2)
                 haptics.success(); audio.play(.powerUp)
-                GameCenterService.shared.report(.toolbelt)
+                RapDesk.shared.note(.powerUps)
             case let .milestoneReached(value):
                 scene.rally("\(value)", size: 36)
                 haptics.success(); audio.play(.milestone)
@@ -221,6 +222,8 @@ extension PowerUpKind {
 struct SessionOutcome: Equatable {
     let creditsEarned: Int
     let isHighScore: Bool
+    /// What the run put on your rap sheet.
+    var charges: [Charge] = []
 }
 
 struct GameView: View {
@@ -236,8 +239,6 @@ struct GameView: View {
     /// Persist the finished session exactly once; returns what it yielded.
     let recordSession: (_ score: Int, _ won: Bool, _ snapshot: SessionSnapshot) -> SessionOutcome
 
-    /// PROTOCOL mode: objective-driven challenge (replaces Flow). Real fail state.
-    let protocolMode: Bool
     /// The score to beat (endless: top run). 0 = no record yet —
     /// crossing it mid-run fires a one-shot "PERSONAL BEST" moment.
     let bestScore: Int
@@ -246,14 +247,11 @@ struct GameView: View {
     @State private var sessionBest = 0
 
     init(deck: Cyberdeck,
-         protocolMode: Bool = false,
          bestScore: Int = 0,
          onExit: @escaping () -> Void,
          recordSession: @escaping (_ score: Int, _ won: Bool, _ snapshot: SessionSnapshot) -> SessionOutcome) {
-        self.protocolMode = protocolMode
         self.bestScore = bestScore
-        _model = State(initialValue: GameViewModel(config: protocolMode ? .protocolMode() : .endless(),
-                                                   deck: deck, seed: GameView.freshSeed()))
+        _model = State(initialValue: GameViewModel(config: .endless(), deck: deck, seed: GameView.freshSeed()))
         self.onExit = onExit
         self.recordSession = recordSession
     }
@@ -307,10 +305,6 @@ struct GameView: View {
         if model.snapshot.elapsed == 0 { startCountdown() } else { model.unpause() }
     }
 
-    private var modeName: String {
-        protocolMode ? "PROTOCOL" : "CLASSIC"
-    }
-
     /// What is going on right now, or else what to aim for.
     private var status: String {
         let s = model.snapshot
@@ -318,7 +312,7 @@ struct GameView: View {
         if s.scoreMultiplier > max(1, s.streakMultiplier) { return s.feverActive ? "FEVER ×\(s.scoreMultiplier)" : "OVERCLOCK ×\(s.scoreMultiplier)" }
         if s.streakMultiplier > 1 { return "STREAK ×\(s.streakMultiplier)" }
         if let next = s.nextMilestone { return "NEXT \(next.formatted())" }
-        return protocolMode ? "HOLD THE GRID" : "GO"
+        return "GO"
     }
 
     private func replay() {
@@ -378,6 +372,7 @@ struct GameView: View {
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
         .onAppear {
+            RapDesk.shared.beginRun()
             AudioEngine.shared.nextRun()
             model.reduceMotion = reduceMotion
             model.pause()                       // hold the clock for the countdown
@@ -395,11 +390,7 @@ struct GameView: View {
             if over, outcome == nil {
                 outcome = recordSession(model.snapshot.score, model.snapshot.didWin, model.snapshot)
                 sessionBest = max(sessionBest, model.snapshot.score)
-                // Game Center mirror (report-only): same funnel, same final
-                // snapshot the recap renders. Flow is skipped inside.
-                GameCenterService.shared.reportRunEnd(
-                    model.snapshot,
-                    mode: protocolMode ? .protocolMode : .endless)
+                GameCenterService.shared.submit(score: model.snapshot.score, to: .endless)
             }
         }
         .onChange(of: model.snapshot.score) { _, score in
@@ -414,7 +405,7 @@ struct GameView: View {
 
     @ViewBuilder private func field(_ layout: BreachLayout) -> some View {
         let s = model.snapshot
-        RunHeader(overline: modeName, title: status, tint: s.feverActive ? NeonTheme.gold : NeonTheme.cyan,
+        RunHeader(overline: "CLASSIC", title: status, tint: s.feverActive ? NeonTheme.gold : NeonTheme.cyan,
                   score: s.score, onPause: hold) {
             if s.shieldCharges > 0 {
                 Label("\(s.shieldCharges)", systemImage: "shield.fill")
@@ -780,6 +771,7 @@ private struct GameOverOverlay: View {
                 RunStat("Fevers", snapshot.feversTriggered)
             }
             .padding(.vertical, 16)
+            if let charges = outcome?.charges, !charges.isEmpty { ChargesRow(charges: charges).padding(.bottom, 10) }
             NeonCTA(title: "Jack back in", action: onReplay)
             TerminalButton(title: "Menu", color: NeonTheme.textDim, wide: true, action: onExit).padding(.top, 8)
         }

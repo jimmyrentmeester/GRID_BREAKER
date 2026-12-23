@@ -20,11 +20,14 @@ Short, human-readable changelog (newest first).
 - **Daily Hack is a Breach run now**, the same for everyone: same start of every layer, same exploits on offer, same deck.
   Every weekday has its own rule, from a sliding floor on Monday to lights out on Sunday. Your streak carries on.
 - **Modifiers for Breach**: four handicaps that make a run harder and pay more Credits. Breach also gets a leaderboard.
-- Endless is now called Classic. Classic and Protocol play in that same world, with the rules you know.
+- **Protocol is new**: campaign jobs in a row, an exploit after each, a boss every fourth layer. Beat jobs in the campaign to add them.
+- Endless is now called Classic. It plays in that same world, with the rules you know.
 - **Your first run shows you how it works**, on real boards and without a clock. After that the menu points out one thing to try next.
 - **The Loadout** replaces the shop. Try every look on a live board before you choose: lines, daemon sets, colours, and
   cores you take from the bosses you beat. Looks now show in every mode. Diving deeper in Breach earns new ones.
 - **Finish a Cyberdeck upgrade** and you can start every Breach run with its exploit.
+- **Your rap sheet** replaces the old achievements: 49 charges, each with its own badge and a bounty. The more you are
+  wanted, the higher your threat level, and three of those bring a new look. What you already did counts right away.
 - New menus, a new Codex, and the full hands-on tutorial in Settings ▸ How to play.
 - A new app icon: a core split by your line, with its own dark and tinted versions.
 - Bug fixes: safer saves, an honest countdown and pause, correct points per tap, and tidier screens on iPhone SE and iPad.

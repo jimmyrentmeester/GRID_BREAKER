@@ -419,6 +419,21 @@ the first BREACH run shows the verb with a ghost finger, the lessons are in Sett
   lower, to the old one. It has to be made in App Store Connect before the release; until then reports fail silently.
 - It does not count toward the BREACH best: other deck, other rules.
 
+## D38 — Protocol is a run of campaign jobs (replaces the tap Protocol)
+**2026-12-23.** The tap Protocol gave orders in a game that is no longer the main one. The campaign has sixteen jobs that are
+each played for half a minute and then done. In a row, with a draft in between, they make the run that BREACH itself is not:
+a different question every layer.
+- **HALCYON is always in**, the rest joins when beaten in the campaign, so the harder ones have had their
+  briefing and the campaign has a reward that lasts. HALCYON's are explained on the start page and in the draft.
+- **Shorter jobs**: 45% of the campaign goal (bosses 42%), growing 13% a layer for damage and 5% for things you count, because
+  exploits do not carry packets. Pace and pieces go up one BREACH layer per job.
+- **Bosses gain defences**, none for the first and one more for each next. A beaten boss gives its weapon for the rest of the run.
+- **Points per job, not per hit**: 500 for the first, 100 more for each next, double for a boss, a quarter extra without a cut.
+  The rules make damage incomparable (a lock counts to eight), and this way no job is worth stalling in.
+- **The next job is drawn before the draft**, so picking an exploit is a choice for something.
+- **Bots**: casual about 70 to 85 seconds and 4 or 5 layers, good about 205 to 225 seconds and 15 or 16.
+- **No leaderboard**: what is in the pool depends on campaign progress. Three achievements count (Fever twice, ghost charge).
+
 ## D37 — Run modifiers belong to BREACH, Endless is Classic
 **2026-12-23.** The main mode had no handicaps, no leaderboard and hardly an achievement; the old one had all three.
 - **Four modifiers, tuned with bots** (`scripts/breach/modifiers-sim.mjs`). Each cuts a run by a fifth to almost half. The bonus
@@ -487,3 +502,20 @@ there, depth unlocked nothing, and the Cyberdeck listed tap-mode numbers.
 - **A finished upgrade starts your BREACH runs with its exploit** (RAM: Deep buffer, decode: Leech, shield: Ghost line, fever:
   Surge, salvage: Honeypot), one at a time, your choice. In bot runs (60 each) that was worth 0 to 2 layers: a different start, not
   a different game. The campaign and the daily ignore it, and default runs replay exactly as before.
+
+## D39 — Achievements are a rap sheet, and the game keeps it itself
+**2026-12-23.** The maintainer asked to rebuild the achievements from the ground up. The thirteen of v1.3 were about the tap modes,
+lived only in Game Center, and could not be seen in the game.
+- **One idea holds it together**: you are a criminal to the corps, so an achievement is a charge. Each adds to a bounty, the bounty
+  makes a threat level. That gives a total to care about without another currency: a bounty cannot be spent.
+- **The save is the authority**, Game Center a copy. It works offline and signed out, shows progress, and never calls back into
+  a run. What Game Center already had is taken over once.
+- **Rewards are looks, never power or Credits**: levels 3, 5 and 6 bring a line, colours and an app icon (`Prestige.threat`).
+- **A `Witness` reads engine events** and cannot change a run. Where a campaign job hands a feat to you (clutches in
+  TRIPWIRE, burning in QUARANTINE), it does not count.
+- **Goals come from the bots** (`scripts/breach/sim.mjs`): lines of 8, 10 and 12 fall to a hand that waits for them, layer 12 and 15 to good
+  players with a full deck, all four modifiers to layer 5 to a third to half of the good ones.
+- **The thirteen old ids stay**, under new names, because a live achievement cannot be deleted and keeps its points. New ones get
+  10 points each: players no longer see points, and 485 were left.
+- **Three are sealed**, with a clue. Everything else says what to do.
+- No 30-day streak and nothing that asks for a certain time of day: seven days is habit enough.

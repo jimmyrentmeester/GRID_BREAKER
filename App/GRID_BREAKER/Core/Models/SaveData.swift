@@ -70,10 +70,15 @@ struct SaveData: Codable, Sendable {
     /// Best BREACH run: its score, and the deepest layer ever reached.
     var breachBestScore: Int = 0
     var breachBestLayer: Int = 0
+    /// Best PROTOCOL run since it is a run of TAKEDOWN jobs.
+    var protocolBestScore: Int = 0
+    var protocolBestLayer: Int = 0
     /// Raw values of the `BreachKind`s that have been introduced, so each is explained once.
     var breachSeenKinds: [Int] = []
     /// The version whose changes this player has been told about (`Arrival.greeting`).
     var greeted: Int = 0
+    /// The achievements: what was filed, and the counts behind them.
+    var rapSheet = RapSheet()
 
     enum CodingKeys: String, CodingKey {
         case version, cyberdeck, highScores, soundEnabled, hapticsEnabled, campaignProgress, tutorialSeen
@@ -82,7 +87,8 @@ struct SaveData: Codable, Sendable {
         case ownedGlyphIDs, equippedGlyphID, ownedCoreIDs, equippedCoreID, ownedIconIDs
         case starterCreditsGranted, campaignBests, campaignStars
         case enabledModifierIDs
-        case breachBestScore, breachBestLayer, breachSeenKinds, takedown
+        case breachBestScore, breachBestLayer, breachSeenKinds, takedown, rapSheet
+        case protocolBestScore, protocolBestLayer
         case greeted
     }
 
@@ -190,7 +196,10 @@ extension SaveData {
         enabledModifierIDs = c.lenient(.enabledModifierIDs, or: enabledModifierIDs)
         breachBestScore = c.lenient(.breachBestScore, or: breachBestScore)
         breachBestLayer = c.lenient(.breachBestLayer, or: breachBestLayer)
+        protocolBestScore = c.lenient(.protocolBestScore, or: protocolBestScore)
+        protocolBestLayer = c.lenient(.protocolBestLayer, or: protocolBestLayer)
         breachSeenKinds = c.lenient(.breachSeenKinds, or: breachSeenKinds)
         greeted = c.lenient(.greeted, or: greeted)
+        rapSheet = c.lenient(.rapSheet, or: rapSheet)
     }
 }

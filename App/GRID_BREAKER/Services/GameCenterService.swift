@@ -17,32 +17,6 @@ enum GCLeaderboard: String {
     case daily   = "nl.gridbreaker.lb.dailybreach"
 }
 
-/// Achievements. All earnable through normal play — never purchasable (see
-/// docs/MONETIZATION.md: real money must not touch the gameplay economy).
-enum GCAchievement: String, CaseIterable {
-    // Run achievements: 1, 2, 4 and 6 also in BREACH and the daily, the others in the tap modes.
-    case firstFever   = "nl.gridbreaker.ach.firstfever"    // trigger Fever Mode once
-    case feverLoop    = "nl.gridbreaker.ach.feverloop"     // 3 fevers in one run
-    case cleanStreak  = "nl.gridbreaker.ach.streak25"      // clean streak of 25
-    case failsafe     = "nl.gridbreaker.ach.failsafe"      // shield absorbs a mistake
-    case toolbelt     = "nl.gridbreaker.ach.toolbelt"      // collect a power-up
-    case gridExpanded = "nl.gridbreaker.ach.grid4x4"       // unlock the bigger grid (4×4, in BREACH 5×5)
-    // Score landmarks (endless only).
-    case score100     = "nl.gridbreaker.ach.score100"
-    case score250     = "nl.gridbreaker.ach.score250"
-    case score500     = "nl.gridbreaker.ach.score500"
-    // Meta achievements (synced from persisted progress, idempotent).
-    case firstCore    = "nl.gridbreaker.ach.core1"         // crack core 1
-    case coreDepth    = "nl.gridbreaker.ach.core5"         // crack core 5
-    case allCores     = "nl.gridbreaker.ach.core10"        // crack The Monolith
-    case maxedTrack   = "nl.gridbreaker.ach.maxtrack"      // max any Cyberdeck track
-}
-
-/// Which ruleset a finished run was played under (for routing reports).
-enum GCRunMode {
-    case endless, campaign, protocolMode
-}
-
 // MARK: - Diagnostics
 
 /// Lightweight console trace for Game Center wiring (Debug only). Game Center is
@@ -72,9 +46,8 @@ final class GameCenterService {
     private init() {}
 
     private(set) var isAuthenticated = false
-    /// Achievement IDs already reported this launch (cheap dedupe; Game Center
-    /// itself also ignores re-reports of completed achievements).
-    private var reportedThisLaunch: Set<String> = []
+    /// How far each achievement was reported this launch, in percent, so nothing goes out twice.
+    @ObservationIgnored private var reported: [String: Double] = [:]
     /// Whether the menu hub is on screen (drives the floating access point).
     var menuVisible = false { didSet { updateAccessPoint() } }
 
@@ -177,57 +150,35 @@ final class GameCenterService {
         if dailyBest > 0 { gcLog("Backlog daily best \(dailyBest)"); submit(score: dailyBest, to: .daily) }
     }
 
-    /// Mark an achievement 100% complete (one banner, then permanently done).
-    func report(_ achievement: GCAchievement) {
-        guard isAuthenticated, !reportedThisLaunch.contains(achievement.rawValue) else { return }
-        reportedThisLaunch.insert(achievement.rawValue)
-        let a = GKAchievement(identifier: achievement.rawValue)
-        a.percentComplete = 100
-        a.showsCompletionBanner = true
-        Task {
-            do { try await GKAchievement.report([a]); gcLog("Reported achievement \(achievement.rawValue)") }
-            catch { gcLog("Achievement report FAILED \(achievement.rawValue): \(error.localizedDescription)") }
-        }
-    }
-
-    /// End-of-run funnel: called exactly once per finished session, right where
-    /// the score is persisted (GameView's game-over hook), with the engine's
-    /// final snapshot — the same verified data the recap screen renders.
-    func reportRunEnd(_ s: SessionSnapshot, mode: GCRunMode) {
-        switch mode {
-        case .endless: submit(score: s.score, to: .endless)
-        case .campaign, .protocolMode: break    // campaign/PROTOCOL rank ≠ comparable score
-        }
-        // Run achievements still earn in PROTOCOL (it's a real challenge run).
-        if s.feversTriggered >= 1 { report(.firstFever) }
-        if s.feversTriggered >= 3 { report(.feverLoop) }
-        if s.bestCleanStreak >= 25 { report(.cleanStreak) }
-        if s.gridSize == .fourByFour { report(.gridExpanded) }
-        if mode != .campaign && mode != .protocolMode {   // score landmarks: endless only
-            if s.score >= 100 { report(.score100) }
-            if s.score >= 250 { report(.score250) }
-            if s.score >= 500 { report(.score500) }
-        }
-    }
-
-    /// The same for a BREACH run, daily or not. A mistake caught by a ghost charge is
-    /// reported when it happens, like the shield in the tap modes.
-    func reportRunEnd(_ s: BreachSnapshot, daily: Bool) {
-        submit(score: s.score, to: daily ? .daily : .breach)
-        if s.stats.fevers >= 1 { report(.firstFever) }
-        if s.stats.fevers >= 3 { report(.feverLoop) }
-        if s.columns > 4 { report(.gridExpanded) }
-    }
-
-    /// Sync meta achievements from persisted progress. Idempotent — call on
-    /// returning to the menu; covers progress earned before auth or offline.
-    func syncMeta(campaignProgress: Int, deck: Cyberdeck) {
+    /// Copy the rap sheet to Game Center: what was filed, and how far along the rest is. The game shows its own
+    /// banner, so Apple's stays away. A sealed charge only shows up once it is open.
+    func mirror(_ sheet: RapSheet) {
         guard isAuthenticated else { return }
-        if campaignProgress >= 1 { report(.firstCore) }
-        if campaignProgress >= 5 { report(.coreDepth) }
-        if campaignProgress >= Campaign.count { report(.allCores) }
-        if CyberdeckUpgrade.allCases.contains(where: { $0.currentLevel(in: deck) >= $0.maxLevel }) {
-            report(.maxedTrack)
+        let news = Charge.all.compactMap { charge -> GKAchievement? in
+            let percent = sheet.isFiled(charge) ? 100 : charge.isSealed ? 0 : (sheet.fraction(charge) * 100).rounded(.down)
+            guard percent > reported[charge.id] ?? 0 else { return nil }
+            reported[charge.id] = percent
+            let achievement = GKAchievement(identifier: charge.gameCenterID)
+            achievement.percentComplete = percent
+            achievement.showsCompletionBanner = false
+            return achievement
         }
+        guard !news.isEmpty else { return }
+        Task {
+            do {
+                try await GKAchievement.report(news)
+                gcLog("Reported \(news.count) achievements")
+            } catch {
+                // Offline, or not made in App Store Connect yet: the sheet has it, the next mirror tries again.
+                gcLog("Achievement report FAILED: \(error.localizedDescription)")
+                for achievement in news { reported[achievement.identifier.components(separatedBy: ".").last ?? ""] = nil }
+            }
+        }
+    }
+
+    /// Ids of the achievements this player has completed, also with an older version or on another device.
+    func completed() async -> Set<String>? {
+        guard isAuthenticated, let all = try? await GKAchievement.loadAchievements() else { return nil }
+        return Set(all.filter(\.isCompleted).map(\.identifier))
     }
 }

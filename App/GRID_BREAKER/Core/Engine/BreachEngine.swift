@@ -118,25 +118,25 @@ struct BreachSnapshot: Sendable, Equatable {
     var stats: BreachStats
     /// The rule in play and everything it keeps track of: a campaign job, or the rule of the day.
     var rule: JobRule?
+    /// PROTOCOL only.
+    var contract: ProtocolRun?
     /// Daily only.
     var twist: DailyTwist?
     var isSlowed = false
 
-    /// The campaign job being played; nil in a run, also when the daily borrows a rule from one.
+    /// The job being played, in the campaign or in PROTOCOL; nil in a run, also when the daily borrows a rule from one.
     var job: TakedownJob? { twist == nil ? rule?.job : nil }
 
     var ramFraction: Double { max(0, min(1, ram / ramMax)) }
     var coreFraction: Double { coreMax > 0 ? Double(core) / Double(coreMax) : 0 }
     func node(at cell: Int) -> BreachNode? { nodes.first { $0.cell == cell } }
-    /// QUARANTINE: how close the spores are to taking over, 0...1.
-    var sporeLoad: Double {
-        min(1, Double(nodes.filter { $0.kind == .firewall }.count) / Double(JobRule.sporeLimit))
-    }
+    /// QUARANTINE: spores on the grid. At `JobRule.sporeLimit` they take over.
+    var sporeCount: Int { nodes.filter { $0.kind == .firewall }.count }
     /// DEAD DROP: the line starts on the packet.
     var carriesPacket: Bool { chain.first.flatMap(node(at:))?.kind == .packet }
 }
 
-/// The campaign adds its rules in TakedownRules.swift and the daily in DailyRules.swift, which is why nothing here is private.
+/// The campaign adds its rules in TakedownRules.swift, PROTOCOL in ProtocolRules.swift and the daily in DailyRules.swift, which is why nothing here is private.
 /// Views never hold an engine: they get a snapshot.
 struct BreachEngine: Sendable {
     var config: BreachConfig
@@ -178,6 +178,8 @@ struct BreachEngine: Sendable {
     var overkill = 0
     /// A campaign job, or the moving parts of the daily rule.
     var rule: JobRule?
+    /// PROTOCOL only: the run that the job on the board is part of.
+    var contract: ProtocolRun?
     /// Daily only: the date as a number, and its rule.
     var day: UInt64?
     var twist: DailyTwist?
@@ -199,7 +201,7 @@ struct BreachEngine: Sendable {
     // MARK: Derived
 
     func level(_ exploit: BreachExploit) -> Int { exploits[exploit] ?? 0 }
-    /// The campaign job being played, nil in every kind of run.
+    /// The job being played, in the campaign or in PROTOCOL; nil in every other run.
     var job: TakedownJob? { twist == nil ? rule?.job : nil }
     var isBoss: Bool { job?.isBoss ?? (layer % config.bossEvery == 0) }
     var cellCount: Int { columns * columns }
@@ -217,7 +219,7 @@ struct BreachEngine: Sendable {
         let mult = multiplier(links: line.count)
         let sum = line.reduce(0) { $0 + config.points($1.kind) }
         return BreachSnapshot(
-            phase: phase, layer: layer, isBoss: isBoss, columns: columns, score: score,
+            phase: phase, layer: contract?.depth ?? layer, isBoss: isBoss, columns: columns, score: score,
             ram: ram, ramMax: ramMax, heat: heat, fever: fever, feverMax: feverMax,
             core: core, coreMax: coreMax, nodes: nodes, chain: line.map(\.cell),
             multiplier: mult,
@@ -225,7 +227,7 @@ struct BreachEngine: Sendable {
             circuitMin: circuitMin, sweeps: sweeps, sweepWarn: config.sweepWarn,
             sweepLive: config.sweepLive, clutchOpen: isClutch(line), holding: holding, draft: draft,
             exploits: exploits, ghostCharges: layerGhosts + deckGhosts, stats: stats,
-            rule: rule, twist: twist, isSlowed: isSlowed)
+            rule: rule, contract: contract, twist: twist, isSlowed: isSlowed)
     }
 
     func index(of id: Int) -> Int? { nodes.firstIndex { $0.id == id } }
@@ -311,8 +313,8 @@ struct BreachEngine: Sendable {
             install(draft[index])
         }
         draft = []
-        enterLayer()
-        return [.layerStarted(layer: layer)]
+        if contract == nil { enterLayer() } else { nextContract() }
+        return [.layerStarted(layer: contract?.depth ?? layer)]
     }
 
     mutating func install(_ exploit: BreachExploit) {
@@ -329,12 +331,13 @@ struct BreachEngine: Sendable {
         if phase == .breach {
             phaseTimer += dt
             guard phaseTimer >= config.breachTime else { return [] }
-            if job != nil {
+            if job != nil && contract == nil {
                 phase = .won
                 return [.job(.won)]
             }
             phase = .draft
             draft = rollDraft()
+            if contract != nil { planContract() }
             return [.draftReady]
         }
 

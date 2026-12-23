@@ -39,8 +39,8 @@ struct WhatsNewView: View {
             row("infinity", NeonTheme.cyan, "Endless is called Classic",
                 "Same rules, same scores. You find it at the bottom of the menu.")
             row("checkmark.circle.fill", NeonTheme.gold, "What you earned is still yours",
-                credits > 0 ? "Your \(credits.formatted()) Credits, your upgrades and your looks."
-                            : "Your upgrades and your looks.")
+                credits > 0 ? "Your \(credits.formatted()) Credits, your upgrades and your looks. Achievements moved to your rap sheet."
+                            : "Your upgrades and your looks. Achievements moved to your rap sheet.")
         }
         .padding(.top, 6)
     }

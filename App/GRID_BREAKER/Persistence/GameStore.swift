@@ -133,6 +133,8 @@ final class GameStore {
         // Onboarding state isn't "gameplay progress" — keep it so we don't re-grant CR.
         fresh.starterCreditsGranted = save.starterCreditsGranted
         fresh.greeted = save.greeted
+        // Or Game Center would hand every old achievement back at the next launch.
+        fresh.rapSheet.imported = true
         save = fresh
         persist()
     }
@@ -151,7 +153,8 @@ final class GameStore {
     var lastDailyStreak: Int { save.dailyStreak }
     var feats: Feats {
         Feats(stars: totalStars, campaignProgress: campaignProgress, dailyStreak: lastDailyStreak,
-              breachLayer: breachBestLayer, bosses: Set(Corp.allCases.filter { save.takedown.isDone($0.boss) }))
+              breachLayer: breachBestLayer, bosses: Set(Corp.allCases.filter { save.takedown.isDone($0.boss) }),
+              threat: save.rapSheet.threat.level)
     }
 
     /// Grant an earn-only palette (idempotent, no Credits involved).
@@ -325,17 +328,6 @@ final class GameStore {
         return earned
     }
 
-    /// Record a finished PROTOCOL run: pays Credits (shared economy) but does NOT touch
-    /// the Endless high-score list / leaderboard — PROTOCOL's score isn't comparable to
-    /// Endless, so it must not pollute that board.
-    @discardableResult
-    func recordProtocolRun(score: Int) -> Int {
-        let earned = salvaged(forScore: score)
-        save.cyberdeck.credits += earned
-        persist()
-        return earned
-    }
-
     // MARK: BREACH
 
     var breachBestScore: Int { save.breachBestScore }
@@ -365,12 +357,43 @@ final class GameStore {
         return earned
     }
 
+    var protocolBestScore: Int { save.protocolBestScore }
+    var protocolBestLayer: Int { save.protocolBestLayer }
+    /// Jobs beaten in the campaign, which PROTOCOL adds to its pool.
+    var clearedJobs: Set<Int> { Set(TakedownJob.all.filter(save.takedown.isDone).map(\.id)) }
+
+    /// Record a finished PROTOCOL run. It scores in the range of BREACH and pays on the same curve,
+    /// but it is its own game with its own best. Returns Credits earned.
+    func recordProtocol(score: Int, layer: Int) -> Int {
+        let earned = payBreach(score)
+        save.protocolBestScore = max(save.protocolBestScore, score)
+        save.protocolBestLayer = max(save.protocolBestLayer, layer)
+        persist()
+        return earned
+    }
+
     /// Credits for a BREACH score, Salvage included.
     private func payBreach(_ score: Int, multiplier: Double = 1) -> Int {
         let bonus = GameConfig().salvageBonusPerLevel * Double(save.cyberdeck.salvageLevel)
         let earned = Int((BreachConfig().credits(forScore: score) * (1 + bonus) * multiplier).rounded())
         save.cyberdeck.credits += earned
         return earned
+    }
+
+    // MARK: Rap sheet
+
+    var rapSheet: RapSheet { save.rapSheet }
+
+    /// The one way to change the sheet. Reads the rest of the save first, then files what is due.
+    func updateSheet(on date: Date = Date(), _ change: (inout RapSheet) -> Void = { _ in }) -> [Charge] {
+        var sheet = save.rapSheet
+        change(&sheet)
+        sheet.read(save)
+        let filed = sheet.settle(on: date)
+        guard sheet != save.rapSheet else { return [] }
+        save.rapSheet = sheet
+        persist()
+        return filed
     }
 
     // MARK: Daily hack
@@ -398,6 +421,7 @@ final class GameStore {
             save.dailyStreak = (save.dailyStreakDay == day.yesterday) ? save.dailyStreak + 1 : 1
             save.dailyStreakDay = day.key
         }
+        save.rapSheet.rules.insert(day.twist.rawValue)
         persist()
         return (earned, isBest, save.dailyStreak)
     }

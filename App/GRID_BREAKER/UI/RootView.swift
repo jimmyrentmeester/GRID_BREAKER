@@ -11,9 +11,13 @@ struct RootView: View {
     @State private var day = DailyHack()
     /// Game Center may put a sheet over the screen, so it waits until the opening is over.
     @State private var gameCenterStarted = false
+    /// The PROTOCOL run on its page, so the job shown there is the one that opens it.
+    @State private var protocolSeed: UInt64 = 1
     @State private var showBoot = true            // animated boot splash on cold launch
+    /// Where the menu leaves room for its core, as a fraction of the height.
+    @State private var coreHeight: CGFloat = 0.4
 
-    private enum Screen { case menu, whatsNew, breach, modifiers, classicIntro, endless, dailySetup, daily, protocolMode, campaign, cyberdeck, cosmetics, scores, tutorial, codex, settings }
+    private enum Screen { case menu, whatsNew, breach, modifiers, classicIntro, endless, dailySetup, daily, protocolSetup, protocolRun, campaign, cyberdeck, cosmetics, scores, rapSheet, tutorial, codex, settings }
     /// The guided onboarding tour through the shops (Phase C): buy → equip → done.
     private enum GuidedStep { case none, cyberdeck, cosmetics }
 
@@ -26,7 +30,7 @@ struct RootView: View {
     /// These screens bring their own stage, so the menu's one stops.
     private var isPlaying: Bool {
         switch screen {
-        case .breach, .tutorial, .endless, .daily, .protocolMode, .campaign, .cosmetics: return true
+        case .breach, .tutorial, .endless, .daily, .protocolRun, .campaign, .cosmetics: return true
         default: return false
         }
     }
@@ -65,14 +69,17 @@ struct RootView: View {
         _ = store.grantStarterCredits()     // also reaches old players who never got them
     }
 
-    /// Game Center (optional, report-only): auth once, then mirror any
-    /// already-earned meta progress (campaign clears, maxed deck tracks).
+    /// Game Center (optional, report-only): auth once, then mirror the
+    /// rap sheet and the best scores.
     private func startGameCenter() {
         guard !gameCenterStarted else { return }
         gameCenterStarted = true
         GameCenterService.shared.authenticate {
-            GameCenterService.shared.syncMeta(campaignProgress: store.campaignProgress,
-                                              deck: store.cyberdeck)
+            RapDesk.shared.review()
+            Task {
+                // Earned with an older version: take it over, once.
+                if !store.rapSheet.imported, let old = await GameCenterService.shared.completed() { RapDesk.shared.adopt(old) }
+            }
             // Retroactively push already-earned scores onto the boards (covers runs
             // played before GC was reachable / before the boards went live).
             GameCenterService.shared.submitBacklog(
@@ -107,7 +114,7 @@ struct RootView: View {
             let _ = store.equippedPaletteID
             NeonTheme.background.ignoresSafeArea()
             if !isPlaying {
-                NeonBackdrop(coreHeight: 0.31, showsCore: screen == .menu && !showBoot, place: placeInMenus,
+                NeonBackdrop(coreHeight: coreHeight, showsCore: screen == .menu && !showBoot, place: placeInMenus,
                              palette: NeonTheme.current.id, calm: reduceMotion)
                     .ignoresSafeArea()
                     .accessibilityHidden(true)
@@ -130,12 +137,13 @@ struct RootView: View {
                     let isBest = run.score > store.breachBestScore
                     let pays = store.runCreditMultiplier
                     let earned = store.recordBreach(score: run.score, layer: run.layer, creditMultiplier: pays)
-                    GameCenterService.shared.reportRunEnd(run, daily: false)
+                    GameCenterService.shared.submit(score: run.score, to: .breach)
+                    let charges = RapDesk.shared.close()
                     let unlocked = PrestigeUnlocks.sync(store: store), best = store.breachBestLayer
                     if !unlocked.isEmpty { AudioEngine.shared.play(.record) }
                     return BreachOutcome(creditsEarned: earned, isBest: isBest, best: store.breachBestScore, unlocked: unlocked,
                                          next: PrestigeUnlocks.next(after: best).map { NextLook(item: $0.item, layer: $0.layer, best: best) },
-                                         multiplier: pays, guide: store.guideStep)
+                                         charges: charges, multiplier: pays, guide: store.guideStep)
                 }
                 .transition(.opacity)
             case .modifiers:
@@ -152,10 +160,14 @@ struct RootView: View {
                 GameView(deck: store.cyberdeck,
                          bestScore: store.highScores.first?.score ?? 0,
                          onExit: { screen = .menu },
-                         recordSession: { score, _, _ in
+                         recordSession: { score, _, run in
                              let isHigh = store.isHighScore(score)
                              let earned = store.recordSession(score: score, on: Date())
-                             return SessionOutcome(creditsEarned: earned, isHighScore: isHigh)
+                             let desk = RapDesk.shared
+                             desk.note(.fevers, run.feversTriggered)
+                             desk.note(.classicStreak, run.bestCleanStreak)
+                             desk.note(.classicScore, score)
+                             return SessionOutcome(creditsEarned: earned, isHighScore: isHigh, charges: desk.close())
                          })
                     .transition(.opacity)
             case .dailySetup:
@@ -172,26 +184,37 @@ struct RootView: View {
                            onExit: { screen = .menu },
                            onEquip: { $0.equip(in: store) }) { run in
                     let result = store.recordDaily(score: run.score, on: day)
-                    GameCenterService.shared.reportRunEnd(run, daily: true)
+                    GameCenterService.shared.submit(score: run.score, to: .daily)
+                    let charges = RapDesk.shared.close()
                     let unlocked = PrestigeUnlocks.sync(store: store)
                     if !unlocked.isEmpty { AudioEngine.shared.play(.record) }
                     return BreachOutcome(
                         creditsEarned: result.credits, isBest: result.isBest,
                         best: store.dailyBest(forDay: day.key), unlocked: unlocked, days: result.streak,
                         share: day.shareText(score: run.score, layer: run.layer, longest: run.stats.bestChain,
-                                             streak: result.streak, link: GameStore.shareURL))
+                                             streak: result.streak, link: GameStore.shareURL),
+                        charges: charges)
                 }
                 .transition(.opacity)
-            case .protocolMode:
-                // PROTOCOL — objective-driven challenge mode (replaces Flow). Pays Credits
-                // but keeps its score off the Endless leaderboard (own character).
-                GameView(deck: store.cyberdeck, protocolMode: true,
-                         onExit: { screen = .menu },
-                         recordSession: { score, _, _ in
-                             let earned = store.recordProtocolRun(score: score)
-                             return SessionOutcome(creditsEarned: earned, isHighScore: false)
-                         })
-                    .transition(.opacity)
+            case .protocolSetup:
+                ProtocolView(cleared: store.clearedJobs, seed: protocolSeed, best: store.protocolBestScore, layer: store.protocolBestLayer,
+                             onPlay: { tap(); screen = .protocolRun },
+                             onBack: { screen = .menu }).playColumn().transition(.opacity)
+            case .protocolRun:
+                BreachView(protocolRun: store.clearedJobs, deck: store.cyberdeck, seed: protocolSeed,
+                           known: store.breachSeenKinds, onMeet: { store.meetBreachKind($0) },
+                           taught: store.campaign.taught, onTeach: { store.teach($0) },
+                           onExit: { screen = .menu },
+                           onEquip: { $0.equip(in: store) }) { run in
+                    let isBest = run.score > store.protocolBestScore
+                    let earned = store.recordProtocol(score: run.score, layer: run.layer)
+                    let charges = RapDesk.shared.close()
+                    let unlocked = PrestigeUnlocks.sync(store: store)
+                    if !unlocked.isEmpty { AudioEngine.shared.play(.record) }
+                    return BreachOutcome(creditsEarned: earned, isBest: isBest, best: store.protocolBestScore, unlocked: unlocked,
+                                         charges: charges)
+                }
+                .transition(.opacity)
             case .campaign:
                 CampaignView(store: store, onBack: { screen = .menu }).transition(.opacity)
             case .cyberdeck:
@@ -209,9 +232,13 @@ struct RootView: View {
                                breachLayer: store.breachBestLayer,
                                scores: store.highScores,
                                dailyBest: store.dailyBest(forDay: DailyHack().key),
+                               protocolBest: store.protocolBestScore,
+                               protocolLayer: store.protocolBestLayer,
                                campaignProgress: store.campaignProgress,
                                campaignTotal: TakedownJob.all.count,
                                onBack: { screen = .menu }).playColumn().transition(.opacity)
+            case .rapSheet:
+                RapSheetView(store: store, onBack: { screen = .menu }).playColumn().transition(.opacity)
             case .tutorial:
                 BreachView(training: store.cyberdeck,
                            onPlay: { tap(); screen = .breach },
@@ -232,13 +259,16 @@ struct RootView: View {
             if !prestigeToast.isEmpty, screen == .menu, !showBoot {
                 GeometryReader { geo in
                     PrestigeUnlockToast(items: prestigeToast)
-                        .position(x: geo.size.width / 2, y: geo.size.height * 0.31)
+                        .position(x: geo.size.width / 2, y: geo.size.height * coreHeight)
                 }
                     .ignoresSafeArea()
                     .allowsHitTesting(false)
                     .transition(.opacity)
                     .zIndex(2)
             }
+
+            // An update can file a whole list at once; the page about that update goes first.
+            if !showBoot && screen != .whatsNew { RapBanner().zIndex(3) }
 
             if showBoot {
                 BootSplash { withAnimation(.easeInOut(duration: 0.4)) { showBoot = false; greet() } }
@@ -266,6 +296,9 @@ struct RootView: View {
             if ProcessInfo.processInfo.environment["GB_SKIP_AUDIO_INIT"] != "1" {
                 AudioEngine.shared.start()
             }
+            // The rap sheet first: a threat level can bring a look too.
+            RapDesk.shared.open(store)
+            RapDesk.shared.review()
             GameCenterService.shared.menuVisible = (screen == .menu)
             if store.arrival == .regular { startGameCenter() }
             // Prestige cosmetics: grant anything already earned (retroactive sweep).
@@ -281,8 +314,7 @@ struct RootView: View {
             GameCenterService.shared.menuVisible = (new == .menu)
             if new == .menu {   // returning from a run/shop may have advanced meta
                 startGameCenter()
-                GameCenterService.shared.syncMeta(campaignProgress: store.campaignProgress,
-                                                  deck: store.cyberdeck)
+                RapDesk.shared.review()
                 syncPrestige()  // a run may have just earned stars / streak days
             }
         }
@@ -297,10 +329,15 @@ struct RootView: View {
             VStack(alignment: .leading, spacing: 6) {
                 Wordmark(size: 32)
                 CreditsLabel(credits: store.cyberdeck.credits)
+                RapSheetChip(sheet: store.rapSheet) { tap(); screen = .rapSheet }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
             Spacer(minLength: 120)       // the core lives here
+                .frame(maxWidth: .infinity)
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).midY } action: { middle in
+                    coreHeight = middle / UIScreen.main.bounds.height
+                }
 
             NeonCTA(title: "Jack in",
                     detail: store.breachBestScore > 0 ? "Best \(store.breachBestScore.formatted())" : "Breach") {
@@ -321,8 +358,8 @@ struct RootView: View {
                 MenuTile(label: "Daily hack", detail: streak > 0 ? "\(streak) day\(streak == 1 ? "" : "s")" : "Today",
                          systemImage: "calendar", color: NeonTheme.magenta,
                          next: next == .daily ? next : nil) { open(.daily) }
-                MenuTile(label: "Protocol", detail: "Orders",
-                         systemImage: "scope", color: NeonTheme.magenta) { tap(); screen = .protocolMode }
+                MenuTile(label: "Protocol", detail: store.protocolBestScore > 0 ? store.protocolBestScore.formatted() : "Job run",
+                         systemImage: "scope", color: NeonTheme.magenta) { tap(); protocolSeed = .random(in: .min ... .max); screen = .protocolSetup }
             }
             HStack(spacing: 10) {
                 MenuTile(label: "Cyberdeck", detail: "Upgrade", systemImage: "cpu.fill",
@@ -374,6 +411,35 @@ private struct Wordmark: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("GRID_BREAKER")
         .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// The way to the achievements, with who you are by now.
+private struct RapSheetChip: View {
+    let sheet: RapSheet
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Image(systemName: "person.text.rectangle.fill").font(.system(size: 14, weight: .bold)).foregroundStyle(NeonTheme.gold)
+                Text("Rap sheet").foregroundStyle(NeonTheme.textPrimary)
+                Text("\(sheet.count)/\(Charge.all.count)").foregroundStyle(NeonTheme.textDim)
+                if !sheet.unread.isEmpty {
+                    Text("\(sheet.unread.count) new").foregroundStyle(NeonTheme.gold)
+                }
+            }
+            .font(.neonBody(13, .bold))
+            .padding(.horizontal, 12)
+            .frame(minHeight: 36)
+            .neonPanel(NeonTheme.gold, lit: !sheet.unread.isEmpty, cut: 9)
+            .padding(.vertical, 4)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(TerminalButtonStyle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Rap sheet, achievements. \(sheet.count) of \(Charge.all.count), \(sheet.unread.count) new")
+        .accessibilityAddTraits(.isButton)
     }
 }
 

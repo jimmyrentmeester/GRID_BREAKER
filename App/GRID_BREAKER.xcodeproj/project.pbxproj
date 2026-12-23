@@ -45,10 +45,12 @@
 		GBD200000000000000000026 /* DailyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBD200000000000000000025 /* DailyView.swift */; };
 		GBF400000000000000000002 /* Newcomer.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBF400000000000000000001 /* Newcomer.swift */; };
 		GBF400000000000000000004 /* Onboarding.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBF400000000000000000003 /* Onboarding.swift */; };
+		GBD200000000000000000032 /* ProtocolView.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBD200000000000000000031 /* ProtocolView.swift */; };
 		GBB100000000000000000023 /* NeonRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBB100000000000000000022 /* NeonRenderer.swift */; };
 		GBD200000000000000000002 /* Takedown.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBD200000000000000000001 /* Takedown.swift */; };
 		GBD200000000000000000004 /* TakedownRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBD200000000000000000003 /* TakedownRules.swift */; };
 		GBD200000000000000000024 /* DailyRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBD200000000000000000023 /* DailyRules.swift */; };
+		GBD200000000000000000030 /* ProtocolRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBD200000000000000000029 /* ProtocolRules.swift */; };
 		GBD200000000000000000006 /* TakedownScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBD200000000000000000005 /* TakedownScene.swift */; };
 		GBE300000000000000000002 /* LoadoutHand.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBE300000000000000000001 /* LoadoutHand.swift */; };
 		GBE300000000000000000004 /* Loadout.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBE300000000000000000003 /* Loadout.swift */; };
@@ -57,7 +59,12 @@
 		GBD200000000000000000008 /* CampaignView.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBD200000000000000000007 /* CampaignView.swift */; };
 		GBD200000000000000000012 /* TakedownGuide.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBD200000000000000000011 /* TakedownGuide.swift */; };
 		GBD200000000000000000022 /* DailyHack.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBD200000000000000000021 /* DailyHack.swift */; };
+		GBD200000000000000000028 /* ProtocolRun.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBD200000000000000000027 /* ProtocolRun.swift */; };
 		GBD200000000000000000014 /* takedown_demos.json in Resources */ = {isa = PBXBuildFile; fileRef = GBD200000000000000000013 /* takedown_demos.json */; };
+		GBE600000000000000000012 /* Charge.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBE600000000000000000011 /* Charge.swift */; };
+		GBE600000000000000000022 /* Witness.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBE600000000000000000021 /* Witness.swift */; };
+		GBE600000000000000000032 /* RapDesk.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBE600000000000000000031 /* RapDesk.swift */; };
+		GBE600000000000000000042 /* RapSheetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBE600000000000000000041 /* RapSheetView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -101,10 +108,12 @@
 		GBD200000000000000000025 /* DailyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyView.swift; sourceTree = "<group>"; };
 		GBF400000000000000000001 /* Newcomer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Newcomer.swift; sourceTree = "<group>"; };
 		GBF400000000000000000003 /* Onboarding.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Onboarding.swift; sourceTree = "<group>"; };
+		GBD200000000000000000031 /* ProtocolView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProtocolView.swift; sourceTree = "<group>"; };
 		GBB100000000000000000022 /* NeonRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NeonRenderer.swift; sourceTree = "<group>"; };
 		GBD200000000000000000001 /* Takedown.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Takedown.swift; sourceTree = "<group>"; };
 		GBD200000000000000000003 /* TakedownRules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TakedownRules.swift; sourceTree = "<group>"; };
 		GBD200000000000000000023 /* DailyRules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyRules.swift; sourceTree = "<group>"; };
+		GBD200000000000000000029 /* ProtocolRules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProtocolRules.swift; sourceTree = "<group>"; };
 		GBD200000000000000000005 /* TakedownScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TakedownScene.swift; sourceTree = "<group>"; };
 		GBD200000000000000000007 /* CampaignView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CampaignView.swift; sourceTree = "<group>"; };
 		GBD200000000000000000009 /* TakedownShapes.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TakedownShapes.h; sourceTree = "<group>"; };
@@ -115,7 +124,12 @@
 		GBE300000000000000000009 /* LoadoutShapes.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = LoadoutShapes.h; sourceTree = "<group>"; };
 		GBD200000000000000000011 /* TakedownGuide.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TakedownGuide.swift; sourceTree = "<group>"; };
 		GBD200000000000000000021 /* DailyHack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyHack.swift; sourceTree = "<group>"; };
+		GBD200000000000000000027 /* ProtocolRun.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProtocolRun.swift; sourceTree = "<group>"; };
 		GBD200000000000000000013 /* takedown_demos.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = takedown_demos.json; sourceTree = "<group>"; };
+		GBE600000000000000000011 /* Charge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Charge.swift; sourceTree = "<group>"; };
+		GBE600000000000000000021 /* Witness.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Witness.swift; sourceTree = "<group>"; };
+		GBE600000000000000000031 /* RapDesk.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RapDesk.swift; sourceTree = "<group>"; };
+		GBE600000000000000000041 /* RapSheetView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RapSheetView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -129,6 +143,15 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		GBE600000000000000000099 /* RapSheet */ = {
+			isa = PBXGroup;
+			children = (
+				GBE600000000000000000031 /* RapDesk.swift */,
+				GBE600000000000000000041 /* RapSheetView.swift */,
+			);
+			path = RapSheet;
+			sourceTree = "<group>";
+		};
 		GB0000000000000000000020 = {
 			isa = PBXGroup;
 			children = (
@@ -180,6 +203,7 @@
 				GBD200000000000000000011 /* TakedownGuide.swift */,
 				GBD200000000000000000021 /* DailyHack.swift */,
 				GBF400000000000000000001 /* Newcomer.swift */,
+				GBD200000000000000000027 /* ProtocolRun.swift */,
 				GBB100000000000000000001 /* BreachConfig.swift */,
 				GBC100000000000000000003 /* MusicScore.swift */,
 				GBB100000000000000000003 /* BreachTraining.swift */,
@@ -188,6 +212,7 @@
 				GB0000000000000000000008 /* Cyberdeck.swift */,
 				GB0000000000000000000009 /* GameConfig.swift */,
 				GB000000000000000000000D /* SaveData.swift */,
+				GBE600000000000000000011 /* Charge.swift */,
 				GB0000000000000000000102 /* Campaign.swift */,
 				GB0000000000000000000201 /* RunModifier.swift */,
 			);
@@ -199,7 +224,9 @@
 			children = (
 				GBD200000000000000000003 /* TakedownRules.swift */,
 				GBE300000000000000000001 /* LoadoutHand.swift */,
+				GBE600000000000000000021 /* Witness.swift */,
 				GBD200000000000000000023 /* DailyRules.swift */,
+				GBD200000000000000000029 /* ProtocolRules.swift */,
 				GBB100000000000000000005 /* BreachEngine.swift */,
 				GBB100000000000000000025 /* BreachTempo.swift */,
 				GB0000000000000000000005 /* GridEngine.swift */,
@@ -213,6 +240,7 @@
 				GBB100000000000000000024 /* Breach */,
 				GBD200000000000000000099 /* Takedown */,
 				GBE300000000000000000099 /* Loadout */,
+				GBE600000000000000000099 /* RapSheet */,
 				GBB100000000000000000009 /* Kit */,
 				GB0000000000000000000003 /* RootView.swift */,
 				GB0000000000000000000004 /* NeonTheme.swift */,
@@ -270,6 +298,7 @@
 				GBB100000000000000000018 /* BreachStage.swift */,
 				GBB100000000000000000020 /* BreachView.swift */,
 				GBD200000000000000000025 /* DailyView.swift */,
+				GBD200000000000000000031 /* ProtocolView.swift */,
 				GBB100000000000000000022 /* NeonRenderer.swift */,
 			);
 			path = Breach;
@@ -372,15 +401,22 @@
 				GBD200000000000000000026 /* DailyView.swift in Sources */,
 				GBF400000000000000000002 /* Newcomer.swift in Sources */,
 				GBF400000000000000000004 /* Onboarding.swift in Sources */,
+				GBD200000000000000000032 /* ProtocolView.swift in Sources */,
 				GBB100000000000000000019 /* BreachStage.swift in Sources */,
 				GBB100000000000000000017 /* BreachShaders.metal in Sources */,
 				GBD200000000000000000002 /* Takedown.swift in Sources */,
 				GBD200000000000000000012 /* TakedownGuide.swift in Sources */,
 				GBD200000000000000000022 /* DailyHack.swift in Sources */,
+				GBD200000000000000000028 /* ProtocolRun.swift in Sources */,
 				GBD200000000000000000004 /* TakedownRules.swift in Sources */,
 				GBD200000000000000000024 /* DailyRules.swift in Sources */,
+				GBD200000000000000000030 /* ProtocolRules.swift in Sources */,
 				GBD200000000000000000006 /* TakedownScene.swift in Sources */,
 				GBE300000000000000000002 /* LoadoutHand.swift in Sources */,
+				GBE600000000000000000012 /* Charge.swift in Sources */,
+				GBE600000000000000000022 /* Witness.swift in Sources */,
+				GBE600000000000000000032 /* RapDesk.swift in Sources */,
+				GBE600000000000000000042 /* RapSheetView.swift in Sources */,
 				GBE300000000000000000004 /* Loadout.swift in Sources */,
 				GBE300000000000000000006 /* LoadoutRoom.swift in Sources */,
 				GBE300000000000000000008 /* LoadoutView.swift in Sources */,
@@ -497,7 +533,7 @@
 		GB0000000000000000000072 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = AppIconMonolith;
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIconMonolith AppIconWanted";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;
@@ -526,7 +562,7 @@
 		GB0000000000000000000073 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
-				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = AppIconMonolith;
+				ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES = "AppIconMonolith AppIconWanted";
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS = YES;

@@ -1,4 +1,4 @@
-// What the Loadout puts on the BREACH stage: ten more styles for the line, four sets of
+// What the Loadout puts on the BREACH stage: eleven more styles for the line, four sets of
 // daemons, and a black hole for a core. Included by BreachShaders.metal, which holds the
 // helpers used here. Whatever is equipped, a firewall is red, every kind keeps its own
 // silhouette, an armored one shows its two clamps, and the colour of a line shows its heat.
@@ -226,6 +226,16 @@ static float4 drawStyledWire(int style, float2 uv, float2 px, float2 hs, float s
         float top = ss(.25, 0, abs(k - .55)), r = 4.5 + 4 * top + 1.5 * heat;
         q.rgb = sun * ss(r, r * .3, ay) * 1.7 + mix(sun, c, .5) * exp(-ay * .13) * .5
               + W * ss(r * .4, 0, ay) * .8 * ss(.3, 0, abs(k - .55));
+        break;
+    }
+    case 11: {                                                                              // Police tape
+        float r = 5.4 + 1.6 * heat, body = ss(r + .6, r - .6, ay);
+        float wave = sin(x * .05 - T * 3) * .5 * (1 - abs(uv.y));
+        float stripe = abs(fract((x + y * 1.1 - T * 24) / 22) - .5) * 2, lit = ss(.42, .52, stripe);
+        const float3 yellow = float3(1, .86, .10);
+        q.rgb = (yellow * lit * (1.25 + wave) + W * ss(.9, .1, abs(ay - r + .8)) * .45) * body
+              + mix(yellow, c, .6) * exp(-max(ay - r, 0.) * .26) * .55 * (1 - body);
+        q.a = body * .95;
         break;
     }
     default: {                                                                              // Tracer

@@ -91,6 +91,13 @@ enum Palettes {
                 accent:     Color(red: 1.00, green: 0.68, blue: 0.16),   // deep amber
                 gridDim:    Color(red: 0.42, green: 0.32, blue: 0.10),
                 prestige:   .allStars),
+        Palette(id: "hivis", name: "Hi-Vis", cost: 0,
+                background: Color(red: 0.035, green: 0.04, blue: 0.02),
+                primary:    Color(red: 0.86, green: 1.00, blue: 0.08),   // safety yellow
+                secondary:  Color(red: 0.88, green: 0.92, blue: 0.96),   // reflective strip
+                accent:     Color(red: 1.00, green: 0.58, blue: 0.12),   // warning orange
+                gridDim:    Color(red: 0.36, green: 0.40, blue: 0.14),
+                prestige:   .threat(5)),
     ]
 
     static func byID(_ id: String) -> Palette { all.first { $0.id == id } ?? classic }
@@ -179,6 +186,8 @@ enum TrailSkins {
                   cost: 0, style: 8, dot: .circle, tint: .chrome, size: 8, lineWidth: 3.5, dashed: false, prestige: .stars(12)),
         TrailSkin(id: "daybreak", name: "Daybreak", text: "A sunrise that runs along your line.",
                   cost: 0, style: 9, dot: .circle, tint: .accent, size: 11, lineWidth: 5.5, dashed: false, prestige: .dailyStreak(7)),
+        TrailSkin(id: "tape", name: "Police tape", text: "Do not cross. You drew it, so you may.",
+                  cost: 0, style: 11, dot: .square, tint: .accent, size: 9, lineWidth: 5, dashed: true, prestige: .threat(3)),
     ]
     static func byID(_ id: String) -> TrailSkin { all.first { $0.id == id } ?? none }
     /// Equipped skin — set at launch + on equip (mirrors `NeonTheme.current`).
@@ -271,6 +280,8 @@ enum AppIconStyles {
         // The prestige icon for cracking the whole campaign — the Monolith in gold.
         AppIconStyle(id: "monolith", name: "Monolith Gold", iconName: "AppIconMonolith",
                      prestige: .campaignComplete),
+        AppIconStyle(id: "wanted", name: "Red Notice", iconName: "AppIconWanted",
+                     prestige: .threat(6)),
     ]
 }
 

@@ -6,7 +6,7 @@ import {Breach,CFG,EXPLOITS,EXPLOIT_IDS,RNG} from './engine.mjs';
 const FOREVER=1e9;
 // Everything a rule adds to a board: values for its own pieces, and no surprise lanes.
 // Jobs are short, so the clock is kinder than in a BREACH run.
-const BASE={...CFG,ramBase:24,drain:.72,sweepFrom:99,pts:{...CFG.pts,src:0,dst:0,seg:15,key:20,bar:20,ice:0}};
+export const BASE={...CFG,ramBase:24,drain:.72,sweepFrom:99,pts:{...CFG.pts,src:0,dst:0,seg:15,key:20,bar:20,ice:0}};
 
 export const CORPS=[
  {id:'halcyon',name:'HALCYON',trade:'Surveillance',line:'They watch nine billion people. Go look back.',boss:'ARGUS',weapon:'overseer'},
@@ -97,10 +97,11 @@ export class Takedown extends Breach{
  /** `defences`: the boss defences still online. `weapon`: one stolen weapon, or null. */
  constructor(j,{seed=1,ex={},weapon=null,defences=[]}={}){
   super({seed,cfg:{...BASE,...j.cfg}});
-  this.job=j;this.weapon=weapon;this.up=new Set(defences);this.ex={...ex};
-  this.ramMax+=5*this.lv('buffer');this.ram=this.ramMax;
+  this.weapon=weapon;this.ex={...ex};this.ramMax+=5*this.lv('buffer');this.ram=this.ramMax;this.start(j,defences)}
+ /** Puts a job on the board. RAM, exploits and weapon stay as they are, so a run can go on to the next one. */
+ start(j,defences){this.job=j;this.up=new Set(defences);
   this.layer=j.tier;this.cols=j.cols;this.cool=new Array(this.cells).fill(0);this.ghosts=this.lv('ghost');
-  this.coreMax=this.core=j.goal;this.focus=0;this.stasis=weapon==='stasis';this.healing=0;this.rule=RULES[j.rule](this)}
+  this.coreMax=this.core=j.goal;this.focus=0;this.stasis=this.weapon==='stasis';this.healing=0;this.rule=RULES[j.rule](this)}
  get isBoss(){return !!this.job?.boss}
  // pieces that belong to the rule do not count as daemons, so the board stays equally full
  target(){return super.target()+this.nodes.filter(n=>n.fixed&&n.kind!=='firewall').length}
