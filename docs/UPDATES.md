@@ -17,7 +17,9 @@ Short, human-readable changelog (newest first).
 - **A new campaign: Takedown.** Four megacorps, each with three jobs and a boss. Every job plays by its own rule and
   takes away one of the boss's defences. Keep an exploit from every job, and a weapon from every boss you beat.
   Everything you unlocked with the old campaign stays yours.
-- Endless, Daily Hack and Protocol play in that same world, with the rules you know.
+- **Daily Hack is a Breach run now**, the same for everyone: same start of every layer, same exploits on offer, same deck.
+  Every weekday has its own rule, from a sliding floor on Monday to lights out on Sunday. Your streak carries on.
+- Endless and Protocol play in that same world, with the rules you know.
 - **The Loadout** replaces the shop. Try every look on a live board before you choose: lines, daemon sets, colours, and
   cores you take from the bosses you beat. Looks now show in every mode. Diving deeper in Breach earns new ones.
 - **Finish a Cyberdeck upgrade** and you can start every Breach run with its exploit.

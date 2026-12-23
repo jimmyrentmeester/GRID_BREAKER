@@ -3,7 +3,7 @@
 Append-only record of completed runs (newest first). This file — not commit
 prefixes — is the sole record of what's done.
 
-## Run #127 — The Loadout (2026-12-23)
+## Run #129 — The Loadout (2026-12-23)
 Maintainer: look critically at unlocks and cosmetics, and take them to the next level. Approved from a web prototype (D36).
 - **Fitting room** instead of the shop: a live board that plays itself, five shelves, and a tap to try anything on.
 - **Looks show everywhere**: every line and daemon set has its own shader form in BREACH, TAKEDOWN and the tap modes. Six cores.
@@ -11,6 +11,24 @@ Maintainer: look critically at unlocks and cosmetics, and take them to the next 
 - **Cyberdeck**: numbers for BREACH too, and a finished upgrade can start your runs with its exploit (JS reference included).
 - Checked: all 14 engine checks (recorded games replay exactly), a clean build, and pictures of every line, set and core on an
   iPhone 17 and iPhone SE simulator. Not checked: iPad, Reduce Motion, tapping through it by hand, a real iPhone.
+
+## Run #128 — The daily hack becomes a BREACH run (2026-12-23)
+Maintainer: weigh all other modes, do they still fit or can they be better? From the proposal: start with the daily.
+- **One run for everyone**: every layer and every draft has its own seed from the date, with a standard deck (D35).
+  With one seed for the whole run, as before, playing differently changed what came next.
+- **A rule per weekday** (`DailyHack.swift`, `DailyRules.swift`), five of them with the moving parts of a Takedown job.
+- **A page of its own**: the rule in a playing example and three steps, the week, today's best, the streak. The steps are
+  also in the pause menu; the recap shows days in a row and shares the result.
+- Pays on the BREACH curve, keeps the streak and its cosmetic, reports to a new leaderboard that still has to be made.
+- **Fixed on the way**: playing examples asked for a texture of up to 9,614 pixels wide, past what the simulator allows.
+- Checked: 14 recorded runs (two per rule) replay exactly in Swift, the breach and takedown recordings too, app build,
+  the daily page on all seven days on an iPhone 17 and an iPhone SE.
+  Not checked: a run on screen, pause, draft and recap, the shortened page on the SE, and feel on a real iPhone.
+
+## Run #127 — Room for the Game Center icon (2026-12-23)
+Maintainer: the Game Center icon at the top right overlaps the UI.
+- Apple floats its access point over the top right corner of the main menu, exactly where the Credits stood. The Credits now
+  stand under the wordmark, on the left, and that corner stays empty. Other screens never show the icon.
 
 ## Run #126 — The core moves to the music (2026-12-23)
 Maintainer: it would be nice if the core pulsed a little with the music.

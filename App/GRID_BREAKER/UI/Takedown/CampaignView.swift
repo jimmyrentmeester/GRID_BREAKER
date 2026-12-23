@@ -451,7 +451,7 @@ private struct BriefingPage: View {
                 ForEach(alone ? [part] : parts, id: \.self) { item in
                     Group {
                         switch item {
-                        case .how:      JobSteps(job: job, up: up)
+                        case .how:      JobSteps(steps: job.steps(against: up), tint: job.corp.color)
                         case .defences: defences
                         case .weapon:   weapons
                         }
@@ -543,10 +543,12 @@ private struct BriefingPage: View {
 
 /// The job as it is played: a recorded finger on the real board, over and over. The stage
 /// is laid out as wide as a phone and then shrunk, so everything keeps its proportions.
-private struct JobExample: View {
+struct JobExample: View {
     let job: TakedownJob
     /// The example has no defences, the fight does.
     let isEasier: Bool
+    /// The colour of its frame, when that is not the corp's.
+    var tint: Color?
     @State private var model: BreachModel?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
@@ -567,9 +569,9 @@ private struct JobExample: View {
         }
         .background(NeonTheme.background)
         .clipShape(CutCorner(16))
-        .overlay { CutCorner(16).stroke(job.corp.color.opacity(0.6), lineWidth: 1) }
+        .overlay { CutCorner(16).stroke((tint ?? job.corp.color).opacity(0.6), lineWidth: 1) }
         .overlay(alignment: .bottomLeading) {
-            Text(isEasier ? "Example, defences down" : "Example").font(.neonBody(12, .bold)).foregroundStyle(job.corp.color)
+            Text(isEasier ? "Example, defences down" : "Example").font(.neonBody(12, .bold)).foregroundStyle(tint ?? job.corp.color)
                 .padding(.horizontal, 7).padding(.vertical, 3)
                 .background(NeonTheme.background.opacity(0.8))
                 .padding(.leading, 9).padding(.bottom, 6)
@@ -582,15 +584,14 @@ private struct JobExample: View {
 
 /// What to do, one two three. Also in the pause menu, for when it went too fast.
 struct JobSteps: View {
-    let job: TakedownJob
-    /// The defences this fight has, because they can change what works.
-    let up: Set<BossDefence>
+    let steps: [String]
+    let tint: Color
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            ForEach(Array(job.steps(against: up).enumerated()), id: \.offset) { index, step in
+            ForEach(Array(steps.enumerated()), id: \.offset) { index, step in
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text("\(index + 1)").font(.neonTitle(15)).foregroundStyle(job.corp.color)
+                    Text("\(index + 1)").font(.neonTitle(15)).foregroundStyle(tint)
                         .frame(width: 20)
                     Text(step).font(.neonBody(14)).foregroundStyle(NeonTheme.textPrimary.opacity(0.9))
                         .fixedSize(horizontal: false, vertical: true)

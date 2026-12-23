@@ -163,7 +163,7 @@ struct CyberdeckView: View {
                                            store.startRuns(with: store.cyberdeck.start == upgrade ? nil : upgrade)
                                        })
                         }
-                        Text("Upgrades work in Breach and the tap modes. The campaign is the same for everyone.")
+                        Text("Upgrades work in Breach and the tap modes. The campaign and the Daily Hack are the same for everyone.")
                             .font(.neonBody(12)).foregroundStyle(NeonTheme.textDim)
                             .fixedSize(horizontal: false, vertical: true)
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -405,7 +405,7 @@ struct CodexView: View {
             Entry(icon: "scope", color: NeonTheme.magenta, name: "Protocol",
                   text: "Endless with orders: daemon sets and DMZ purges take turns."),
             Entry(icon: "calendar", color: NeonTheme.magenta, name: "Daily hack",
-                  text: "One board a day, the same for everyone. Play every day to build a streak."),
+                  text: "One Breach run a day, the same for everyone, with a rule for every weekday. Play every day to build a streak."),
         ]
     }
 
