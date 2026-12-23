@@ -125,10 +125,10 @@ data class MusicScore(
         private val bossEvery: Int = BreachConfig().bossEvery
         /// BREACH: every layer the next track, the Warden always his own. Depth sets the floor, a
         /// long line and a hot meter lift it, Fever opens everything. The draft already belongs
-        /// to the layer after it, so the new track is in before the drums return.
+        /// to the layer after it, so the new track is in before the drums return. PROTOCOL does the same.
         fun breach(run: BreachSnapshot, playlist: MusicPlaylist = MusicPlaylist()): MusicScore {
             val cycle = (run.layer - 1) / 4; val step = (run.layer - 1) % 4
-            val job = run.rule?.job; if (job != null) { return takedown(run, job, playlist) }
+            val job = run.job; if (job != null && run.contract == null) { return takedown(run, job, playlist) }
             val every = bossEvery
             val layer = if (run.phase == draft) run.layer + 1 else run.layer
             val boss = if (run.phase == draft) layer % every == 0 else run.isBoss

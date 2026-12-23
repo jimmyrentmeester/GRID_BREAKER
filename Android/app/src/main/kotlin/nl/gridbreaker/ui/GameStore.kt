@@ -138,6 +138,10 @@ class GameStore(private val disk: Disk) {
     val equippedPaletteID: String get() = save.equippedPaletteID
     fun ownsPalette(id: String): Boolean = save.ownedPaletteIDs.contains(id)
 
+    /// What earned cosmetics look at.
+    val feats: Feats get() = Feats(stars = totalStars, dailyStreak = lastDailyStreak, breachLayer = save.breachBestLayer,
+        bosses = Corp.entries.filter { save.takedown.isDone(it.boss) }.toSet(), threat = save.rapSheet.threat.level)
+
     // MARK: Prestige cosmetics (earn-only — Cosmetics 2.0)
 
     /// Campaign stars (0…48). Stars from the tap campaign of before count if they were more.

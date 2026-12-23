@@ -1,70 +1,65 @@
 package nl.gridbreaker.core
 
-import kotlin.math.*
-
-/// Optional self-imposed challenges for Endless. Each makes the run harder and, in return,
-/// multiplies the **Credits** earned — a risk/reward depth layer built entirely from existing
-/// systems (no new content). They deliberately do NOT touch the leaderboard score, so the
-/// global board stays a fair, like-for-like comparison; the reward is Credits, which only
-/// ever buy upgrades/cosmetics (never pay-to-win). Pure data over `GameConfig`.
+/// Optional handicaps for BREACH. Each makes the run harder and, in return, multiplies the
+/// **Credits** earned. The score counts the same with or without them, so the best run stays
+/// a fair comparison. Pure data over `BreachConfig`; the numbers come from
+/// `scripts/breach/modifiers-sim.mjs`.
+///
+/// The ids are new: the tap mode had modifiers under the bare names, and a switch someone
+/// left on there must not quietly change their BREACH runs.
 enum class RunModifier {
-    noFever, doubleFirewalls, suddenDrain, blitz;
+    noFever, firewallStorm, suddenDrain, shortFuse;
 
-    val id: String get() = name
+    val id: String get() = "breach.$name"
 
-    val label: String get() {
-        when (this) {
-            noFever -> return "No Fever"
-            doubleFirewalls -> return "Double firewalls"
-            suddenDrain -> return "Sudden drain"
-            blitz -> return "Blitz"
-        }
+    val label: String get() = when (this) {
+        noFever -> "No Fever"
+        firewallStorm -> "Firewall storm"
+        suddenDrain -> "Sudden drain"
+        shortFuse -> "Short fuse"
     }
 
-    val detail: String get() {
-        when (this) {
-            noFever -> return "Fever never triggers: no relief, no ×2."
-            doubleFirewalls -> return "Twice as many firewalls on the board."
-            suddenDrain -> return "Your RAM clock drains 40% faster."
-            blitz -> return "Daemons spawn faster from the very first second."
-        }
+    val detail: String get() = when (this) {
+        noFever -> "The heat never builds, so Fever never comes."
+        firewallStorm -> "Up to three times as many firewalls, and they stay longer."
+        suddenDrain -> "Your RAM drains 40% faster."
+        shortFuse -> "Daemons turn into firewalls much sooner."
     }
 
-    val symbol: String get() {
-        when (this) {
-            noFever -> return "bolt.slash.fill"
-            doubleFirewalls -> return "exclamationmark.triangle.fill"
-            suddenDrain -> return "hourglass.bottomhalf.filled"
-            blitz -> return "hare.fill"
-        }
+    val symbol: String get() = when (this) {
+        noFever -> "bolt.slash.fill"
+        firewallStorm -> "exclamationmark.triangle.fill"
+        suddenDrain -> "hourglass.bottomhalf.filled"
+        shortFuse -> "timer"
     }
 
-    /// Credit bonus this modifier adds to the run multiplier when it's on.
-    val creditBonus: Double get() {
-        when (this) {
-            noFever -> return 0.30
-            doubleFirewalls -> return 0.30
-            suddenDrain -> return 0.40
-            blitz -> return 0.25
-        }
+    /// What it adds to the Credit multiplier of the run.
+    val creditBonus: Double get() = when (this) {
+        noFever, suddenDrain -> 0.50
+        firewallStorm, shortFuse -> 0.40
     }
 
-    /// Apply this modifier's tweak to an (endless) config.
-    fun apply(c: GameConfig) {
+    fun apply(c: BreachConfig) {
         when (this) {
-            noFever -> c.feverEnabled = false
-            doubleFirewalls -> c.firewallSpawnChance = min(0.40, c.firewallSpawnChance * 2)
-            suddenDrain -> c.ramDrainPerSecond *= 1.40
-            blitz -> { c.baseSpawnInterval *= 0.70; c.minSpawnInterval *= 0.80 }
+            noFever -> c.heatPerLink = 0.0
+            firewallStorm -> {
+                c.firewallChance = 0.15
+                c.firewallPerLayer = 0.03
+                c.firewallMax = 0.36
+                c.firewallLife = 4.2
+            }
+            suddenDrain -> c.drain *= 1.4
+            shortFuse -> {
+                c.baseLife = 2.2
+                c.minLife = 1.05
+            }
         }
     }
 
     companion object {
-        fun from(ids: List<String>): List<RunModifier> = ids.mapNotNull { id -> entries.firstOrNull { it.name == id } }
-        fun apply(mods: List<RunModifier>, c: GameConfig) { for (m in mods) { m.apply(c) } }
+        fun from(ids: List<String>): List<RunModifier> = ids.mapNotNull { id -> entries.firstOrNull { it.id == id } }
+        fun config(mods: List<RunModifier>): BreachConfig = BreachConfig().also { c -> mods.forEach { it.apply(c) } }
         /// Credit multiplier for a set of enabled modifiers (1.0 = none).
-        fun creditMultiplier(mods: List<RunModifier>): Double {
-            return 1.0 + mods.sumOf { it.creditBonus }
-        }
+        fun creditMultiplier(mods: List<RunModifier>): Double = 1.0 + mods.sumOf { it.creditBonus }
     }
 }

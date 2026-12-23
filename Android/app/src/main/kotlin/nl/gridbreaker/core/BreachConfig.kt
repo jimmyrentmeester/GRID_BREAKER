@@ -140,7 +140,9 @@ data class BreachConfig(
     var firewallMax: Double = 0.15,
     var cacheChance: Double = 0.05,
     var armoredChance: Double = 0.16,
+    var armoredFrom: Int = 2,
     var wormChance: Double = 0.10,
+    var wormFrom: Int = 3,
     var wormHop: Double = 0.8,
     var cooldown: Double = 0.32,
     // Scoring. Damage to the core and score are the same number.
@@ -204,16 +206,25 @@ data class BreachDeck(
     /// Firewalls the line may pass through, once each, for the whole run.
     var ghosts: Int = 0,
     var feverBonus: Double = 0.0,
+    /// An exploit that is installed before the first layer.
+    var start: BreachExploit? = null,
 ) {
     constructor(deck: Cyberdeck) : this(
-        ramBonus = 1.5 * deck.ramLevel.toDouble(),
-        linkBonus = 0.025 * deck.decodeSpeedLevel.toDouble(),
+        ramBonus = ramPerLevel * deck.ramLevel.toDouble(),
+        linkBonus = linkPerLevel * deck.decodeSpeedLevel.toDouble(),
         ghosts = deck.shieldLevel,
-        feverBonus = 0.75 * deck.feverLevel.toDouble(),
+        feverBonus = feverPerLevel * deck.feverLevel.toDouble(),
+        start = deck.start?.takeIf { it.isMaxed(deck) }?.startExploit,
     )
 
     companion object {
         val starter: BreachDeck = BreachDeck()
+        /// The daily: the same for everyone, or bought upgrades would decide the score.
+        val daily: BreachDeck = BreachDeck(ramBonus = 4.0, linkBonus = 0.05, ghosts = 1, feverBonus = 1.0)
+
+        const val ramPerLevel = 1.5
+        const val linkPerLevel = 0.025
+        const val feverPerLevel = 0.75
     }
 }
 

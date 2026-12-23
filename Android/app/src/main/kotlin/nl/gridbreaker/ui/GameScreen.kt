@@ -38,7 +38,7 @@ fun GameScreen(mode: TapMode, deck: Cyberdeck, modifiers: List<RunModifier>, see
     val model = remember {
         // Modifiers only count in Endless.
         val config = if (mode == TapMode.orders) GameConfig.protocolMode() else
-            GameConfig.endless().also { if (mode == TapMode.endless) { RunModifier.apply(modifiers, it) } }
+            GameConfig.endless()
         GameModel(config, deck, fresh()).apply { paused = true }
     }
     val pays = remember { if (mode == TapMode.endless) RunModifier.creditMultiplier(modifiers) else 1.0 }

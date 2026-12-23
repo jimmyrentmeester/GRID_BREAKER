@@ -200,7 +200,7 @@ object GlyphSets {
 /// Grants every earned cosmetic that is not owned yet, and returns their names. Safe to call
 /// as often as you like.
 fun grantPrestige(store: GameStore): List<String> {
-    fun met(p: Prestige) = p.met(store.totalStars, store.lastDailyStreak)
+    fun met(p: Prestige) = p.met(store.feats)
     return Palettes.all.filter { it.prestige != null && met(it.prestige) && store.grantPalette(it.id) }.map { "${it.name} palette" } +
         TrailSkins.all.filter { it.prestige != null && met(it.prestige) && store.grantTrail(it.id) }.map { "${it.name} trail" }
 }

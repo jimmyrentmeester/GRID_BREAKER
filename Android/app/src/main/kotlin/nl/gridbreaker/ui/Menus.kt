@@ -252,7 +252,7 @@ fun CosmeticsScreen(store: GameStore, onGuided: (() -> Unit)?, onBack: () -> Uni
     var picked by remember { mutableStateOf(false) }
     val purchase = remember { Purchase() }
     val credits = store.cyberdeck.credits
-    fun progress(p: Prestige) = p.progressLabel(store.totalStars, store.lastDailyStreak)
+    fun progress(p: Prestige) = p.progressLabel(store.feats)
     fun takeOff() {
         if (trying == null) { return }
         trying = null
