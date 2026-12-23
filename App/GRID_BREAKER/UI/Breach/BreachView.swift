@@ -262,14 +262,19 @@ struct RunMeters: View {
     /// QUARANTINE has no Fever. Its thin bar counts spores, and must not look like the other one.
     var spores: Int?
 
+    /// Once two thirds of the spores are there, their number matters more than any tip.
+    private var count: String? {
+        guard let spores, tip.isEmpty || spores * 3 >= JobRule.sporeLimit * 2 else { return nil }
+        return "Infected: \(spores) of \(JobRule.sporeLimit)"
+    }
     private var tint: Color { ram < 0.25 ? NeonTheme.danger : ram < 0.5 ? NeonTheme.gold : NeonTheme.cyan }
 
     var body: some View {
         VStack(spacing: 4) {
             HStack(alignment: .lastTextBaseline) {
-                Text(tip.isEmpty ? spores.map { "Infected: \($0) of \(JobRule.sporeLimit)" } ?? "" : tip)
-                    .font(.neonBody(13, .semibold))
-                    .foregroundStyle(tip.isEmpty ? NeonTheme.danger : NeonTheme.textPrimary)
+                Text(count ?? tip)
+                    .font(.neonBody(13, count == nil ? .semibold : .bold))
+                    .foregroundStyle(count == nil ? NeonTheme.textPrimary : Color.blend(NeonTheme.danger, .white, 0.4))
                     .minimumScaleFactor(0.8)
                 Spacer(minLength: 8)
                 Text("\(seconds)s")

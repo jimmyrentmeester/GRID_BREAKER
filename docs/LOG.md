@@ -6,7 +6,7 @@ prefixes — is the sole record of what's done.
 ## Run #131 — QUARANTINE no longer looks like Fever (2026-12-23)
 Maintainer: "Bij quarantine start ik en heb ik continu fever lijkt het".
 - **Cause**: this job has no Fever. The thin bar under RAM counted the spores, in the colour and shape of the Fever bar.
-- **Now**: twelve separate red blocks, one per spore, with "Infected: 8 of 12" above them. The third step of the briefing
+- **Now**: twelve separate red blocks, one per spore, with "Infected: 8 of 12" above them, from 8 on also over a tip. The third step of the briefing
   points at the red bar. The rules are unchanged.
 
 ## Run #130 — Modifiers, leaderboard and achievements move to BREACH; Endless becomes Classic (2026-12-23)
