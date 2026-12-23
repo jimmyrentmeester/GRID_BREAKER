@@ -3,7 +3,7 @@
 Append-only record of completed runs (newest first). This file — not commit
 prefixes — is the sole record of what's done.
 
-## Run #132 — The rap sheet: achievements from the ground up (2026-12-23)
+## Run #133 — The rap sheet: achievements from the ground up (2026-12-23)
 Maintainer: achievements may go to the next level, from the ground up.
 - **49 charges** in seven chapters (`Charge.swift`), with a bounty, six threat levels and three sealed ones (D39). They cover
   BREACH, Takedown, the daily, Protocol, the gear and Classic.
@@ -17,6 +17,12 @@ Maintainer: achievements may go to the next level, from the ground up.
   looked at on iPhone 17 and iPhone SE simulators, with a made-up save and recap. Found and fixed there: the menu's core sat
   behind the new button, a card and the banner missed their frame, and a few texts were cut.
 - Not checked: iPad, a real phone, a charge earned while playing, the share sheet itself, and Game Center (simulators are not signed in).
+
+## Run #132 — QUARANTINE no longer looks like Fever (2026-12-23)
+Maintainer: "Bij quarantine start ik en heb ik continu fever lijkt het".
+- **Cause**: this job has no Fever. The thin bar under RAM counted the spores, in the colour and shape of the Fever bar.
+- **Now**: twelve separate red blocks, one per spore, with "Infected: 8 of 12" above them, from 8 on
+  also over a tip. The third step of the briefing points at the red bar. The rules are unchanged.
 
 ## Run #131 — Protocol becomes a run of campaign jobs (2026-12-23)
 Last of the three steps from the proposal about the other modes (D35).

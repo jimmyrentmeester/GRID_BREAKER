@@ -51,6 +51,8 @@ final class BreachModel {
     private(set) var ramSeconds = 0
     private(set) var heat = 0.0
     private(set) var feverOn = false
+    /// QUARANTINE only, a job without Fever: how many spores there are, in the place of the heat bar.
+    private(set) var spores: Int?
     private(set) var exploits: [(exploit: BreachExploit, level: Int)] = []
     private(set) var draft: [BreachExploit] = []
     private(set) var stats = BreachStats()
@@ -395,7 +397,8 @@ final class BreachModel {
         set(\.isBoss, s.isBoss)
         set(\.ram, (s.ramFraction * 300).rounded() / 300)
         set(\.ramSeconds, Int(max(0, s.ram).rounded(.up)))
-        let heat = job?.rule == .infection ? s.sporeLoad : s.fever > 0 ? min(1, s.fever / s.feverMax) : s.heat
+        set(\.spores, job?.rule == .infection ? s.sporeCount : nil)
+        let heat = s.fever > 0 ? min(1, s.fever / s.feverMax) : s.heat
         set(\.heat, (heat * 200).rounded() / 200)
         set(\.feverOn, s.fever > 0)
         let owned = BreachExploit.allCases.compactMap { e in s.exploits[e].map { (exploit: e, level: $0) } }
