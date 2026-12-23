@@ -3,6 +3,12 @@
 Append-only record of completed runs (newest first). This file — not commit
 prefixes — is the sole record of what's done.
 
+## Run #132 — QUARANTINE no longer looks like Fever (2026-12-23)
+Maintainer: "Bij quarantine start ik en heb ik continu fever lijkt het".
+- **Cause**: this job has no Fever. The thin bar under RAM counted the spores, in the colour and shape of the Fever bar.
+- **Now**: twelve separate red blocks, one per spore, with "Infected: 8 of 12" above them, from 8 on
+  also over a tip. The third step of the briefing points at the red bar. The rules are unchanged.
+
 ## Run #131 — Protocol becomes a run of campaign jobs (2026-12-23)
 Last of the three steps from the proposal about the other modes (D35).
 - **Protocol on BREACH** (D38): a campaign job per layer, a draft in between, a boss every fourth layer, RAM carries over.
