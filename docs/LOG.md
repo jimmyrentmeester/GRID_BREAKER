@@ -3,9 +3,9 @@
 Append-only record of completed runs (newest first). This file — not commit
 prefixes — is the sole record of what's done.
 
-## Run #132 — Android: the whole of 2.0 as an app for friends (2026-12-23)
+## Run #138 — Android: the whole of 2.0 as an app for friends (2026-12-23)
 Maintainer: make an APK that friends with an Android phone can play, do all that it needs and test it well.
-- **`Android/`** (D39, `docs/ANDROID.md`): BREACH, TAKEDOWN, the tap modes, shops, tutorial, music and effects. Not there:
+- **`Android/`** (D42, `docs/ANDROID.md`): BREACH, TAKEDOWN, the tap modes, shops, tutorial, music and effects. Not there:
   Game Center, the choice of app icon.
 - **Rules**: 3 BREACH recordings, 36 TAKEDOWN games, 16 examples and the tutorial replay exactly.
 - **Picture**: the Metal shaders in GLSL, on their own thread. A phone that cannot keep up gets a softer picture first. The
@@ -16,8 +16,41 @@ Maintainer: make an APK that friends with an Android phone can play, do all that
 - An old software driver (SwiftShader 4) shows some colours of the core wrong; the exact one (ANGLE) shows them right.
 - Not checked: a real phone. So not how it feels, sounds and vibrates, nor how smooth it is on a cheap one.
 - QUARANTINE's thin bar shows its spores as twelve red blocks with a count above them, as on the iPhone: it looked like Fever.
-- Based on 2.0 as it was before #126 to #131. The pulse of the core, the BREACH daily and Protocol, modifiers on BREACH, the
-  Loadout and the name Classic are not on Android yet.
+- Based on 2.0 as it was before #126 to #137. The pulse of the core, the BREACH daily and Protocol, modifiers on BREACH, the
+  Loadout, the rap sheet and the name Classic are not on Android yet.
+
+## Run #137 — BREACH you can read, on iPad too (2026-12-23)
+Found while taking the App Store pictures: on a 13-inch iPad the words of a run were phone-sized, and the number above the
+finger disappeared on a lit daemon.
+- **iPad**: title, score, exploits, RAM, tips, big words and the lesson bar grow with the board (`BreachLayout.textScale`,
+  about 1.5 on 13 inch). The draft, pause and recap screens grow by the same factor as the menus (`playCanvas`). Classic too.
+- **Number above the finger**: a dark edge around the digits and a larger multiplier, on every device.
+- iPhone is otherwise unchanged: compared with the earlier pictures, only the number differs.
+- **Checked** on the Mac: Debug build, all engine checks, and pictures of a run, boss, draft, pause, codex, recap, lessons and
+  Classic on a 13-inch iPad, plus runs on iPhone 17 Pro Max and iPhone SE. Not checked: the daily, Protocol, a real iPad.
+- Left as is: with all twelve exploits the last chip touches the ring on iPad, and in the top row the number can sit
+  under the thin Fever bar, as it did before.
+
+## Run #133 — The rap sheet: achievements from the ground up (2026-12-23)
+Maintainer: achievements may go to the next level, from the ground up.
+- **49 charges** in seven chapters (`Charge.swift`), with a bounty, six threat levels and three sealed ones (D39). They cover
+  BREACH, Takedown, the daily, Protocol, the gear and Classic.
+- **A page of its own**, from the main menu: threat level and bounty, what you are closest to, every badge with its progress,
+  a close-up you can tilt, and a wanted poster to share. New charges show in a banner during a run and again in the recap.
+- **49 pictures** drawn by `scripts/badges/badges.mjs`, the same in the app and in Game Center.
+- **Three looks**: Police tape (line), Hi-Vis (colours), Red Notice (app icon).
+- What an older save already earned is filed at the first launch. Check: `scripts/enginecheck/run.sh rapsheet`.
+- For App Store Connect: `docs/release/2.0/achievements.json`.
+- **Checked** on the Mac: Debug build passes; checks rapsheet, save, prestige, protocol, breach, takedown and daily pass. Screens
+  looked at on iPhone 17 and iPhone SE simulators, with a made-up save and recap. Found and fixed there: the menu's core sat
+  behind the new button, a card and the banner missed their frame, and a few texts were cut.
+- Not checked: iPad, a real phone, a charge earned while playing, the share sheet itself, and Game Center (simulators are not signed in).
+
+## Run #132 — QUARANTINE no longer looks like Fever (2026-12-23)
+Maintainer: "Bij quarantine start ik en heb ik continu fever lijkt het".
+- **Cause**: this job has no Fever. The thin bar under RAM counted the spores, in the colour and shape of the Fever bar.
+- **Now**: twelve separate red blocks, one per spore, with "Infected: 8 of 12" above them, from 8 on
+  also over a tip. The third step of the briefing points at the red bar. The rules are unchanged.
 
 ## Run #131 — Protocol becomes a run of campaign jobs (2026-12-23)
 Last of the three steps from the proposal about the other modes (D35).

@@ -32,7 +32,7 @@ Highest-leverage rules for this game:
 Solo hobby project, ~€0 budget. The brief's €5k/sprint, €25k cap, 2-person team,
 ads/IAP and backend-proxy are **aspirational padding** — ignore unless explicitly
 revisited. iOS-first SwiftUI (chosen over the brief's Compose Multiplatform to match
-the maintainer's Swift skillset). Android is a separate native app for friends (`Android/`, D39).
+the maintainer's Swift skillset). Android is a separate native app for friends (`Android/`, D42).
 
 ## Structure
 ```
@@ -42,11 +42,13 @@ App/GRID_BREAKER/
   Core/                         shared, platform-agnostic spec (reusable)
     Models/  NodeType, GridNode, Cyberdeck, GameConfig (tap modes); BreachConfig, BreachTraining; Takedown (campaign); DailyHack
     Engine/  GridEngine (tap modes), BreachEngine (BREACH) — the authorities; BreachTempo (slow motion),
-             TakedownRules (the campaign's sixteen rules), DailyRules (the rule of the day), ProtocolRules (jobs in a row)
+             TakedownRules (the campaign's sixteen rules), DailyRules (the rule of the day),
+             Witness (reads runs for the rap sheet), ProtocolRules (jobs in a row)
   UI/                           SwiftUI shell (not reusable)
     NeonTheme.swift             palettes + colour tokens
     Kit/NeonKit.swift           shared parts of every screen: panels, headers, buttons
     Breach/                     Metal stage (renderer, shaders, scene) + BREACH screens
+    RapSheet/                   achievements: page, banner, badges (Core/Models/Charge.swift)
     Takedown/                   campaign screens and bosses, drawn on the same stage
     Loadout/                    looks to wear: the catalogue, the fitting room and its screen
     RootView, GameView (tap modes), MenuViews
@@ -54,6 +56,7 @@ App/GRID_BREAKER/
 Android/                        the Android app, native Kotlin (docs/ANDROID.md)
 docs/                           ROADMAP, LOG, DECISIONS, CONCEPTS, QUESTIONS, UPDATES
 scripts/breach/                 JS reference engine + balance sims for BREACH
+scripts/badges/                 draws the achievement art and writes the App Store Connect list
 scripts/enginecheck/            deterministic Core checks (run.sh, needs swiftc)
 scripts/                        run_now.sh (manual session trigger) + next_task.md
 GAME_GROUND_TRUTH.md            the binding constitution (vendored)

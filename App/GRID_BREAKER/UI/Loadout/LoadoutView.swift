@@ -157,7 +157,7 @@ struct LoadoutView: View {
         return VStack(spacing: 2) {
             Group {
                 if case let .icon(style) = look {
-                    AppIconPicture(isGold: style.iconName != nil).padding(8)
+                    AppIconPicture(style: style).padding(8)
                 } else if let sample = look.sample {
                     Spot(id: look.id, kind: sample, alpha: owned ? 1 : 0.8)
                 }
@@ -346,10 +346,10 @@ private struct LoadoutButton: View {
 /// The appiconset images can't be loaded by name, so `scripts/makeicon.py` writes a small
 /// copy next to them.
 struct AppIconPicture: View {
-    let isGold: Bool
+    let style: AppIconStyle
 
     var body: some View {
-        Image(isGold ? "AppIconMonolithPreview" : "AppIconPreview")
+        Image("\(style.iconName ?? "AppIcon")Preview")
             .resizable()
             .aspectRatio(1, contentMode: .fit)
             .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
@@ -425,12 +425,12 @@ private struct LookRow<Trailing: View>: View {
         HStack(spacing: 12) {
             Group {
                 if case let .icon(style) = item {
-                    AppIconPicture(isGold: style.iconName != nil).padding(6)
+                    AppIconPicture(style: style).padding(6)
                 } else {
                     LookSample(item: item, calm: reduceMotion)
                 }
             }
-            .frame(width: 84, height: 64)
+            .frame(width: 74, height: 64)        // or a name like "Police tape line" is cut on a small phone
             .clipShape(CutCorner(10))
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {

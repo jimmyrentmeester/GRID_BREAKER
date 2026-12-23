@@ -60,7 +60,7 @@ struct BreachView: View {
             let full = CGSize(width: geo.size.width + safe.leading + safe.trailing,
                               height: geo.size.height + safe.top + safe.bottom)
             // The lesson text needs room above the core.
-            let layout = BreachLayout(size: full, safeTop: safe.top + (model.lesson == nil ? 0 : 78),
+            let layout = BreachLayout(size: full, safeTop: safe.top + (model.lesson == nil ? 0 : 78 * BreachLayout.textScale(full)),
                                       safeBottom: safe.bottom)
             ZStack(alignment: .topLeading) {
                 BreachStage(model: model, layout: layout, calm: reduceMotion,
@@ -81,19 +81,21 @@ struct BreachView: View {
                                   goal: goal, onPause: { model.paused = true }) {
                             ExploitRow(exploits: model.exploits)
                         }
-                            .padding(.leading, layout.board.minX + 4)
-                            .padding(.trailing, layout.board.minX)
+                            .padding(.leading, layout.headerInset + 4)
+                            .padding(.trailing, layout.headerInset)
                             .padding(.top, layout.top)
                     }
-                    RunMeters(ram: model.ram, seconds: model.ramSeconds, heat: model.heat, hot: model.feverOn, tip: model.tip)
+                    RunMeters(ram: model.ram, seconds: model.ramSeconds, heat: model.heat, hot: model.feverOn, tip: model.tip,
+                              spores: model.spores)
                         .frame(width: layout.board.width - 8, height: 28)
                         .offset(x: layout.board.minX + 4, y: layout.barY - 24)
                 }
                 overlays
                     .padding(.top, max(20, safe.top))
                     .padding(.bottom, max(20, safe.bottom))
-                    .frame(width: full.width, height: full.height)
+                    .playCanvas(full)
             }
+            .environment(\.runTextScale, layout.textScale)
             .frame(width: full.width, height: full.height, alignment: .topLeading)
             .offset(x: -safe.leading, y: -safe.top)
         }
@@ -240,6 +242,7 @@ struct RunHeader<Extra: View>: View {
         // Keeps the words readable when a bright rail of the tunnel passes behind them.
         .shadow(color: NeonTheme.background, radius: 2)
         .shadow(color: NeonTheme.background, radius: 5)
+        .runText()
     }
 }
 
@@ -282,15 +285,22 @@ struct RunMeters: View {
     /// Fever is running, so the thin bar counts down instead of up.
     let hot: Bool
     let tip: String
+    /// QUARANTINE has no Fever. Its thin bar counts spores, and must not look like the other one.
+    var spores: Int?
 
+    /// Once two thirds of the spores are there, their number matters more than any tip.
+    private var count: String? {
+        guard let spores, tip.isEmpty || spores * 3 >= JobRule.sporeLimit * 2 else { return nil }
+        return "Infected: \(spores) of \(JobRule.sporeLimit)"
+    }
     private var tint: Color { ram < 0.25 ? NeonTheme.danger : ram < 0.5 ? NeonTheme.gold : NeonTheme.cyan }
 
     var body: some View {
         VStack(spacing: 4) {
             HStack(alignment: .lastTextBaseline) {
-                Text(tip)
-                    .font(.neonBody(13, .semibold))
-                    .foregroundStyle(NeonTheme.textPrimary)
+                Text(count ?? tip)
+                    .font(.neonBody(13, count == nil ? .semibold : .bold))
+                    .foregroundStyle(count == nil ? NeonTheme.textPrimary : Color.blend(NeonTheme.danger, .white, 0.4))
                     .minimumScaleFactor(0.8)
                 Spacer(minLength: 8)
                 Text("\(seconds)s")
@@ -305,17 +315,29 @@ struct RunMeters: View {
                 SlantBar(fraction: ram).fill(tint).shadow(color: tint.opacity(0.8), radius: 7)
             }
             .frame(height: 10)
-            ZStack {
-                SlantBar().fill(.white.opacity(0.07))
-                SlantBar(fraction: heat).fill(NeonTheme.gold)
-                    .shadow(color: NeonTheme.gold.opacity(hot ? 1 : 0), radius: 6)
+            Group {
+                if let spores {
+                    HStack(spacing: 3) {
+                        ForEach(0..<JobRule.sporeLimit, id: \.self) { i in
+                            SlantBar().fill(i < spores ? NeonTheme.danger : .white.opacity(0.12))
+                        }
+                    }
+                    .shadow(color: NeonTheme.danger.opacity(spores * 4 >= JobRule.sporeLimit * 3 ? 1 : 0), radius: 6)
+                } else {
+                    ZStack {
+                        SlantBar().fill(.white.opacity(0.07))
+                        SlantBar(fraction: heat).fill(NeonTheme.gold)
+                            .shadow(color: NeonTheme.gold.opacity(hot ? 1 : 0), radius: 6)
+                    }
+                }
             }
             .frame(height: 4)
         }
         .shadow(color: NeonTheme.background, radius: 3)
+        .runText()
         .allowsHitTesting(false)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("RAM \(seconds) seconds")
+        .accessibilityLabel("RAM \(seconds) seconds" + (spores.map { ", \($0) of \(JobRule.sporeLimit) spores" } ?? ""))
     }
 }
 
@@ -408,6 +430,7 @@ private struct LessonBanner: View {
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
         .neonPanel(tint, lit: model.lessonDone)
+        .runText()
         .animation(.easeOut(duration: 0.2), value: model.lessonDone)
     }
 }
@@ -642,9 +665,10 @@ private struct BreachRecap: View {
     /// What the run earned, or what a deeper one will.
     @ViewBuilder private var looks: some View {
         if let outcome = model.outcome {
+            if !outcome.charges.isEmpty { ChargesRow(charges: outcome.charges) }
             if !outcome.unlocked.isEmpty {
                 UnlockedLooks(items: outcome.unlocked, onEquip: onEquip)
-            } else if let next = outcome.next {
+            } else if let next = outcome.next, outcome.charges.isEmpty {
                 NextLookRow(next: next)
             }
         }

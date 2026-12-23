@@ -210,7 +210,7 @@ extension BreachScene {
             aberration = 2
             hitPause = 0.1
             say("OVERRUN", at: boardCenter, Colors.danger, 40, 1.1)
-            say("−6s RAM", at: boardCenter + Vec(0, 38), Tint(1, 0.7, 0.7), 20, 1.1)
+            say("−6s RAM", at: boardCenter + Vec(0, 38 * Float(layout.textScale)), Tint(1, 0.7, 0.7), 20, 1.1)
         case let .hatched(cell):
             burst(center(cell), colors.worm, 16, 240)
             ring(center(cell), colors.worm, radius: side)
