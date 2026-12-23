@@ -3,6 +3,18 @@
 Append-only record of completed runs (newest first). This file — not commit
 prefixes — is the sole record of what's done.
 
+## Run #137 — BREACH you can read, on iPad too (2026-12-23)
+Found while taking the App Store pictures: on a 13-inch iPad the words of a run were phone-sized, and the number above the
+finger disappeared on a lit daemon.
+- **iPad**: title, score, exploits, RAM, tips, big words and the lesson bar grow with the board (`BreachLayout.textScale`,
+  about 1.5 on 13 inch). The draft, pause and recap screens grow by the same factor as the menus (`playCanvas`). Classic too.
+- **Number above the finger**: a dark edge around the digits and a larger multiplier, on every device.
+- iPhone is otherwise unchanged: compared with the earlier pictures, only the number differs.
+- **Checked** on the Mac: Debug build, all engine checks, and pictures of a run, boss, draft, pause, codex, recap, lessons and
+  Classic on a 13-inch iPad, plus runs on iPhone 17 Pro Max and iPhone SE. Not checked: the daily, Protocol, a real iPad.
+- Left as is: with all twelve exploits the last chip touches the ring on iPad, and in the top row the number can sit
+  under the thin Fever bar, as it did before.
+
 ## Run #136 — Release preparation for 2.0 (2026-12-23)
 Maintainer: make as much as possible ready for the App Store release. Nothing was submitted or changed in App Store Connect.
 - **Privacy manifest** (`PrivacyInfo.xcprivacy`): Apple asks for a reason for UserDefaults and the system clock, and it was missing.
