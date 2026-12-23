@@ -3,6 +3,15 @@
 Append-only record of completed runs (newest first). This file — not commit
 prefixes — is the sole record of what's done.
 
+## Run #139 — Sound comes back after a locked screen (2026-12-24)
+Maintainer on build 39: after pausing the game and locking the screen, the sound was gone.
+- **Two holes in `AudioEngine`**: on return it believed `engine.isRunning`, which can be true for an engine that makes no sound, and
+  a start that failed was never tried again. Both leave the game silent until the next visit to the background.
+- **The engine now stops by itself** when the app goes to the background, and starts clean on return.
+- **A watch** (`SilenceWatch`): twice a second, while the game is on screen, it looks whether the mixer is still being asked for
+  samples. If not: stop, reopen the session, start again, with longer pauses between attempts.
+- Not reproduced: which of the two it was on the iPhone is unknown. Not handled: a reset of the media services of iOS itself.
+
 ## Run #138 — Android: the whole of 2.0 as an app for friends (2026-12-23)
 Maintainer: make an APK that friends with an Android phone can play, do all that it needs and test it well.
 - **`Android/`** (D42, `docs/ANDROID.md`): BREACH, TAKEDOWN, the tap modes, shops, tutorial, music and effects. Not there:

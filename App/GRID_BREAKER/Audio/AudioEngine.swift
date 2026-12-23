@@ -145,9 +145,9 @@ final class AudioEngine {
         isWaking = true
         Task {
             await Task.detached(priority: .userInitiated) { Self.openSession() }.value
-            then(self)
+            if !isAway { then(self) }
             isWaking = false
-            let retry = mustReopen || (askedAgain && !engine.isRunning)
+            let retry = !isAway && (mustReopen || (askedAgain && !engine.isRunning))
             askedAgain = false
             mustReopen = false
             if retry { resume() }
@@ -198,6 +198,7 @@ final class AudioEngine {
         soundtrack.start()
         makeRoom()
         measureLatency()
+        keepWatch()
     }
 
     private func measureLatency() {
@@ -240,6 +241,40 @@ final class AudioEngine {
         measureLatency()
     }
 
+    /// Everything down, so the next start is a clean one. After a locked screen iOS can leave an
+    /// engine that says it runs and makes no sound.
+    private func halt() {
+        engine.stop()
+        for node in sfxPool { node.stop() }
+    }
+
+    /// iOS does not always say that it took the sound away, or that we may have it back, and an
+    /// attempt to start can fail. So while the game is on screen, look twice a second whether
+    /// the music is still being asked for samples, and start again if not.
+    private func keepWatch() {
+        guard watch == nil else { return }
+        let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.checkAlive() }
+        }
+        timer.tolerance = 0.1
+        RunLoop.main.add(timer, forMode: .common)
+        watch = timer
+    }
+    private var watch: Timer?
+    private var silence = SilenceWatch()
+
+    private func checkAlive() {
+        #if canImport(UIKit)
+        guard UIApplication.shared.applicationState == .active else { silence = SilenceWatch(); return }
+        #endif
+        guard !isAway, !isWaking, silence.mustRestart(heartbeat: soundtrack.heartbeat) else { return }
+        halt()
+        resume(reopen: true)
+    }
+
+    /// In the background: the engine is down, and stays down until the game is back.
+    private var isAway = false
+
     /// A player may only start while the engine runs, and the engine can stop at any moment.
     private func startPool() {
         for node in sfxPool where engine.isRunning && !node.isPlaying { node.play() }
@@ -266,9 +301,19 @@ final class AudioEngine {
         nc.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.measureLatency() }
         }
+        // Home, or the screen locks: stop by ourselves, before iOS does it halfway.
+        nc.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated {
+                self?.isAway = true
+                self?.halt()
+            }
+        }
         // Returning to the foreground is a reliable moment to re-check audio.
         nc.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.resume(reopen: true) }
+            MainActor.assumeIsolated {
+                self?.isAway = false
+                self?.resume(reopen: true)
+            }
         }
         #endif
     }

@@ -60,6 +60,26 @@ struct LoopPulse: Sendable {
     }
 }
 
+/// Notices that the engine stopped asking for samples, whatever the engine itself says. Ask it
+/// at a steady pace. It waits longer after every attempt that did not help, up to sixteen looks.
+struct SilenceWatch {
+    private var last: Double?
+    private var attempts = 0
+    private var patience = 0
+
+    mutating func mustRestart(heartbeat: Double) -> Bool {
+        guard heartbeat == last else {
+            self = SilenceWatch()
+            last = heartbeat
+            return false
+        }
+        guard patience == 0 else { patience -= 1; return false }
+        patience = 1 << min(4, attempts)
+        attempts += 1
+        return true
+    }
+}
+
 /// One track, loaded: a loop for every `MusicLayer`, in case order.
 final class LoopDeck: Sendable {
     let sector: MusicSector
@@ -168,6 +188,9 @@ final class LoopMixer: @unchecked Sendable {
     func clock() -> (MusicSector, Clock)? {
         lock.withLockUnchecked { w in w.playing.map { ($0, w.clock) } }
     }
+
+    /// When samples were last asked for. Stands still when the engine does.
+    var heartbeat: Double { lock.withLockUnchecked { $0.clock.time } }
 
     // MARK: Audio thread
 
