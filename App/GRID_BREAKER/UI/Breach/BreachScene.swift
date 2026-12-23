@@ -202,7 +202,7 @@ final class BreachScene {
             coreHit = 1
             aberration = 1
             onCue(.overkill)
-            say("OVERKILL −\(Int((fraction * 100).rounded()))%", at: core + Vec(0, 34), colors.accent, 20, 1.1, rise: -14)
+            say("OVERKILL −\(Int((fraction * 100).rounded()))%", at: core + Vec(0, 34 * Float(layout.textScale)), colors.accent, 20, 1.1, rise: -14)
         }
     }
 
@@ -487,7 +487,7 @@ final class BreachScene {
     func nextHeadline() -> Vec {
         headlineRow = time - headlineTime < 0.9 ? (headlineRow + 1) % 3 : 0
         headlineTime = time
-        return Vec(CGPoint(x: layout.board.midX, y: layout.headlineY - 38 * CGFloat(headlineRow)))
+        return Vec(CGPoint(x: layout.board.midX, y: layout.headlineY - 38 * layout.textScale * CGFloat(headlineRow)))
     }
     func center(_ cell: Int) -> Vec { Vec(layout.center(of: cell, columns: columns)) }
 
@@ -502,7 +502,7 @@ final class BreachScene {
     func say(_ text: String, at p: Vec, _ tint: Tint, _ size: CGFloat, _ life: Double = 0.9,
                      rise: CGFloat = 60) {
         onText(FloatingText(text: text, x: CGFloat(p.x), y: CGFloat(p.y), color: Color(tint),
-                            size: size, life: life, rise: rise))
+                            size: size * layout.textScale, life: life, rise: rise))
     }
 
     func burst(_ p: Vec, _ tint: Tint, _ count: Int, _ speed: Float, _ size: Float = 1) {
