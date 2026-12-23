@@ -37,7 +37,8 @@ struct BreachView: View {
     /// PROTOCOL: a run of jobs, with the draft and recap of a run.
     init(protocolRun cleared: Set<Int>, deck: Cyberdeck, seed: UInt64, known: Set<BreachKind>, onMeet: @escaping (BreachKind) -> Void,
          taught: Set<String>, onTeach: @escaping (String) -> Void,
-         onExit: @escaping () -> Void, onEquip: @escaping (LoadoutItem) -> Void, record: @escaping (BreachSnapshot) -> BreachOutcome) {
+         onExit: @escaping () -> Void, onEquip: @escaping (LoadoutItem) -> Void,
+         record: @escaping (BreachSnapshot) -> BreachOutcome) {
         _model = State(initialValue: BreachModel(protocolRun: cleared, deck: deck, seed: seed, known: known, onMeet: onMeet,
                                                  taught: taught, onTeach: onTeach, record: record))
         self.onExit = onExit
@@ -125,7 +126,8 @@ struct BreachView: View {
     /// What the job at hand asks for. In PROTOCOL the big number is the score of the run.
     private var goal: String? {
         guard let job = model.job else { return nil }
-        return (model.isProtocol ? "\(model.progress.formatted()) " : "") + "of \(job.goal.formatted()) \(job.unit)"
+        // Short, or a smaller iPhone has no room left for the name of the job.
+        return (model.isProtocol ? "\(model.progress.formatted())/" : "of ") + "\(job.goal.formatted()) \(job.unit)"
     }
 
     private func restart() {
@@ -207,7 +209,7 @@ struct RunHeader<Extra: View>: View {
                         .foregroundStyle(tint)
                 }
                 .lineLimit(1)
-                .minimumScaleFactor(0.7)
+                .minimumScaleFactor(0.6)
                 .accessibilityElement(children: .combine)
                 Spacer(minLength: 0)
                 VStack(alignment: .trailing, spacing: 0) {

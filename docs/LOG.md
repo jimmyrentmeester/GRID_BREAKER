@@ -3,6 +3,17 @@
 Append-only record of completed runs (newest first). This file — not commit
 prefixes — is the sole record of what's done.
 
+## Run #132 — The rap sheet: achievements from the ground up (2026-12-23)
+Maintainer: achievements may go to the next level, from the ground up.
+- **49 charges** in seven chapters (`Charge.swift`), with a bounty, six threat levels and three sealed ones (D39). They cover
+  BREACH, Takedown, the daily, Protocol, the gear and Classic.
+- **A page of its own**, from the main menu: threat level and bounty, what you are closest to, every badge with its progress,
+  a close-up you can tilt, and a wanted poster to share. New charges show in a banner during a run and again in the recap.
+- **49 pictures** drawn by `scripts/badges/badges.mjs`, the same in the app and in Game Center.
+- **Three looks**: Police tape (line), Hi-Vis (colours), Red Notice (app icon).
+- What an older save already earned is filed at the first launch. Check: `scripts/enginecheck/run.sh rapsheet`.
+- For App Store Connect: `docs/release/2.0/achievements.json`.
+
 ## Run #131 — Protocol becomes a run of campaign jobs (2026-12-23)
 Last of the three steps from the proposal about the other modes (D35).
 - **Protocol on BREACH** (D38): a campaign job per layer, a draft in between, a boss every fourth layer, RAM carries over.
