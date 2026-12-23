@@ -3,6 +3,22 @@
 Append-only record of completed runs (newest first). This file — not commit
 prefixes — is the sole record of what's done.
 
+## Run #138 — Android: the whole of 2.0 as an app for friends (2026-12-23)
+Maintainer: make an APK that friends with an Android phone can play, do all that it needs and test it well.
+- **`Android/`** (D42, `docs/ANDROID.md`): BREACH, TAKEDOWN, the tap modes, shops, tutorial, music and effects. Not there:
+  Game Center, the choice of app icon.
+- **Rules**: 3 BREACH recordings, 36 TAKEDOWN games, 16 examples and the tutorial replay exactly.
+- **Picture**: the Metal shaders in GLSL, on their own thread. A phone that cannot keep up gets a softer picture first. The
+  game itself takes less than a millisecond per picture.
+- **Sound**: the same mixer, measured against the loops themselves (identical), with a limiter and the phone's own rate.
+- **Tested by playing**: `phonetest/play.py` starts runs, draws lines, leaves and returns, opens every screen, stops the app
+  by force and then touches it two thousand times at random, on emulators with Android 8, 11, 14 and 16.
+- An old software driver (SwiftShader 4) shows some colours of the core wrong; the exact one (ANGLE) shows them right.
+- Not checked: a real phone. So not how it feels, sounds and vibrates, nor how smooth it is on a cheap one.
+- QUARANTINE's thin bar shows its spores as twelve red blocks with a count above them, as on the iPhone: it looked like Fever.
+- Based on 2.0 as it was before #126 to #137. The pulse of the core, the BREACH daily and Protocol, modifiers on BREACH, the
+  Loadout, the rap sheet and the name Classic are not on Android yet.
+
 ## Run #137 — BREACH you can read, on iPad too (2026-12-23)
 Found while taking the App Store pictures: on a 13-inch iPad the words of a run were phone-sized, and the number above the
 finger disappeared on a lit daemon.

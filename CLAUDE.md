@@ -32,7 +32,7 @@ Highest-leverage rules for this game:
 Solo hobby project, ~€0 budget. The brief's €5k/sprint, €25k cap, 2-person team,
 ads/IAP and backend-proxy are **aspirational padding** — ignore unless explicitly
 revisited. iOS-first SwiftUI (chosen over the brief's Compose Multiplatform to match
-the maintainer's Swift skillset); Android/web are out of scope for now.
+the maintainer's Swift skillset). Android is a separate native app for friends (`Android/`, D42).
 
 ## Structure
 ```
@@ -53,6 +53,7 @@ App/GRID_BREAKER/
     Loadout/                    looks to wear: the catalogue, the fitting room and its screen
     RootView, GameView (tap modes), MenuViews
   Assets.xcassets
+Android/                        the Android app, native Kotlin (docs/ANDROID.md)
 docs/                           ROADMAP, LOG, DECISIONS, CONCEPTS, QUESTIONS, UPDATES
 scripts/breach/                 JS reference engine + balance sims for BREACH
 scripts/badges/                 draws the achievement art and writes the App Store Connect list
@@ -82,6 +83,7 @@ proves nothing about layout/feel/gestures (Part 0). Dev team `A652HSR4S9`.
 - `docs/DECISIONS.md` — design/tech decisions + rationale.
 - `docs/CONCEPTS.md` — game-design vocabulary & mechanics reference.
 - `docs/QUESTIONS.md` — open questions for the maintainer.
+- `docs/ANDROID.md` — the Android app: how it is built, tested and signed.
 - `docs/UPDATES.md` — short changelog for the player/maintainer.
 
 

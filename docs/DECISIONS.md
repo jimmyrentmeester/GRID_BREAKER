@@ -503,3 +503,15 @@ lived only in Game Center, and could not be seen in the game.
   10 points each: players no longer see points, and 485 were left.
 - **Three are sealed**, with a clue. Everything else says what to do.
 - No 30-day streak and nothing that asks for a certain time of day: seven days is habit enough.
+
+## D42 — Android is a native Kotlin app, fed by the same files
+- **Why not Skip** (the June port in `GridBreakerSkip/`): it has no Metal and only part of Canvas, and 2.0 is a Metal game.
+  Why not one shared engine: the iPhone app is finished and stays as it is.
+- **Core** is `Core/` rewritten line by line, and proven by replaying the same recorded games. A rule changes in Swift
+  first, then in `Android/app/.../core`, then `check` says whether they still agree.
+- **Stage** is the Metal shaders in GLSL ES 3, with the same names and order. **Screens** are Compose, without Material.
+- **Sound** is the same mixer in Kotlin. Sounds, music and the played examples are copied from the iPhone app at build time,
+  so there is one set.
+- `core`, `ui` and `sound` know nothing of Android, so `Android/desk` can run and draw them on any computer.
+- **Left out**: Game Center, the choice of app icon, the old tap campaign. Scores stay on the phone.
+- The signing key is never in this repository, which is public. A lost key means nobody can update.

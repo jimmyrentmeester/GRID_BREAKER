@@ -1,0 +1,696 @@
+in vec2 vUV;
+flat in vec2 vHS;
+flat in vec4 vK;
+flat in vec4 vC;
+flat in vec4 vP;
+out vec4 oColor;
+
+// MARK: Convex solids
+
+const float S3 = .57735;
+const vec3 kTetra[4] = vec3[4](vec3(S3, S3, S3), vec3(S3, -S3, -S3), vec3(-S3, S3, -S3), vec3(-S3, -S3, S3));
+const vec3 kCube[3] = vec3[3](vec3(1., 0., 0.), vec3(0., 1., 0.), vec3(0., 0., 1.));
+const vec3 kDodeca[6] = vec3[6](vec3(0., .5257, .8507), vec3(0., .5257, -.8507), vec3(.5257, .8507, 0.),
+                               vec3(.5257, -.8507, 0.), vec3(.8507, 0., .5257), vec3(.8507, 0., -.5257));
+const vec3 kIcosa[10] = vec3[10](vec3(S3, S3, S3), vec3(S3, -S3, -S3), vec3(-S3, S3, -S3), vec3(-S3, -S3, S3),
+                               vec3(0., .3568, .9342), vec3(0., .3568, -.9342), vec3(.3568, .9342, 0.),
+                               vec3(.3568, -.9342, 0.), vec3(.9342, 0., .3568), vec3(.9342, 0., -.3568));
+
+/// 0 octahedron, 1 cube, 2 dodecahedron, 3 icosahedron: each is a set of paired slabs.
+vec3 slab(int s, int i) { return s == 1 ? kCube[i] : s == 0 ? kTetra[i] : s == 2 ? kDodeca[i] : kIcosa[i]; }
+int slabCount(int s) { return s == 1 ? 3 : s == 0 ? 4 : s == 2 ? 6 : 10; }
+
+struct Hit { bool ok; float a, b; vec3 n; };
+
+Hit hitSolid(int s, float h, vec3 ro, vec3 rd) {
+    Hit r = Hit(true, -1e3, 1e3, vec3(0., 0., -1.));
+    int count = slabCount(s);
+    for (int i = 0; i < count; i++) {
+        vec3 n = slab(s, i);
+        float d = dot(n, rd), q = dot(n, ro);
+        if (abs(d) < 1e-4) { if (abs(q) > h) { r.ok = false; return r; } continue; }
+        float t1 = (-h - q) / d, t2 = (h - q) / d;
+        if (t1 > t2) { float m = t1; t1 = t2; t2 = m; }
+        if (t1 > r.a) { r.a = t1; r.n = d > 0. ? -n : n; }
+        r.b = min(r.b, t2);
+    }
+    r.ok = r.b > r.a;
+    return r;
+}
+
+/// Distance from a surface point to the nearest edge of the solid.
+float edgeSolid(int s, float h, vec3 p) {
+    int count = slabCount(s);
+    float m1 = 0., m2 = 0.;
+    for (int i = 0; i < count; i++) {
+        float d = abs(dot(slab(s, i), p));
+        if (d > m1) { m2 = m1; m1 = d; } else { m2 = max(m2, d); }
+    }
+    return h - m2;
+}
+
+Hit hitTetra(float sg, float h, vec3 ro, vec3 rd) {
+    Hit r = Hit(true, -1e3, 1e3, vec3(0., 0., -1.));
+    for (int i = 0; i < 4; i++) {
+        vec3 n = kTetra[i] * sg;
+        float d = dot(n, rd), q = h - dot(n, ro);
+        if (abs(d) < 1e-4) { if (q < 0.) { r.ok = false; return r; } continue; }
+        float t = q / d;
+        if (d < 0.) { if (t > r.a) { r.a = t; r.n = n; } } else { r.b = min(r.b, t); }
+    }
+    r.ok = r.b > r.a;
+    return r;
+}
+
+float edgeTetra(float sg, float h, vec3 p) {
+    float m1 = -9., m2 = -9.;
+    for (int i = 0; i < 4; i++) {
+        float d = dot(kTetra[i] * sg, p);
+        if (d > m1) { m2 = m1; m1 = d; } else { m2 = max(m2, d); }
+    }
+    return h - m2;
+}
+
+/// Two crossed tetrahedra: the spiked star of a firewall and of the Warden.
+Hit hitStar(float h, vec3 ro, vec3 rd, out float sg) {
+    Hit up = hitTetra(1., h, ro, rd), down = hitTetra(-1., h, ro, rd);
+    bool useDown = down.ok && (!up.ok || down.a < up.a);
+    sg = useDown ? -1. : 1.;
+    if (useDown) return down;
+    return up;
+}
+
+vec3 environment(vec3 r, vec3 c) {
+    vec3 e = mix(uCB.rgb, uCA.rgb, .5 + .5 * r.y) * .35;
+    e += vec3(1.) * ss(.06, 0., abs(r.y + .35)) * .55;
+    return e + c * smoothstep(.5, 1., -r.z) * .3;
+}
+
+const vec3 kLight = vec3(-.5505, -.8257, -.4954) * .9;
+
+/// A glass crystal with glowing edges, back edges shining through, and a hot heart.
+vec4 crystal(int s, float h, mat3 R, vec2 p, vec3 c, float lw, float heat) {
+    vec3 ro = vec3(p, -3.), rd = normalize(vec3(p * .10, 1.));
+    vec3 l = ro * R, d = rd * R;
+    Hit hit = hitSolid(s, h, l, d);
+    if (!hit.ok) return vec4(0.);
+    vec3 pa = l + d * hit.a, pb = l + d * hit.b;
+    vec3 N = R * hit.n;
+    float fr = pow(max(0., 1. - abs(N.z)), 2.5);
+    float front = ss(lw, lw * .25, edgeSolid(s, h, pa)), back = ss(lw * 1.3, 0., edgeSolid(s, h, pb));
+    float li = max(0., dot(N, kLight));
+    vec3 q = environment(reflect(rd, N), c) * (.10 + .7 * fr);
+    q += c * (.04 + .34 * li * li + .16 * fr);
+    q += c * exp(-dot(pa + pb, pa + pb) * 2.25) * (.30 + heat * .7);
+    q += c * back * .30 + c * front * 1.7 + vec3(1.) * front * front * .45;
+    return vec4(q, .86 + .14 * front);
+}
+
+float dialArc(vec2 p, float r, float w, float fraction) {
+    float an = atan(p.x, -p.y) / 6.28318;
+    an = an < 0. ? an + 1. : an;
+    return ss(w, w * .3, abs(length(p) - r)) * step(an, fraction);
+}
+
+// MARK: The kinds
+
+vec4 drawSocket(vec2 uv, vec2 px, vec2 hs, vec3 c, vec4 p, float T) {
+    // p: occupied, linked, pulse, forbidden
+    vec2 hb = hs - 3.;
+    float r = hb.x * .22;
+    vec2 e = abs(px) - hb + r;
+    float d = length(max(e, 0.)) + min(max(e.x, e.y), 0.) - r;
+    float line = ss(1.3, .2, abs(d + 1.));
+    float corner = smoothstep(hb.x * .42, hb.x * .72, min(abs(px.x), abs(px.y)));
+    float ins = ss(1., -1., d);
+    vec3 q = c * line * (.13 + .75 * corner + p.y * .9);
+    q += c * ins * (.022 + .07 * p.x + .13 * p.y) * (1. + .8 * uv.y);
+    q += c * ins * p.z * .9 * exp(-d * d * .004);
+    // Hazard stripes under a firewall: the one cell your line must never enter.
+    q += c * ins * p.w * step(.5, fract((px.x + px.y) / 18. - T * .3))
+         * (.05 + .20 * ss(.2, .95, max(abs(uv.x), abs(uv.y))));
+    q += c * ss(1.8, .6, length(px)) * (1. - p.x) * .5;
+    return vec4(q, ins * .55);
+}
+
+/// A smooth bead. Worms are the only round things on the grid.
+vec3 ball(vec2 p, float r, vec3 c, out float alpha) {
+    float d = length(p) / r;
+    alpha = ss(1., .9, d);
+    if (d > 1.) return vec3(0.);
+    float z = sqrt(1. - d * d);
+    float li = max(0., dot(vec3(p / r, -z), kLight));
+    return (c * (.10 + .75 * li + .55 * (1. - z) * (1. - z)) + vec3(1.) * pow(li, 18.) * .8) * alpha;
+}
+
+/// Opaque plates with a keyhole on every face. `open` lights the seams.
+vec4 vault(vec2 p, vec3 c, float open, float seed, float T) {
+    const float h = .47;
+    mat3 R = rotation(vec3(.62, .78 + .22 * sin(T * .7 + seed), 0.));
+    vec3 l = vec3(p, -3.) * R, d = vec3(0., 0., 1.) * R;
+    Hit hit = hitSolid(1, h, l, d);
+    if (!hit.ok) return vec4(0.);
+    vec3 at = l + d * hit.a, pa = at / h, an = abs(hit.n);
+    vec2 f = an.x > .5 ? pa.yz : an.y > .5 ? pa.zx : pa.xy, e = abs(f);
+    float m = max(e.x, e.y);
+    float li = max(0., dot(R * hit.n, kLight));
+    vec3 q = mix(vec3(.50, .56, .68), c, .30) * (.08 + .70 * li);
+    q *= 1. + .9 * ss(.70, .76, m) * ss(.98, .90, m);                       // raised rim
+    q = mix(q, c * (.5 + 2. * open), ss(.10, .02, abs(m - .68)));           // seam
+    q += vec3(.8) * ss(.09, .05, length(e - .84)) * (.25 + li);          // rivets
+    float slot = step(e.x, .16) * step(e.y, .40) * step(f.y, .1);
+    q = mix(q, c * (1.1 + 1.8 * open), max(slot, ss(.24, .18, length(f - vec2(0., .18)))));
+    q += c * ss(.05, 0., edgeSolid(1, h, at)) * (.5 + open);
+    return vec4(q, 1.);
+}
+
+/// Every kind has its own silhouette and its own way of moving, so it reads without colour:
+/// a spinning crystal, a clamped vault, a gem that throws rays, a star on hazard stripes, a crawler.
+vec4 drawNode(vec2 uv, float seed, vec3 c, vec4 prm, float extra) {
+    // prm: shape, life, linked, appear
+    // extra: armored, how far your line has opened it; worm, how close it is to hopping
+    float T = uRes.z;
+    int shape = int(prm.x + .5);
+    float life = prm.y, linked = prm.z, appear = prm.w;
+    vec2 p = uv * 1.10 / max(appear * (1. + .12 * linked), .02);
+    float r = length(p);
+    float spin = .7 + linked * 3.2;
+    vec3 A = vec3(.5 + .25 * sin(T * .9 + seed), T * spin + seed * 3., .35 * sin(T * .6 + seed));
+    vec3 cc = c * (1. + linked * .35);
+    vec4 q = vec4(0.);
+
+    if (shape == 0) {              // daemon
+        q = crystal(0, .50, rotation(A), p, cc, .075, linked);
+    } else if (shape == 1) {       // armored: two clamps, one for each link your line needs
+        float open = max(extra, linked);
+        q = vault(p, cc, open, seed, T);
+        float side = p.x < 0. ? 0. : 1.;
+        float lit = ss(0., .5, extra - .5 * side);
+        float away = .10 * max(ss(.6, 1., extra), linked);
+        vec2 pp = p + vec2(side < .5 ? away : -away, 0.);
+        float ra = abs(length(pp) - .86);
+        float grip = ss(.075, .05, ra) * ss(.62, .70, abs(pp.x) / max(length(pp), .01));
+        q.rgb = mix(q.rgb, mix(vec3(.30, .32, .38), c * 2.2, max(lit, linked)) * (.75 + .5 * ss(.05, 0., ra)), grip);
+        q.a = max(q.a, grip);
+    } else if (shape == 2) {       // cache
+        q = crystal(2, .60, rotation(A * vec3(1., 1.5, 1.)), p, cc, .06, .7 + .3 * sin(T * 9.));
+        float an = atan(p.y, p.x);
+        float ray = pow(abs(cos(an * 3. + T * .7 + seed)), 26.) + .6 * pow(abs(cos(an * 3. - T * .45 + 1.)), 40.);
+        q.rgb += c * ray * exp(-r * 1.9) * 2.1 * ss(1.05, .75, r) * (1. - q.a * .85);
+        float turn = floor(T * 1.3) * 2.4 + seed;
+        vec2 g = abs(p - .40 * vec2(cos(turn), sin(turn)));
+        q.rgb += vec3(1.4) * sin(fract(T * 1.3) * PI) * (exp(-g.x * 34. - g.y * 7.) + exp(-g.y * 34. - g.x * 7.));
+    } else if (shape == 3) {       // firewall
+        float pump = 1. + .09 * pow(.5 + .5 * sin(T * 7. + seed), 3.);
+        mat3 R = rotation(vec3(T * .8 + seed, T * 1.1, T * .5));
+        vec3 l = vec3(p / pump, -3.) * R, d = vec3(0., 0., 1.) * R;
+        float sg;
+        Hit hit = hitStar(.34, l, d, sg);
+        if (hit.ok) {
+            vec3 pa = l + d * hit.a;
+            float E = ss(.085, .02, edgeTetra(sg, .34, pa));
+            vec3 N = R * hit.n;
+            float fr = 1. - abs(N.z);
+            q = vec4(c * (.04 + .30 * fr * fr) + c * E * 2.3 + vec3(1., .6, .5) * E * E * .5
+                       + c * 1.1 * exp(-dot(pa, pa) * 9.), .96);
+        }
+    } else {                       // worm: chases its tail, and coils up before it hops
+        float radius = .50 - .16 * extra, w = T * 2.4 + seed + extra * .8;
+        for (int i = 5; i >= 0; i--) {
+            float f = float(i), t = w - f * .62 * (1. + .25 * extra), alpha;
+            vec2 at = radius * vec2(cos(t), sin(t)) * (1. + .10 * sin(f * 2.1 - T * 9.));
+            vec3 bead = ball(p - at, i == 0 ? .27 : .235 - .026 * f, cc * (i == 0 ? 1.25 : 1. - .08 * f), alpha);
+            q.rgb = q.rgb * (1. - alpha) + bead;
+            q.a = max(q.a, alpha);
+            if (i > 0) continue;
+            vec2 dir = vec2(-sin(t), cos(t)), across = vec2(-dir.y, dir.x), e = p - at - dir * .10;
+            vec2 pupil = e - dir * .025;
+            q.rgb = mix(q.rgb, vec3(2.2), ss(.088, .065, min(length(e - across * .105), length(e + across * .105))));
+            q.rgb = mix(q.rgb, vec3(0.), ss(.052, .030, min(length(pupil - across * .105), length(pupil + across * .105))));
+        }
+    }
+
+    // Life ring: it drains, turns red and starts to flicker. Quieter on a firewall, whose end is good news.
+    float ring = abs(length(uv * 1.5) - 1.36);
+    vec3 ringTint = mix(vec3(1., .13, .2), c, smoothstep(.12, .45, life));
+    float blink = life < .3 ? .6 + .4 * sin(T * 26.) : 1.;
+    if (linked < .5) {
+        q.rgb += c * ss(.035, 0., ring) * .10 * appear;
+        q.rgb += ringTint * dialArc(uv * 1.5, 1.36, .05, life) * blink * appear * (shape == 3 ? .45 : 1.);
+    } else {
+        q.rgb += mix(c, vec3(1.), .5) * ss(.06, 0., ring) * 1.2;
+    }
+    q.rgb += c * exp(-dot(uv, uv) * 3.2) * (.08 + .10 * linked) * appear * ss(1., .75, length(uv));
+    return q * smoothstep(0., .1, appear);
+}
+
+vec3 drawWire(vec2 uv, vec2 px, vec2 hs, float seed, vec3 c, float alpha, vec4 p, float T) {
+    // p: width, arc strength
+    float x = px.x + seed * 37., y = px.y, w = p.x;
+    float loose = smoothstep(0., .12, 1. - abs(uv.x)) * p.y;
+    float s1 = (n11(x * .09 + T * 17.) + n11(x * .23 - T * 26.) * .5 - .75) * 7. * loose;
+    float s2 = (n11(x * .07 - T * 13. + 9.) + n11(x * .31 + T * 31.) * .4 - .7) * 12. * loose;
+    vec3 q = c * (exp(-abs(y) / (w * 2.6)) * .55 + ss(w, 0., abs(y - s1)) * 1.6);
+    q += vec3(1.) * ss(w * .45, 0., abs(y - s1 * .6)) * 1.5;
+    q += c * ss(1.4, 0., abs(y - s2)) * .9;
+    float flow = pow(max(0., sin((px.x / 42. - T * 5.) * PI)), 24.);
+    q += vec3(1.) * flow * ss(w * 1.8, 0., abs(y)) * 1.2;
+    return q * alpha * ss(1., .98, abs(uv.x)) * ss(1., .6, abs(uv.y));
+}
+
+vec4 drawCore(vec2 uv, vec3 c, float alpha, vec4 prm) {
+    // prm: shape, damage, hit flash, boss
+    float T = uRes.z;
+    int s = int(prm.x + .5);
+    float damage = prm.y, flash = prm.z;
+    bool boss = prm.w > .5;
+    vec2 p = uv * 2.1 * (1. - flash * .05);
+    mat3 R = rotation(vec3(.45 + .2 * sin(T * .4), T * (.28 + damage * .8), .12));
+    vec3 rd = normalize(vec3(p * .12, 1.));
+    vec3 l = vec3(p, -4.) * R, d = rd * R;
+    float h = s < 2 ? .80 : s == 2 ? 1.06 : 1.10;
+
+    float sg = 1.;
+    Hit hit;
+    if (boss) hit = hitStar(.50, l, d, sg); else hit = hitSolid(s, h, l, d);
+    vec4 q = vec4(0.);
+    if (hit.ok) {
+        vec3 pa = l + d * hit.a, pb = l + d * hit.b;
+        float front = boss ? edgeTetra(sg, .50, pa) : edgeSolid(s, h, pa);
+        float back = boss ? edgeTetra(sg, .50, pb) : edgeSolid(s, h, pb);
+        vec3 N = R * hit.n;
+        float fr = pow(max(0., 1. - abs(N.z)), 2.);
+
+        // Voronoi fractures open up as the core takes damage.
+        float crack = 0.;
+        if (damage > .001) {
+            vec3 g = pa * 2.7, ip = floor(g), fp = fract(g);
+            float m1 = 9., m2 = 9.;
+            for (int zz = -1; zz <= 1; zz++) for (int yy = -1; yy <= 1; yy++) for (int xx = -1; xx <= 1; xx++) {
+                vec3 o = vec3(xx, yy, zz);
+                vec3 r = o + h33(ip + o + 7.) - fp;
+                float dd = dot(r, r);
+                if (dd < m1) { m2 = m1; m1 = dd; } else { m2 = min(m2, dd); }
+            }
+            float width = .02 + damage * .17;
+            crack = ss(width, width * .2, sqrt(m2) - sqrt(m1)) * smoothstep(0., .12, damage);
+        }
+
+        float li = max(0., dot(N, kLight));
+        q.rgb = environment(reflect(rd, N), c) * (.14 + .9 * fr) + c * (.03 + .30 * li * li + .2 * fr);
+        vec2 circuit = abs(fract(vec2(dot(pa, vec3(1.7, .9, 0.)), dot(pa, vec3(0., 1.1, 1.9))) * 3.) - .5);
+        q.rgb += c * ss(.05, 0., min(circuit.x, circuit.y)) * .22 * step(.4, h33(floor(pa * 3.)).x);
+        q.rgb += mix(c, uCC.rgb, .55) * crack * (2.2 + 1.2 * sin(T * 6. + pa.x * 5.));
+        q.rgb += c * ss(.075, .015, front) * 2.4 + vec3(1.) * ss(.04, 0., front) * .9;
+        q.rgb += c * ss(.09, 0., back) * .25;
+        q.rgb += mix(c, vec3(1.), .35) * flash * .45;
+        q.a = .96;
+    }
+
+    // Two orbit rings that pass behind and in front of the solid.
+    for (int i = 0; i < 2; i++) {
+        float f = float(i);
+        mat3 Q = rotation(vec3(1.18 + .18 * sin(T * .5 + f), .5 * f + .2 * sin(T * .3), 0.));
+        vec3 n = Q[1];
+        if (abs(n.z) < .02) continue;
+        float t2 = -dot(n, vec3(p, -4.)) / n.z;
+        vec3 at = vec3(p, -4. + t2);
+        vec3 lq = at * Q;
+        float an = atan(lq.z, lq.x);
+        float band = ss(.030, .008, abs(length(at) - (1.52 + .24 * f)));
+        float seg = step(.18, fract(an * (f < .5 ? 1.9099 : 3.8197) + T * (f < .5 ? .35 : -.22)));
+        q.rgb += mix(c, uCB.rgb, f * .7) * band * seg * 1.15 * (hit.ok && t2 > 4. ? 0. : 1.);
+    }
+    float lg = length(p);
+    q.rgb += c * exp(-lg * lg * 1.1) * (.07 + .32 * flash + .16 * damage) * (hit.ok ? .25 : 1.);
+    q.rgb *= ss(2.1, 1.9, lg);
+    return q * alpha;
+}
+
+vec3 drawSweep(vec2 uv, vec2 px, vec4 p, float T) {
+    // p: warning progress, fired, afterglow
+    float w = p.x, fired = p.y, y = abs(uv.y);
+    vec3 red = vec3(1., .13, .22);
+    float hazard = step(.5, fract((px.x + px.y) * .035 - T * 1.4));
+    float border = ss(.14, 0., abs(y - .90));
+    vec3 q = red * (1. - fired) * ((.05 + .16 * w) * hazard * step(y, .9)
+             + border * (.35 + .9 * w) * (.6 + .4 * sin(T * (10. + w * 30.))));
+    q += red * (1. - fired) * ss(.03, 0., abs(abs(uv.x) - (1. - w))) * 1.4 * step(y, .92);
+    q += (mix(red, vec3(1.), .65) * exp(-y * 3.5) * 4. + red * 2. * exp(-y * 1.4)) * fired * p.z;
+    return q * ss(1., .97, abs(uv.x));
+}
+
+vec3 drawDial(vec2 px, vec2 hs, vec3 c, vec4 p) {
+    // p: integrity, pending damage of the line you hold
+    float r = length(px), R = hs.x - 8.;
+    float an = atan(px.x, -px.y) / 6.28318;
+    an = an < 0. ? an + 1. : an;
+    float line = ss(3.2, 2., abs(r - R)) * step(.16, fract(an * 60.));
+    float on = step(an, p.x), pending = step(p.x - p.y, an) * on;
+    vec3 q = c * line * (.10 + on * .95);
+    q += mix(uCC.rgb, vec3(1.), .3) * line * pending * (.9 + .6 * sin(uRes.z * 18.)) * 1.4;
+    return q + c * ss(1., 0., abs(r - R - 5.5)) * .18;
+}
+
+float floorMod(float x, float y) { return x - y * floor(x / y); }
+
+// MARK: Pieces on the grid
+
+/// 8 key, 9 gold bar, 10 ice. The same raw values as BreachKind.
+vec4 drawPiece(int shape, vec2 uv, float seed, vec3 c, vec4 prm) {
+    // prm: shape, state (key: lit, ice: whole), linked, appear
+    float T = uRes.z;
+    float state = prm.y, linked = prm.z, appear = prm.w;
+    vec2 p = uv * 1.10 / max(appear * (1. + .12 * linked), .02);
+    vec3 cc = c * (1. + linked * .35);
+    vec4 q = vec4(0.);
+
+    if (shape == 8) {
+        vec2 e = abs(p);
+        float dm = (e.x + e.y) * .7071, lit = max(state, linked), d = dm - .62;
+        float ins = ss(.02, -.02, d);
+        float hole = min(length(p - vec2(0., -.12)) - .13, max(abs(p.x) - .055 - .05 * p.y, abs(p.y - .12) - .2));
+        float shade = .5 + .5 * dot(normalize(p + .001), vec2(-.6, -.8));
+        vec3 g = cc * (.10 + .22 * shade * ss(.2, .62, dm) + .55 * lit);
+        g += cc * ss(.05, 0., abs(d + .03)) * (1.1 + 1.5 * lit) + cc * ss(.03, 0., abs(d + .14)) * .5
+           + vec3(1.) * ss(.03, 0., abs(d + .03)) * lit;
+        g = mix(g, cc * .02 + vec3(1.) * lit * .9, ss(.02, -.02, hole));
+        q = vec4(g * ins, ins);
+    } else if (shape == 9) {
+        mat3 R = rotation(vec3(.62 + .08 * sin(T * .9 + seed), .55 + .35 * sin(T * .7 + seed), 0.));
+        vec3 squash = vec3(1., 1.9, 1.35);
+        vec3 l = (vec3(p, -3.) * R) * squash, d = (vec3(0., 0., 1.) * R) * squash;
+        Hit hit = hitSolid(1, .62, l, d);
+        if (hit.ok) {
+            vec3 pa = l + d * hit.a, N = normalize(R * (hit.n * squash));
+            float edge = edgeSolid(1, .62, pa);
+            float li = max(0., dot(N, normalize(vec3(-.4, -.8, -.45))));
+            float gleam = ss(.10, 0., abs(fract((pa.x + pa.y * .4) * .35 - T * .35 + seed * .1) - .5) * 2.);
+            q = vec4(cc * (.12 + .75 * li) + cc * ss(.08, .01, edge) * 1.5 + vec3(1.) * ss(.035, 0., edge) * .6
+                       + vec3(1., .9, .6) * gleam * .35, 1.);
+        }
+    } else {
+        vec2 e = abs(p);
+        float d = max(max(e.x, e.y), (e.x + e.y) * .76) - .70, ins = ss(.02, -.02, d);
+        vec2 g = p * 2.3 + seed, ip = floor(g), fp = fract(g);
+        float m1 = 9., m2 = 9., id = 0.;
+        for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) {
+            vec2 o = vec2(x, y);
+            vec3 h = h33(vec3(ip + o, seed));
+            float dd = length(o + h.xy - fp);
+            if (dd < m1) { m2 = m1; m1 = dd; id = h.z; } else { m2 = min(m2, dd); }
+        }
+        float facet = ss(.10, 0., m2 - m1), broken = 1. - state;
+        vec3 g3 = cc * (.10 + .30 * id + .22 * max(0., -p.y + .2)) + cc * facet * (.25 + 1.6 * broken)
+                  + vec3(1.) * facet * broken * .7;
+        g3 += mix(cc, vec3(1.), .5) * ss(.06, 0., abs(d + .035)) * 1.1
+            + vec3(1.) * ss(.12, 0., abs(p.x + p.y * .8 + .42)) * .22;
+        q = vec4(g3 * ins, ins * .93);
+    }
+    q.rgb += c * exp(-dot(uv, uv) * 4.) * .12 * appear;
+    q.rgb += c * exp(-dot(uv, uv) * 3.2) * (.08 + .10 * linked) * appear * ss(1., .75, length(uv));
+    return q * smoothstep(0., .1, appear);
+}
+
+// MARK: Things on the board
+
+vec3 drawLight(vec2 uv, vec3 c, vec4 p, float T) {
+    // p: how close it is to catching you
+    float r = length(uv) * 1.12, ins = ss(1., .93, r);
+    vec3 h = mix(c, vec3(1., .2, .25), p.x);
+    float dust = n11(uv.x * 9. + T * .7) * n11(uv.y * 11. - T * .9);
+    vec3 q = h * (ins * (.16 + .22 * (1. - r) + .16 * dust + .25 * p.x) + ss(.035, 0., abs(r - .95)) * (1.2 + p.x * 2.)
+                    + ss(.12, 0., abs(r - .95)) * .25);
+    float an = atan(uv.y, uv.x);
+    q += h * ss(.02, 0., abs(r - 1.05)) * step(.5, fract(an * 3.8197 + T * .4)) * .8;
+    q += h * ss(.04, 0., abs(r - .80)) * step(an / 6.28318 + .5, p.x) * 2.;
+    return q * ss(1.12, 1.08, r);
+}
+
+vec3 drawPort(vec2 uv, vec3 c, vec4 p, float T) {
+    // p: +1 out or -1 in, how awake
+    float r = length(uv) * 1.1, an = atan(uv.y, uv.x), w = .02 + .02 * p.y;
+    vec3 q = vec3(0.);
+    for (int i = 0; i < 3; i++) {
+        float f = fract(float(i) / 3. - p.x * T * .55);
+        q += c * ss(w, 0., abs(r - mix(.32, .98, f))) * sin(f * PI) * (.5 + 1.3 * p.y);
+    }
+    q += c * ss(.05, .02, abs(r - .92)) * step(.35, fract(an * .95493 + T * .15 * p.x)) * (.8 + p.y);
+    q += c * exp(-r * r * 5.) * (.15 + .5 * p.y);
+    return q * ss(1.1, 1.02, r);
+}
+
+vec4 drawFrost(vec2 uv, vec3 c, vec4 p) {
+    // p: how far it has crept in, frozen
+    vec2 e = abs(uv);
+    float d = max(e.x, e.y);
+    float grain = n11(uv.x * 7. + 3. * n11(uv.y * 9.)) * .5 + n11(uv.y * 13. + 2. * n11(uv.x * 17.)) * .35
+                + n11((uv.x - uv.y) * 41.) * .25;
+    float edge = .85 - p.x * .62 + grain * .42;
+    float f = ss(edge, edge + .22, d);
+    float vein = ss(.09, 0., abs(grain - .52)) * ss(edge - .12, edge + .1, d);
+    return vec4(c * (f * .26 + vein * .5 + p.y * .10) + vec3(1.) * vein * f * .3, f * .18) * ss(1., .985, d);
+}
+
+// MARK: Bosses
+
+/// ARGUS: an eye that follows you, behind two shutters.
+vec4 drawEye(vec2 uv, float damage, vec3 c, vec4 prm) {
+    // prm: gaze x, gaze y, open, hit flash
+    float T = uRes.z, op = prm.z;
+    const float R = .86;
+    vec2 p = uv * 1.32;
+    float r = length(p);
+    vec4 q = vec4(0.);
+    vec3 D = normalize(vec3(prm.xy * .95, 1.));
+    if (r < R) {
+        vec3 N = vec3(p, sqrt(R * R - r * r)) / R;
+        float an = acos(clamp(dot(N, D), -1., 1.));
+        vec3 X = normalize(cross(vec3(0., 1., 0.), D)), Y = cross(D, X);
+        float th = atan(dot(N, Y), dot(N, X));
+        float fr = pow(max(0., 1. - N.z), 2.), pupil = .17 + .10 * prm.w + .02 * sin(T * 2.3);
+        const float ir = .60;
+        float fibre = .55 + .45 * n11(th * 14. + 2. * n11(an * 9.)) + .35 * n11(th * 37.);
+        float band = ss(ir, ir - .05, an) * ss(pupil - .02, pupil + .05, an);
+        vec3 white = c * (.015 + .03 * N.z) + c * fr * .75;
+        float vein = ss(.06, 0., abs(n11(th * 5. + an * 3.) - .5)) * ss(.5, 1.3, an);
+        white += mix(c, vec3(1., .15, .2), .8) * vein * (.25 + damage);
+        vec3 iris = mix(mix(uCC.rgb, vec3(1., .35, .15), damage), c * c, ss(pupil, ir * .8, an))
+                    * (fibre * fibre * .62 + .05) * (1. + .9 * prm.w);
+        iris *= .6 + .8 * ss(ir, pupil, an);
+        iris += c * ss(.035, 0., abs(an - ir + .03)) * 1.3;
+        vec3 e = mix(white, iris, band);
+        e = mix(e, vec3(0.), ss(pupil + .03, pupil - .01, an));
+        e += vec3(1., .2, .25) * ss(.05, 0., an) * 2.4 * op;
+        vec3 hl = normalize(vec3(-.45, -.55, .7));
+        e += vec3(1.) * pow(max(0., dot(N, hl)), 70.) * 1.4;
+        // Two plates that meet in the middle.
+        float lid = op * .80 * sqrt(max(0., 1. - p.x * p.x / (R * R)));
+        float closed = ss(-.012, .012, abs(p.y) - lid);
+        vec2 g = vec2(p.x * 7., (abs(p.y) - lid) * 9.);
+        vec3 plate = c * (.05 + .16 * max(0., dot(N, hl))) + c * fr * .7
+                     + c * ss(.06, 0., abs(fract(g.x + floor(g.y) * .5) - .5)) * .12
+                     + c * ss(.08, 0., abs(fract(g.y) - .5)) * .10;
+        plate += mix(c, vec3(1.), .4) * ss(.03, 0., abs(abs(p.y) - lid)) * 1.7;
+        e = mix(e, plate, closed);
+        float crack = ss(.05, 0., abs(n11(th * 2.6 + n11(r * 11.) * 1.8 + 3.) - .5)) * ss(.25, .8, r) * ss(.05, .6, damage);
+        e += mix(uCC.rgb, vec3(1., .3, .2), .5) * crack * 1.6;
+        q = vec4(e + mix(c, vec3(1.), .4) * prm.w * .35, 1.) * ss(R, R - .02, r);
+    }
+    float a = atan(p.y, p.x);
+    q.rgb += c * ss(.02, .004, abs(r - R)) * 1.5;
+    q.rgb += c * .9 * (step(.55, fract(a * 5.7296 + T * .12)) * ss(.02, 0., abs(r - 1.))
+                       + step(.8, fract(a * 2.8648 - T * .2)) * ss(.035, .02, abs(r - 1.12)));
+    q.rgb += c * exp(-r * r * 1.4) * .10 * (1. - q.a);
+    q.rgb *= ss(1.32, 1.2, r);
+    return q;
+}
+
+float blend(float a, float b, float k) {
+    float h = sat(.5 + .5 * (b - a) / k);
+    return mix(b, a, h) - k * h * (1. - h);
+}
+
+/// HYDRA: scales that open on a beating heart.
+vec4 drawHeart(vec2 uv, vec3 c, vec4 prm) {
+    // prm: exposed, hit flash, damage, beat speed
+    float T = uRes.z, bare = prm.x;
+    vec2 p = uv * 1.55;
+    float beat = pow(.5 + .5 * sin(T * prm.w), 6.), t = 1.6, d = 1., glow = 0.;
+    mat3 R = rotation(vec3(.25 * sin(T * .5), T * .35, .2));
+    vec3 at = vec3(0.);
+    for (int i = 0; i < 34; i++) {
+        at = vec3(p, t - 3.) * R;
+        d = blend(length(at - vec3(0., .10, 0.)) - .62 - .05 * beat, length(at - vec3(.42, -.34, .1)) - .30 - .05 * beat, .22);
+        d = blend(d, length(at - vec3(-.40, -.30, -.12)) - .33 - .03 * beat, .22);
+        d = blend(d, length(at - vec3(.02, .62, 0.)) - .26, .22);
+        vec3 s = sin(at * 7. + T * .3);
+        d += .035 * (s.x * s.y + s.y * s.z + s.z * s.x);
+        glow += exp(-abs(d) * 9.) * .03;
+        if (d < .004 || t > 4.6) break;
+        t += d * .75;
+    }
+    vec3 body = mix(c, vec3(1., .16, .34), bare);
+    vec4 q = vec4(0.);
+    if (d < .02) {
+        float w = abs(sin(at.x * 9. + 2. * sin(at.y * 6.)) * sin(at.y * 8. + 2. * sin(at.z * 7.)) * sin(at.z * 9.));
+        float vein = ss(.10, 0., w), depth = sat((t - 1.9) / 1.4), near = 1. - depth;
+        q.rgb = body * (.05 + .34 * near * near) + body * vein * (.35 + 1.5 * bare + .7 * beat)
+              + vec3(1.) * vein * beat * bare * .5 + body * depth * depth * 1.1;
+        vec2 g = vec2(atan(at.z, at.x) * 3.2, at.y * 6.);
+        g.x += step(1., floorMod(g.y, 2.)) * .5;
+        vec2 f = fract(g) - .5;
+        float scale = ss(.36, .5, length(f * vec2(1., .9)));
+        q.rgb = mix(q.rgb, c * (.05 + .30 * near * near) * (1. - scale * .8) + c * scale * .38 * near, (1. - bare) * .85);
+        float crack = ss(.07, 0., abs(n11(at.x * 4. + n11(at.y * 6.) * 2. + 9.) - .5)) * ss(.02, .5, prm.z);
+        q.rgb += uCC.rgb * crack * 1.3 + mix(body, vec3(1.), .4) * prm.y * .5;
+        q.a = 1.;
+    }
+    q.rgb += body * glow * (.5 + .7 * bare) * (1. + beat * .6);
+    q.rgb *= ss(1.55, 1.3, length(p));
+    return q;
+}
+
+/// MIDAS: a vault door, with molten gold behind it.
+vec4 drawDoor(vec2 uv, vec3 c, vec4 prm) {
+    // prm: open, hit flash, damage, wheel angle
+    float T = uRes.z, op = prm.x;
+    vec2 p = uv * 1.3;
+    float r = length(p), an = atan(p.y, p.x);
+    vec2 mp = p * 2.6;
+    mp += .55 * sin(mp.yx * 1.7 + vec2(T * .7, -T * .5));
+    mp += .40 * sin(mp.yx * 3.1 + vec2(-T * .9, T * .8));
+    float mg = .5 + .5 * sin(mp.x * 1.9 + mp.y * 2.3 + T * .6);
+    float vein = ss(.72, 1., mg) + .5 * ss(.10, 0., abs(mg - .4));
+    vec3 melt = (c * vec3(.75, .42, .25) * (.55 + .5 * mg) + vec3(1., .72, .28) * vein * .75) * (1.35 - .9 * r) * (1. + prm.y);
+    float ins = ss(.80, .79, r);
+    vec4 q = vec4(melt * ins * op, ins);
+
+    // Two half discs that slide apart.
+    float half_ = p.x < 0. ? -1. : 1.;
+    vec2 dp = p - vec2(half_ * op * .82, 0.);
+    float dr = length(dp), da = atan(dp.y, dp.x);
+    float door = ss(.79, .78, dr) * step(0., dp.x * half_) * ins;
+    float li = .5 + .5 * dot(normalize(dp + 1e-3), vec2(-.55, -.83));
+    vec3 g = c * (.07 + .13 * li) + c * .05 * sin(dr * 150.);
+    g += c * ss(.025, 0., abs(dr - .70)) * (.5 + 1.2 * li) + c * ss(.02, 0., abs(dr - .50)) * (.4 + .9 * li);
+    float bolt = abs(fract(da * 1.90986) - .5);
+    g += c * ss(.10, .06, length(vec2(bolt * .88 * dr, dr - .60)) * 1.6) * (.4 + 1.1 * li);
+    // The wheel turns with every key.
+    vec2 w = vec2(cos(an + prm.w), sin(an + prm.w)) * r;
+    float spoke = min(min(abs(w.y), abs(dot(w, vec2(.866, .5)))), abs(dot(w, vec2(.866, -.5))));
+    float wheel = min(min(max(spoke - .028, r - .40), abs(r - .33) - .034), r - .11);
+    g = mix(g, c * (.25 + .75 * li) + vec3(1.) * ss(.02, 0., abs(wheel)) * .55, ss(.01, -.01, wheel) * (1. - op));
+    g += vec3(1., .95, .7) * ss(.02, 0., abs(p.x)) * op * 3. * (1. - op);
+    float crack = ss(.05, 0., abs(n11(da * 2.2 + n11(dr * 9.) * 2. + 3.) - .5)) * ss(.05, .7, prm.z) * ss(.1, .5, dr);
+    g += vec3(1., .55, .2) * crack * 1.5 + mix(c, vec3(1.), .4) * prm.y * .4;
+    q = mix(q, vec4(g, 1.), door);
+
+    // A frame with bolts that pull back.
+    float frame = ss(.79, .80, r) * ss(1.02, 1.01, r), seg = abs(fract(an * 1.27324 + .5) - .5);
+    vec3 f = c * (.06 + .12 * (.5 + .5 * dot(p / max(r, 1e-3), vec2(-.55, -.83))));
+    f += c * ss(.02, 0., abs(r - .81)) * 1.6 + c * ss(.02, 0., abs(r - 1.)) * 1.3;
+    f += mix(c, vec3(1.), .3) * ss(.13, .10, seg) * ss(.055, .04, abs(r - .905 - .05 * op)) * .9;
+    q = mix(q, vec4(f, 1.), frame);
+    q.rgb += c * exp(-r * r * 1.3) * (.05 + .5 * op) * (1. - q.a) + c * exp(-abs(r - 1.) * 7.) * .16 * (1. + 2. * op) * step(1., r);
+    q.rgb *= ss(1.3, 1.18, r);
+    return q;
+}
+
+/// ZERO's body: long spikes on the axes, shorter ones between them, a faceted middle.
+float starField(vec3 h, float length_) {
+    vec3 b = abs(h), a = b;
+    a = a.x < a.y ? a.yxz : a;
+    a = a.x < a.z ? a.zyx : a;
+    float s1 = (a.x / length_ + (a.y + a.z) * 2.6 - 1.) * .27;
+    float s2 = (dot(b, vec3(S3)) + max(b.x, max(b.y, b.z)) * .35 - .72) * .8;
+    float m = abs(h.x + h.y) * .7071, n = abs(h.x - h.y) * .7071;
+    float s3 = (max(m, n) / (length_ * .74) + (min(m, n) + b.z) * 3.1 - 1.) * .23;
+    return min(min(s1, s2), s3);
+}
+
+vec3 starNormal(vec3 at, float len, float reach) {
+    vec2 e = vec2(.004, -.004), f = e * reach;
+    return normalize(e.xyy * starField(at + f.xyy, len) + e.yyx * starField(at + f.yyx, len)
+                     + e.yxy * starField(at + f.yxy, len) + e.xxx * starField(at + f.xxx, len));
+}
+
+/// ZERO: a star of ice that glows from the inside as you heat it up.
+vec4 drawStar(vec2 uv, vec3 c, vec4 prm) {
+    // prm: heat, hit flash, damage
+    float T = uRes.z, heat = prm.x;
+    vec2 p = uv * 1.75;
+    float t = 1.5, d = 1., glow = 0., len = mix(1.46, 1.12, heat);
+    mat3 R = rotation(vec3(.3 * sin(T * .4), T * (.22 + heat * .9), .25 * cos(T * .3)));
+    vec3 at = vec3(0.);
+    for (int i = 0; i < 40; i++) {
+        at = vec3(p, t - 3.4) * R;
+        d = starField(at, len);
+        glow += exp(-max(d, 0.) * 7.) * .018;
+        if (d < .003 || t > 5.4) break;
+        t += d * .8;
+    }
+    vec3 hot = mix(vec3(1., .26, .05), vec3(1., .44, .10), heat), ice = c * vec3(.75, .95, 1.1);
+    vec4 q = vec4(0.);
+    if (d < .012) {
+        vec3 n = starNormal(at, len, 1.), N = R * n;
+        float r = length(at);
+        float edge = ss(.02, .35, length(n - starNormal(at, len, 7.)));      // where two facets meet
+        float fresnel = pow(max(0., 1. - abs(N.z)), 3.), li = max(0., dot(N, kLight));
+        q.rgb = ice * (.03 + .20 * li * li) + ice * ice * .10 * ss(1.4, .3, r) + ice * fresnel * .55
+              + vec3(1.) * pow(li, 22.) * .5 + mix(ice, vec3(1.), .35) * edge * .75 * (1. - .4 * heat);
+        float inner = exp(-r * r * mix(4.2, 1.5, heat));
+        q.rgb *= 1. - .8 * min(1., heat * 1.6) * inner;
+        q.rgb += hot * inner * (.10 + .95 * heat) * (.55 + .75 * max(0., -N.z)) * (1. + .12 * sin(T * 9.));
+        float crack = ss(.06, 0., abs(n11(at.x * 5. + n11(at.y * 6. + at.z * 5.) * 2.4 + 7.) - .5));
+        q.rgb += mix(ice, hot, min(1., heat * 2.)) * crack * (heat * .8 + prm.z * .6);
+        q.rgb += mix(ice, vec3(1.), .5) * prm.y * .4;
+        q.a = .97;
+    }
+    q.rgb += mix(ice, hot, heat) * glow * (.35 + .7 * heat);
+    q.rgb *= ss(1.75, 1.6, length(p));
+    return q;
+}
+
+// MARK: Dispatch
+
+/// Output is premultiplied: glow adds light (alpha 0), solids cover what is behind them.
+void main() {
+    int kind = int(vK.y + .5);
+    vec2 uv = vUV, px = uv * vHS;
+    vec3 c = vC.rgb;
+    float T = uRes.z;
+    vec4 q = vec4(0.);
+    switch (kind) {
+    case 0: q = drawSocket(uv, px, vHS, c, vP, T) * vC.a; break;
+    case 1: {                                                                               // a node, or a campaign piece
+        int shape = int(vP.x + .5);
+        q = (shape > 7 ? drawPiece(shape, uv, vK.z, c, vP) : drawNode(uv, vK.z, c, vP, vK.w)) * vC.a;
+        break;
+    }
+    case 2: q.rgb = c * vC.a * pow(max(0., 1. - length(uv)), 2.2); break;                 // glow
+    case 3: {                                                                               // spark
+        float x = 1. - abs(uv.x);
+        q.rgb = c * vC.a * (ss(1., 0., abs(uv.y)) * x * x * 1.6 + pow(max(0., 1. - length(uv)), 6.) * 2.);
+        break;
+    }
+    case 4: {                                                                               // ring
+        float d = abs(length(uv) - vP.x);
+        q.rgb = c * vC.a * (ss(vP.y, 0., d) * 1.3 + ss(vP.y * 5., 0., d) * .25) * ss(1., .96, length(uv));
+        break;
+    }
+    case 5: q.rgb = drawWire(uv, px, vHS, vK.z, c, vC.a, vP, T); break;
+    case 6: q = drawCore(uv, c, vC.a, vP); break;
+    case 7: q.rgb = drawSweep(uv, px, vP, T); break;
+    case 8: q.rgb = drawDial(px, vHS, c, vP); break;
+    case 10: q = drawEye(uv, vK.z, c, vP) * vC.a; break;
+    case 11: q.rgb = drawLight(uv, c, vP, T) * vC.a; break;
+    case 12: q.rgb = drawPort(uv, c, vP, T) * vC.a; break;
+    case 13: q = drawHeart(uv, c, vP) * vC.a; break;
+    case 14: q = drawDoor(uv, c, vP) * vC.a; break;
+    case 15: q = drawStar(uv, c, vP) * vC.a; break;
+    case 16: q = drawFrost(uv, c, vP) * vC.a; break;
+    default: q = crystal(0, .50, rotation(vP.xyz), uv * .9, c, .09, .4) * vC.a; break;   // shard
+    }
+    oColor = vec4(max(q.rgb, 0.), sat(q.a));
+}
