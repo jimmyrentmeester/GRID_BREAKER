@@ -29,6 +29,7 @@ struct DailyView: View {
                 content(example: 240)
                 content(example: 185)
                 content(example: 140)
+                content(example: 110)
                 ScrollView { content(example: 140).padding(.bottom, 30) }
                     .scrollIndicatorsFlash(onAppear: true)
                     .modifier(FadesOut())
@@ -53,7 +54,7 @@ struct DailyView: View {
             }
             JobSteps(steps: twist.steps, tint: NeonTheme.magenta)
             week.padding(.vertical, 4)
-            Text("Everyone plays the same run with the same deck. Try as often as you like: your best score counts.")
+            Text("Same run and deck for all. Try as often as you like: your best score counts.")
                 .font(.neonBody(13)).foregroundStyle(NeonTheme.textPrimary.opacity(0.75))
                 .fixedSize(horizontal: false, vertical: true)
         }
