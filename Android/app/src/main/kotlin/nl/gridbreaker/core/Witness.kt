@@ -27,6 +27,7 @@ class Witness(val kind: Kind, sheet: RapSheet) {
         for (event in events) { see(event, before, after) }
         if (isRun) {
             sheet.raise(Tally.fevers, after.stats.fevers)
+            if (after.stats.fevers >= Tally.breachRush) { sheet.raise(Tally.feverRush, 1) }
             sheet.raise(Tally.clutchesInRun, after.stats.clutches)
             sheet.raise(Tally.cutsInRun, after.stats.cuts)
         } else if (after.stats.fevers > 0) {
@@ -42,8 +43,8 @@ class Witness(val kind: Kind, sheet: RapSheet) {
                 linesOnCore += 1
                 sheet.add(blast.count, Tally.links)
                 sheet.raise(Tally.line, blast.count)
-                if (blast.circuit) { sheet.raise(Tally.loops, 1) }
-                if (blast.clutch) { sheet.raise(Tally.clutches, 1) }
+                if (blast.circuit) { sheet.add(1, Tally.loops) }
+                if (blast.clutch) { sheet.add(1, Tally.clutches) }
                 if (blast.circuit && blast.clutch) { sheet.raise(Tally.showOff, 1) }
                 if (isPlain) { sheet.raise(Tally.burned, blast.burned.size) }
             }
@@ -55,7 +56,6 @@ class Witness(val kind: Kind, sheet: RapSheet) {
             }
             is BreachEvent.LayerStarted -> {
                 linesOnCore = 0
-                if (isPlain && after.columns > 4) { sheet.raise(Tally.bigGrid, 1) }
                 val modifiers = (kind as? Kind.Breach)?.modifiers ?: return
                 sheet.raise(Tally.layer, event.layer)
                 if (after.stats.cuts == 0) { sheet.raise(Tally.cleanLayer, event.layer) }

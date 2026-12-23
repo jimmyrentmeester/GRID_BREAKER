@@ -12,11 +12,11 @@ enum class Tally {
     // BREACH runs. `layer` is also raised from the save.
     layer, cleanLayer, handicapLayer, strippedLayer,
     // Runs: BREACH, the daily and Protocol.
-    cores, fevers, clutchesInRun, cutsInRun, lastSecond,
+    cores, fevers, feverRush, clutchesInRun, cutsInRun, lastSecond,
     // Any line, anywhere.
     links, line, loops, clutches, showOff, saves,
     // BREACH and the daily: cores without a job attached.
-    oneLine, burned, bigGrid,
+    oneLine, burned,
     // The campaign.
     jobs, argus, hydra, midas, zero, alerts, stars,
     // The other modes.
@@ -24,11 +24,13 @@ enum class Tally {
     // The gear.
     maxedTracks, looks,
     // Classic.
-    classicScore, classicStreak, powerUps;
-
-    val isTotal: Boolean get() = this == links || this == cores
+    classicScore, classicStreak, powerUps, bigGrid;
 
     companion object {
+        /// Fevers in one run that make a `feverRush`. In Classic the number of v1.3, elsewhere they come much faster.
+        const val classicRush = 3
+        const val breachRush = 12
+
         fun boss(corp: Corp): Tally = when (corp) {
             Corp.halcyon -> argus
             Corp.helix -> hydra
@@ -73,41 +75,39 @@ data class Charge(
         val all: List<Charge> = listOf(
             Charge(id = "breach1", chapter = Chapter.depth, severity = Severity.petty, title = "Breaking and entering",
                 text = "Break your first core.", tally = Tally.cores, goal = 1),
-            Charge(id = "layer5", chapter = Chapter.depth, severity = Severity.petty, title = "Trespassing",
-                text = "Reach layer 5 in Breach.", tally = Tally.layer, goal = 5),
-            Charge(id = "grid4x4", chapter = Chapter.depth, severity = Severity.petty, title = "Land grab",
-                text = "Make the grid grow: layer 6 in Breach, 4×4 in Classic.", tally = Tally.bigGrid, goal = 1),
-            Charge(id = "layer8", chapter = Chapter.depth, severity = Severity.serious, title = "Deep cover",
-                text = "Reach layer 8 in Breach.", tally = Tally.layer, goal = 8),
-            Charge(id = "clean5", chapter = Chapter.depth, severity = Severity.serious, title = "No fingerprints",
-                text = "Reach layer 5 in Breach without a single cut.", tally = Tally.cleanLayer, goal = 5),
+            Charge(id = "layer6", chapter = Chapter.depth, severity = Severity.petty, title = "Trespassing",
+                text = "Reach layer 6 in Breach.", tally = Tally.layer, goal = 6),
+            Charge(id = "layer12", chapter = Chapter.depth, severity = Severity.serious, title = "Deep cover",
+                text = "Reach layer 12 in Breach.", tally = Tally.layer, goal = 12),
             Charge(id = "handicap5", chapter = Chapter.depth, severity = Severity.serious, title = "Reckless conduct",
                 text = "Reach layer 5 in Breach with a modifier on.", tally = Tally.handicapLayer, goal = 5),
-            Charge(id = "layer12", chapter = Chapter.depth, severity = Severity.federal, title = "Below the radar",
-                text = "Reach layer 12 in Breach.", tally = Tally.layer, goal = 12),
+            Charge(id = "clean10", chapter = Chapter.depth, severity = Severity.serious, title = "No fingerprints",
+                text = "Reach layer 10 in Breach without a single cut.", tally = Tally.cleanLayer, goal = 10),
+            Charge(id = "layer15", chapter = Chapter.depth, severity = Severity.federal, title = "Below the radar",
+                text = "Reach layer 15 in Breach.", tally = Tally.layer, goal = 15),
             Charge(id = "stripped5", chapter = Chapter.depth, severity = Severity.federal, title = "Nothing to lose",
                 text = "Reach layer 5 in Breach with all four modifiers on.", tally = Tally.strippedLayer, goal = 5),
-            Charge(id = "layer15", chapter = Chapter.depth, severity = Severity.federal, title = "Rock bottom",
-                text = "Reach layer 15 in Breach.", tally = Tally.layer, goal = 15),
+            Charge(id = "layer18", chapter = Chapter.depth, severity = Severity.federal, title = "Rock bottom",
+                text = "Reach layer 18 in Breach.", tally = Tally.layer, goal = 18),
 
             Charge(id = "firstfever", chapter = Chapter.line, severity = Severity.petty, title = "Disturbing the peace",
                 text = "Start a Fever.", tally = Tally.fevers, goal = 1),
-            Charge(id = "loop1", chapter = Chapter.line, severity = Severity.petty, title = "Loophole",
-                text = "Close a loop by ending your line where it began.", tally = Tally.loops, goal = 1),
-            Charge(id = "clutch1", chapter = Chapter.line, severity = Severity.petty, title = "Narrow escape",
-                text = "Let go just before a trace cuts your line.", tally = Tally.clutches, goal = 1),
             Charge(id = "failsafe", chapter = Chapter.line, severity = Severity.petty, title = "Plausible deniability",
                 text = "Let a ghost charge or a shield take the blame for a mistake.", tally = Tally.saves, goal = 1),
+            Charge(id = "clutch25", chapter = Chapter.line, severity = Severity.petty, title = "Narrow escape",
+                text = "Let go just before a trace cuts your line, 25 times.", tally = Tally.clutches, goal = 25),
+            Charge(id = "loop50", chapter = Chapter.line, severity = Severity.petty, title = "Loophole",
+                text = "Close 50 loops by ending your line where it began.", tally = Tally.loops, goal = 50),
             Charge(id = "feverloop", chapter = Chapter.line, severity = Severity.petty, title = "Fever dream",
-                text = "Start 3 Fevers in one run.", tally = Tally.fevers, goal = 3),
+                text = "Start 3 Fevers in one Classic run, or 12 in any other run.", tally = Tally.feverRush, goal = 1),
             Charge(id = "line8", chapter = Chapter.line, severity = Severity.serious, title = "Daisy chain",
                 text = "Set off a line of 8.", tally = Tally.line, goal = 8),
             Charge(id = "oneline", chapter = Chapter.line, severity = Severity.serious, title = "One clean hit",
                 text = "Break a core with a single line.", tally = Tally.oneLine, goal = 1),
-            Charge(id = "clutch5", chapter = Chapter.line, severity = Severity.serious, title = "Escape artist",
-                text = "Get away with 5 clutches in one run.", tally = Tally.clutchesInRun, goal = 5),
-            Charge(id = "burn4", chapter = Chapter.line, severity = Severity.serious, title = "Arson",
-                text = "Burn 4 firewalls with one line in Breach or the daily hack.", tally = Tally.burned, goal = 4),
+            Charge(id = "clutch10", chapter = Chapter.line, severity = Severity.serious, title = "Escape artist",
+                text = "Get away with 10 clutches in one run.", tally = Tally.clutchesInRun, goal = 10),
+            Charge(id = "burn6", chapter = Chapter.line, severity = Severity.serious, title = "Arson",
+                text = "Burn 6 firewalls with one line in Breach or the daily hack.", tally = Tally.burned, goal = 6),
             Charge(id = "line10", chapter = Chapter.line, severity = Severity.serious, title = "Chain reaction",
                 text = "Set off a line of 10.", tally = Tally.line, goal = 10),
             Charge(id = "line12", chapter = Chapter.line, severity = Severity.federal, title = "Conspiracy",
@@ -145,8 +145,8 @@ data class Charge(
             Charge(id = "contract12", chapter = Chapter.jobs, severity = Severity.federal, title = "Organized crime",
                 text = "Finish 12 jobs in one Protocol run.", tally = Tally.contracts, goal = 12),
 
-            Charge(id = "links1k", chapter = Chapter.gear, severity = Severity.petty, title = "Identity theft",
-                text = "Link 1,000 daemons.", tally = Tally.links, goal = 1_000),
+            Charge(id = "links3k", chapter = Chapter.gear, severity = Severity.petty, title = "Identity theft",
+                text = "Link 3,000 daemons.", tally = Tally.links, goal = 3_000),
             Charge(id = "maxtrack", chapter = Chapter.gear, severity = Severity.serious, title = "Illegal upgrade",
                 text = "Finish a Cyberdeck upgrade.", tally = Tally.maxedTracks, goal = 1),
             Charge(id = "looks", chapter = Chapter.gear, severity = Severity.serious, title = "Master of disguise",
@@ -155,13 +155,15 @@ data class Charge(
                 text = "Break 100 cores.", tally = Tally.cores, goal = 100),
             Charge(id = "maxall", chapter = Chapter.gear, severity = Severity.federal, title = "Armed and dangerous",
                 text = "Finish every Cyberdeck upgrade.", tally = Tally.maxedTracks, goal = CyberdeckUpgrade.entries.size),
-            Charge(id = "links10k", chapter = Chapter.gear, severity = Severity.federal, title = "Grand larceny",
-                text = "Link 10,000 daemons.", tally = Tally.links, goal = 10_000),
+            Charge(id = "links25k", chapter = Chapter.gear, severity = Severity.federal, title = "Grand larceny",
+                text = "Link 25,000 daemons.", tally = Tally.links, goal = 25_000),
 
             Charge(id = "score100", chapter = Chapter.classic, severity = Severity.petty, title = "Juvenile record",
                 text = "Score 100 in Classic.", tally = Tally.classicScore, goal = 100),
             Charge(id = "toolbelt", chapter = Chapter.classic, severity = Severity.petty, title = "Possession of tools",
                 text = "Grab a power-up in Classic.", tally = Tally.powerUps, goal = 1),
+            Charge(id = "grid4x4", chapter = Chapter.classic, severity = Severity.petty, title = "Land grab",
+                text = "Make the grid grow to 4×4 in Classic.", tally = Tally.bigGrid, goal = 1),
             Charge(id = "streak25", chapter = Chapter.classic, severity = Severity.petty, title = "Steady hands",
                 text = "Make 25 clean hits in a row in Classic.", tally = Tally.classicStreak, goal = 25),
             Charge(id = "score250", chapter = Chapter.classic, severity = Severity.petty, title = "Old habits",
@@ -262,7 +264,6 @@ data class RapSheet(
         raise(Tally.layer, save.breachBestLayer)
         // Older saves kept no count: whoever got to layer n broke at least the cores above it.
         raise(Tally.cores, save.breachBestLayer - 1)
-        if (save.breachBestLayer >= BreachConfig().gridGrowLayer) { raise(Tally.bigGrid, 1) }
         raise(Tally.jobs, max(save.campaignProgress, save.takedown.finished))
         for (corp in Corp.entries) { if (save.takedown.isDone(corp.boss)) { raise(Tally.boss(corp), 1) } }
         raise(Tally.alerts, save.takedown.fullAlert.size)

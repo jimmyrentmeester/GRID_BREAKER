@@ -318,21 +318,30 @@ private fun rapSheet() {
     check(all.sumOf { it.bounty } >= Threat.all.last().bounty, "the highest threat can be reached")
     check(all.map { it.tally }.toSet().size == Tally.entries.size, "every tally counts for something")
     val sheet = RapSheet()
-    sheet.raise(Tally.layer, 8)
+    sheet.raise(Tally.layer, 12)
     sheet.raise(Tally.layer, 3)
-    check(sheet.settle(5).map { it.id } == listOf("layer5", "layer8") && sheet.settle(6).isEmpty(), "each is filed once")
+    check(sheet.settle(5).map { it.id } == listOf("layer6", "layer12") && sheet.settle(6).isEmpty(), "each is filed once")
     check(sheet.bounty == 2_000 && sheet.threat.level == 1 && sheet.unread.size == 2, "bounty of two charges")
     val other = sheet.fork()
-    other.add(1_000, Tally.links)
+    other.add(3_000, Tally.links)
     other.settle(9)
     check(sheet[Tally.links] == 0, "a fork lives its own life")
     sheet.unread.clear()
     sheet.merge(other)
-    check(sheet.unread == mutableSetOf("links1k") && sheet[Tally.links] == 1_000 && sheet.threat.level == 2, "merging keeps the most")
-    check(sheet.nearest(3).map { it.id } == listOf("layer12", "links10k"), "nearest: ${sheet.nearest(3).map { it.id }}")
+    check(sheet.unread == mutableSetOf("links3k") && sheet[Tally.links] == 3_000 && sheet.threat.level == 2, "merging keeps the most")
+    check(sheet.nearest(3).map { it.id } == listOf("layer15", "links25k"), "nearest: ${sheet.nearest(3).map { it.id }}")
     val save = SaveData(breachBestLayer = 6, dailyStreak = 3)
     save.rapSheet.read(save)
-    check(save.rapSheet.settle(1).map { it.id }.toSet() == setOf("breach1", "layer5", "grid4x4", "streak3"), "an old save is read")
+    check(save.rapSheet.settle(1).map { it.id }.toSet() == setOf("breach1", "layer6", "streak3"), "an old save is read")
+
+    // The goals are paced: a good first run brings a few, not a flood.
+    fun watched(modifiers: Int, stats: BreachStats, vararg events: BreachEvent): Set<String> {
+        val game = BreachEngine(1uL).snapshot
+        return Witness(Witness.Kind.Breach(modifiers), RapSheet()).see(events.toList(), game, game.copy(stats = stats), 1).map { it.id }.toSet()
+    }
+    check(watched(0, BreachStats(fevers = 4, cuts = 2, clutches = 3), BreachEvent.FeverStarted, BreachEvent.Ghosted(0), BreachEvent.LayerStarted(6)) ==
+        setOf("firstfever", "failsafe", "layer6"), "a good first run brings a few")
+    check(watched(0, BreachStats(fevers = 12), BreachEvent.LayerStarted(10)) == setOf("layer6", "clean10", "firstfever", "feverloop"), "twelve fevers, no cut")
 
     // A bot that takes the nearest daemons, watched for a while.
     val engine = BreachEngine(7uL); val hand = LoadoutHand(3uL)

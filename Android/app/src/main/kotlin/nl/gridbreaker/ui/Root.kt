@@ -157,6 +157,7 @@ private fun Screens(store: GameStore, first: Screen, boot: Boolean) {
             Screen.classic -> GameScreen(store.cyberdeck, store.highScores.firstOrNull()?.score ?: 0, ::menu) { run ->
                 val best = store.isHighScore(run.score); val earned = store.recordSession(run.score, System.currentTimeMillis())
                 RapDesk.note(Tally.fevers, run.feversTriggered)
+                if (run.feversTriggered >= Tally.classicRush) { RapDesk.note(Tally.feverRush) }
                 RapDesk.note(Tally.classicStreak, run.bestCleanStreak)
                 RapDesk.note(Tally.classicScore, run.score)
                 SessionOutcome(earned, best, RapDesk.close())

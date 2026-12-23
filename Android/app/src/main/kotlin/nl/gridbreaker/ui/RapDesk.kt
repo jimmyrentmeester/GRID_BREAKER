@@ -21,8 +21,10 @@ object RapDesk {
 
     val sheet: RapSheet get() = store?.rapSheet ?: RapSheet()
 
+    /// What the save already earned is old news: it waits on the sheet, marked as new, without a banner.
     fun open(store: GameStore) {
         this.store = store
+        store.updateSheet()
         caught = listOf()
         dismiss()
     }
