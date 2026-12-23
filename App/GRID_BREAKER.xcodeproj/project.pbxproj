@@ -30,6 +30,7 @@
 		GB0000000000000000000103 /* Campaign.swift in Sources */ = {isa = PBXBuildFile; fileRef = GB0000000000000000000102 /* Campaign.swift */; };
 		GB0000000000000000000202 /* RunModifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = GB0000000000000000000201 /* RunModifier.swift */; };
 		GB0000000000000000000105 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = GB0000000000000000000104 /* LaunchScreen.storyboard */; };
+		GBE100000000000000000002 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = GBE100000000000000000001 /* PrivacyInfo.xcprivacy */; };
 		GB0000000000000000000108 /* GameCenterService.swift in Sources */ = {isa = PBXBuildFile; fileRef = GB0000000000000000000106 /* GameCenterService.swift */; };
 		GBB100000000000000000002 /* BreachConfig.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBB100000000000000000001 /* BreachConfig.swift */; };
 		GBB100000000000000000004 /* BreachTraining.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBB100000000000000000003 /* BreachTraining.swift */; };
@@ -79,6 +80,7 @@
 		GB0000000000000000000102 /* Campaign.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Campaign.swift; sourceTree = "<group>"; };
 		GB0000000000000000000201 /* RunModifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunModifier.swift; sourceTree = "<group>"; };
 		GB0000000000000000000104 /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
+		GBE100000000000000000001 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		GB0000000000000000000106 /* GameCenterService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GameCenterService.swift; sourceTree = "<group>"; };
 		GB0000000000000000000107 /* GRID_BREAKER.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = GRID_BREAKER.entitlements; sourceTree = "<group>"; };
 		GBB100000000000000000001 /* BreachConfig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BreachConfig.swift; sourceTree = "<group>"; };
@@ -138,6 +140,7 @@
 				GB000000000000000000000A /* Assets.xcassets */,
 				GBD200000000000000000013 /* takedown_demos.json */,
 				GB0000000000000000000104 /* LaunchScreen.storyboard */,
+				GBE100000000000000000001 /* PrivacyInfo.xcprivacy */,
 				GB0000000000000000000107 /* GRID_BREAKER.entitlements */,
 			);
 			path = GRID_BREAKER;
@@ -329,6 +332,7 @@
 				GB000000000000000000001F /* Music in Resources */,
 				GBC100000000000000000014 /* Sounds in Resources */,
 				GB0000000000000000000105 /* LaunchScreen.storyboard in Resources */,
+				GBE100000000000000000002 /* PrivacyInfo.xcprivacy in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
