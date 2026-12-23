@@ -19,8 +19,11 @@ struct Cyberdeck: Codable, Sendable, Equatable {
     /// Spendable cryptocurrency earned by cracking data cores.
     var credits: Int = 0
 
+    /// The finished upgrade whose exploit is installed at the start of a BREACH run.
+    var start: CyberdeckUpgrade?
+
     enum CodingKeys: String, CodingKey {
-        case ramLevel, decodeSpeedLevel, shieldLevel, feverLevel, salvageLevel, credits
+        case ramLevel, decodeSpeedLevel, shieldLevel, feverLevel, salvageLevel, credits, start
     }
 
     static let starter = Cyberdeck()
@@ -31,7 +34,7 @@ struct Cyberdeck: Codable, Sendable, Equatable {
 /// Costs and effects are hardcoded (brief 10.3, "Deterministic"): identical
 /// stats always yield identical baseline values. Kept as a separate spec type
 /// so the upgrade screen and the engine read the same numbers.
-enum CyberdeckUpgrade: String, CaseIterable, Identifiable, Sendable {
+enum CyberdeckUpgrade: String, CaseIterable, Identifiable, Sendable, Codable {
     case ram
     case decodeSpeed
     case shield
@@ -50,44 +53,54 @@ enum CyberdeckUpgrade: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
-    /// Player-facing explanation of the effect. Uses the real `GameConfig` values
-    /// so the description can't drift from the actual numbers.
+    /// Player-facing explanation of the effect. Uses the real numbers of both rule sets,
+    /// so the description can't drift from what the engines apply.
     var detail: String {
-        let c = GameConfig.default
         switch self {
         case .ram:
-            return "Bigger time buffer: start each run with +\(Int(c.ramSecondsPerLevel))s of RAM per level."
+            return "Start with more RAM. \(perLevel) per level."
         case .decodeSpeed:
-            return "Each decode restores +\(String(format: "%g", c.decodeBonusPerLevel))s of RAM per level (your only refill in Campaign)."
+            return "Every daemon you hit gives back more RAM. \(perLevel) per level."
         case .shield:
-            return "Absorbs one mistake per level, a mistap or a firewall, without a penalty."
+            return "In Breach your line passes through one firewall per level, once each. In the tap modes it takes one mistake per level."
         case .feverCapacitor:
-            return "Fever Mode lasts +\(String(format: "%g", c.feverBonusPerLevel))s longer per level, so more golden time."
+            return "Fever lasts longer. \(perLevel) per level."
         case .salvage:
-            return "Earn +\(Int(c.salvageBonusPerLevel * 100))% Credits from every run, per level."
+            return "Every run pays more Credits, in every mode. \(perLevel) per level."
         }
     }
 
-    /// The total effect bought *so far* at `level` — the cumulative bonus this
-    /// upgrade currently contributes. Shown on the upgrade row so the player can
-    /// see what their purchases add up to (not just what one more level does).
-    /// Reads the real `GameConfig` values (like `detail`) so it can't drift from
-    /// what the engine actually applies.
+    private var perLevel: String { cumulativeEffect(at: 1) }
+
+    /// The total effect bought *so far* at `level`: what the purchases add up to.
     func cumulativeEffect(at level: Int) -> String {
-        let c = GameConfig.default
+        let tap = GameConfig.default, n = Double(level)
+        func both(_ breach: Double, _ tap: Double) -> String {
+            "+\(Self.number(breach * n))s in Breach, +\(Self.number(tap * n))s in the tap modes"
+        }
         switch self {
-        case .ram:
-            return "+\(Int(c.ramSecondsPerLevel) * level)s RAM buffer"
-        case .decodeSpeed:
-            return "+\(String(format: "%g", c.decodeBonusPerLevel * Double(level)))s per decode"
-        case .shield:
-            return level == 1 ? "1 mistake absorbed" : "\(level) mistakes absorbed"
-        case .feverCapacitor:
-            return "+\(String(format: "%g", c.feverBonusPerLevel * Double(level)))s Fever duration"
-        case .salvage:
-            return "+\(Int(c.salvageBonusPerLevel * 100) * level)% Credits per run"
+        case .ram:            return both(BreachDeck.ramPerLevel, tap.ramSecondsPerLevel)
+        case .decodeSpeed:    return both(BreachDeck.linkPerLevel, tap.decodeBonusPerLevel)
+        case .feverCapacitor: return both(BreachDeck.feverPerLevel, tap.feverBonusPerLevel)
+        case .shield:         return level == 1 ? "1 firewall or mistake absorbed" : "\(level) firewalls or mistakes absorbed"
+        case .salvage:        return "+\(Int((tap.salvageBonusPerLevel * n * 100).rounded()))% Credits"
         }
     }
+
+    private static func number(_ value: Double) -> String { String(format: "%g", (value * 1000).rounded() / 1000) }
+
+    /// What a finished track can put in your deck at the start of a BREACH run. One at a time.
+    var startExploit: BreachExploit {
+        switch self {
+        case .ram:            return .buffer
+        case .decodeSpeed:    return .leech
+        case .shield:         return .ghost
+        case .feverCapacitor: return .surge
+        case .salvage:        return .honeypot
+        }
+    }
+
+    func isMaxed(in deck: Cyberdeck) -> Bool { currentLevel(in: deck) >= maxLevel }
 
     /// Highest level purchasable for this upgrade.
     var maxLevel: Int {

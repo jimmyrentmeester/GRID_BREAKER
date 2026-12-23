@@ -169,6 +169,18 @@ extension DataCore {
     }
 }
 
+/// What the player has done so far, as far as earned cosmetics care.
+struct Feats: Sendable, Equatable {
+    var stars = 0
+    var campaignProgress = 0
+    /// The last *counted* streak: grants are permanent, so one that lapses later revokes nothing.
+    var dailyStreak = 0
+    /// The deepest BREACH layer ever reached.
+    var breachLayer = 0
+    /// Corps whose boss is beaten.
+    var bosses: Set<Corp> = []
+}
+
 /// An earn-only unlock condition for a prestige cosmetic (Cosmetics 2.0 —
 /// docs/MONETIZATION.md). This is where the "stars only ever unlock cosmetics"
 /// promise above is cashed in. Prestige cosmetics can NEVER be bought: money buys
@@ -178,17 +190,26 @@ enum Prestige: Sendable, Equatable {
     case campaignComplete    // every core cleared
     case allStars            // every core at 3★
     case dailyStreak(Int)    // a counted Daily-Hack streak ≥ n days
+    case breachLayer(Int)    // a BREACH run that reached layer n
+    case boss(Corp)          // this corp's boss beaten in the campaign
 
-    /// Whether the requirement is met by this progress. `dailyStreak` is the last
-    /// *counted* streak — grants are permanent, so a streak lapsing later never
-    /// revokes anything (revoking an earned cosmetic would be a feel crime).
-    func met(totalStars: Int, campaignProgress: Int, dailyStreak: Int) -> Bool {
+    /// How far along, and how far to go. Never past the goal.
+    func progress(_ feats: Feats) -> (now: Int, goal: Int) {
+        let (now, goal): (Int, Int)
         switch self {
-        case .stars(let n):       return totalStars >= n
-        case .campaignComplete:   return campaignProgress >= Campaign.count
-        case .allStars:           return totalStars >= Campaign.count * 3
-        case .dailyStreak(let n): return dailyStreak >= n
+        case .stars(let n):       (now, goal) = (feats.stars, n)
+        case .allStars:           (now, goal) = (feats.stars, Campaign.count * 3)
+        case .campaignComplete:   (now, goal) = (feats.campaignProgress, Campaign.count)
+        case .dailyStreak(let n): (now, goal) = (feats.dailyStreak, n)
+        case .breachLayer(let n): (now, goal) = (feats.breachLayer, n)
+        case .boss(let corp):     (now, goal) = (feats.bosses.contains(corp) ? 1 : 0, 1)
         }
+        return (min(now, goal), goal)
+    }
+
+    func met(_ feats: Feats) -> Bool {
+        let (now, goal) = progress(feats)
+        return now >= goal
     }
 
     /// Shop label: what to do to earn it — a transparent goal, never a mystery.
@@ -198,16 +219,20 @@ enum Prestige: Sendable, Equatable {
         case .campaignComplete:   return "Finish all \(Campaign.count) campaign jobs"
         case .allStars:           return "Earn all \(Campaign.count * 3)★"
         case .dailyStreak(let n): return "\(n)-day Daily streak"
+        case .breachLayer(let n): return "Reach Breach layer \(n)"
+        case .boss(let corp):     return "Beat \(corp.boss.name)"
         }
     }
 
-    /// Progress chip for the shop row ("18/24★" style), clamped at the goal.
-    func progressLabel(totalStars: Int, campaignProgress: Int, dailyStreak: Int) -> String {
+    /// Progress for the shop card ("18/24★" style).
+    func progressLabel(_ feats: Feats) -> String {
+        let (now, goal) = progress(feats)
         switch self {
-        case .stars(let n):       return "\(min(totalStars, n))/\(n)★"
-        case .allStars:           return "\(min(totalStars, Campaign.count * 3))/\(Campaign.count * 3)★"
-        case .campaignComplete:   return "\(min(campaignProgress, Campaign.count))/\(Campaign.count)"
-        case .dailyStreak(let n): return "\(min(dailyStreak, n))/\(n) days"
+        case .stars, .allStars:   return "\(now)/\(goal)★"
+        case .campaignComplete:   return "\(now)/\(goal)"
+        case .dailyStreak:        return "\(now)/\(goal) days"
+        case .breachLayer:        return "Layer \(now)/\(goal)"
+        case .boss:               return self.goal
         }
     }
 }

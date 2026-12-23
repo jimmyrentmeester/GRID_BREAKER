@@ -21,6 +21,7 @@ CORE=(
   App/GRID_BREAKER/Core/Models/BreachTraining.swift
   App/GRID_BREAKER/Core/Engine/BreachEngine.swift
   App/GRID_BREAKER/Core/Engine/BreachTempo.swift
+  App/GRID_BREAKER/Core/Engine/LoadoutHand.swift
   App/GRID_BREAKER/Core/Models/Takedown.swift
   App/GRID_BREAKER/Core/Models/TakedownGuide.swift
   App/GRID_BREAKER/Core/Engine/TakedownRules.swift
