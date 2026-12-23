@@ -3,6 +3,15 @@
 Append-only record of completed runs (newest first). This file — not commit
 prefixes — is the sole record of what's done.
 
+## Run #127 — The Loadout (2026-12-23)
+Maintainer: look critically at unlocks and cosmetics, and take them to the next level. Approved from a web prototype (D36).
+- **Fitting room** instead of the shop: a live board that plays itself, five shelves, and a tap to try anything on.
+- **Looks show everywhere**: every line and daemon set has its own shader form in BREACH, TAKEDOWN and the tap modes. Six cores.
+- **Goals**: a core from each boss; layers 5, 8, 12 and 15 of BREACH each bring a look. New looks appear at the end of the run.
+- **Cyberdeck**: numbers for BREACH too, and a finished upgrade can start your runs with its exploit (JS reference included).
+- Checked: all 14 engine checks (recorded games replay exactly), a clean build, and pictures of every line, set and core on an
+  iPhone 17 and iPhone SE simulator. Not checked: iPad, Reduce Motion, tapping through it by hand, a real iPhone.
+
 ## Run #126 — The core moves to the music (2026-12-23)
 Maintainer: it would be nice if the core pulsed a little with the music.
 - **`beats.json`** holds every kick and snare of the four tracks, written by the script that plays them (`music.py --beats`).

@@ -696,7 +696,7 @@ final class BreachScene {
             var look = JobLook()
             look.gaze = coreLook.gaze
             look.lid = coreLook.lid
-            look.bare = 0.35 + damage * 0.65
+            look.bare = 0.45 + damage * 0.55
             look.door = max(0, damage - 0.25) * 1.1
             look.wheel = time * 0.25 + damage * 5
             look.heat = 0.1 + damage * 0.85
