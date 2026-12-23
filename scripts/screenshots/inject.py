@@ -36,6 +36,9 @@ HOOKS = {
          "        \"daily\": .dailySetup, \"cyberdeck\": .cyberdeck, \"cosmetics\": .cosmetics, \"scores\": .scores,\n"
          "        \"codex\": .codex][Shot.scene ?? \"\"] ?? (Shot.job == nil ? .menu : .breach)\n"),
         ("    @State private var showBoot = true ", "    @State private var showBoot = Shot.scene == nil "),
+        # The looks that the made-up save has earned come without a banner over the menu.
+        ("        let new = PrestigeUnlocks.sync(store: store)\n",
+         "        let new = PrestigeUnlocks.sync(store: store)\n        if Shot.scene != nil { return }\n"),
         ("            case .breach:\n",
          "            case .breach where Shot.job != nil:\n"
          "                BreachView(job: Shot.job!, loadout: TakedownLoadout(), known: store.breachSeenKinds, onMeet: { _ in },\n"
@@ -44,6 +47,13 @@ HOOKS = {
     ],
     "Persistence/GameStore.swift": [
         ("        let data = defaults.data(forKey: key)\n", "        let data = Shot.save ?? defaults.data(forKey: key)\n"),
+    ],
+    "UI/RapSheet/RapDesk.swift": [
+        # The charges of the made-up save are old news: no banner over the title, no "new" on the menu.
+        ("        take(store?.updateSheet() ?? [])\n        GameCenterService.shared.mirror(sheet)\n",
+         "        take(store?.updateSheet() ?? [])\n        if Shot.scene != nil { markRead() }\n"
+         "        GameCenterService.shared.mirror(sheet)\n"),
+        ("        guard !filed.isEmpty else { return }\n", "        guard !filed.isEmpty, Shot.scene == nil else { return }\n"),
     ],
     "Services/GameCenterService.swift": [
         # No sign-in sheet over the picture.
