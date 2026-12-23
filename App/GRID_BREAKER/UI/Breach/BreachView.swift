@@ -661,9 +661,10 @@ private struct BreachRecap: View {
     /// What the run earned, or what a deeper one will.
     @ViewBuilder private var looks: some View {
         if let outcome = model.outcome {
+            if !outcome.charges.isEmpty { ChargesRow(charges: outcome.charges) }
             if !outcome.unlocked.isEmpty {
                 UnlockedLooks(items: outcome.unlocked, onEquip: onEquip)
-            } else if let next = outcome.next {
+            } else if let next = outcome.next, outcome.charges.isEmpty {
                 NextLookRow(next: next)
             }
         }

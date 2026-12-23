@@ -3,6 +3,21 @@
 Append-only record of completed runs (newest first). This file — not commit
 prefixes — is the sole record of what's done.
 
+## Run #133 — The rap sheet: achievements from the ground up (2026-12-23)
+Maintainer: achievements may go to the next level, from the ground up.
+- **49 charges** in seven chapters (`Charge.swift`), with a bounty, six threat levels and three sealed ones (D39). They cover
+  BREACH, Takedown, the daily, Protocol, the gear and Classic.
+- **A page of its own**, from the main menu: threat level and bounty, what you are closest to, every badge with its progress,
+  a close-up you can tilt, and a wanted poster to share. New charges show in a banner during a run and again in the recap.
+- **49 pictures** drawn by `scripts/badges/badges.mjs`, the same in the app and in Game Center.
+- **Three looks**: Police tape (line), Hi-Vis (colours), Red Notice (app icon).
+- What an older save already earned is filed at the first launch. Check: `scripts/enginecheck/run.sh rapsheet`.
+- For App Store Connect: `docs/release/2.0/achievements.json`.
+- **Checked** on the Mac: Debug build passes; checks rapsheet, save, prestige, protocol, breach, takedown and daily pass. Screens
+  looked at on iPhone 17 and iPhone SE simulators, with a made-up save and recap. Found and fixed there: the menu's core sat
+  behind the new button, a card and the banner missed their frame, and a few texts were cut.
+- Not checked: iPad, a real phone, a charge earned while playing, the share sheet itself, and Game Center (simulators are not signed in).
+
 ## Run #132 — QUARANTINE no longer looks like Fever (2026-12-23)
 Maintainer: "Bij quarantine start ik en heb ik continu fever lijkt het".
 - **Cause**: this job has no Fever. The thin bar under RAM counted the spores, in the colour and shape of the Fever bar.

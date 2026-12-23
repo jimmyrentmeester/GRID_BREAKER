@@ -486,3 +486,20 @@ there, depth unlocked nothing, and the Cyberdeck listed tap-mode numbers.
 - **A finished upgrade starts your BREACH runs with its exploit** (RAM: Deep buffer, decode: Leech, shield: Ghost line, fever:
   Surge, salvage: Honeypot), one at a time, your choice. In bot runs (60 each) that was worth 0 to 2 layers: a different start, not
   a different game. The campaign and the daily ignore it, and default runs replay exactly as before.
+
+## D39 — Achievements are a rap sheet, and the game keeps it itself
+**2026-12-23.** The maintainer asked to rebuild the achievements from the ground up. The thirteen of v1.3 were about the tap modes,
+lived only in Game Center, and could not be seen in the game.
+- **One idea holds it together**: you are a criminal to the corps, so an achievement is a charge. Each adds to a bounty, the bounty
+  makes a threat level. That gives a total to care about without another currency: a bounty cannot be spent.
+- **The save is the authority**, Game Center a copy. It works offline and signed out, shows progress, and never calls back into
+  a run. What Game Center already had is taken over once.
+- **Rewards are looks, never power or Credits**: levels 3, 5 and 6 bring a line, colours and an app icon (`Prestige.threat`).
+- **A `Witness` reads engine events** and cannot change a run. Where a campaign job hands a feat to you (clutches in
+  TRIPWIRE, burning in QUARANTINE), it does not count.
+- **Goals come from the bots** (`scripts/breach/sim.mjs`): lines of 8, 10 and 12 fall to a hand that waits for them, layer 12 and 15 to good
+  players with a full deck, all four modifiers to layer 5 to a third to half of the good ones.
+- **The thirteen old ids stay**, under new names, because a live achievement cannot be deleted and keeps its points. New ones get
+  10 points each: players no longer see points, and 485 were left.
+- **Three are sealed**, with a clue. Everything else says what to do.
+- No 30-day streak and nothing that asks for a certain time of day: seven days is habit enough.
