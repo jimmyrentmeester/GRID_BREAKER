@@ -3,7 +3,7 @@
 Append-only record of completed runs (newest first). This file — not commit
 prefixes — is the sole record of what's done.
 
-## Run #133 — Release preparation for 2.0 (2026-12-23)
+## Run #136 — Release preparation for 2.0 (2026-12-23)
 Maintainer: make as much as possible ready for the App Store release. Nothing was submitted or changed in App Store Connect.
 - **Privacy manifest** (`PrivacyInfo.xcprivacy`): Apple asks for a reason for UserDefaults and the system clock, and it was missing.
 - **Store texts** for en-US, en-GB and nl-NL in `docs/release/2.0/metadata.py`, which checks the limits.
