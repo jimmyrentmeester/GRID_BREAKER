@@ -11,6 +11,17 @@ Maintainer: make as much as possible ready for the App Store release. Nothing wa
 - **Landing and support page** for 2.0 in `docs/site`. Deploy them only once 2.0 is live. Their pictures and the video still show 1.3.
 - Checked: app build with the manifest at its root. Not yet: the pictures, which wait for a quieter Mac.
 
+## Run #131 — Protocol becomes a run of campaign jobs (2026-12-23)
+Last of the three steps from the proposal about the other modes (D35).
+- **Protocol on BREACH** (D38): a campaign job per layer, a draft in between, a boss every fourth layer, RAM carries over.
+  `ProtocolRun.swift`, `ProtocolRules.swift`; reference and bots in `scripts/breach/protocol*.mjs`.
+- **A page of its own** with the first job in a playing example and three steps. The draft says which job is next.
+- **Its own best score**, in Top runs and on the menu, paid on the BREACH curve.
+- The Protocol on tap rules is gone from the app. Its objectives are still in `GridEngine`, unused, with their checks.
+- **Share sheet**: the daily result showed a generic text icon; now the icon of the game. It is the only share button.
+- Checked in the cloud: bot runs, and the recorded campaign and BREACH runs come out of the reference engine unchanged.
+  The pull request says what was checked on the Mac.
+
 ## Run #130 — Modifiers, leaderboard and achievements move to BREACH; Endless becomes Classic (2026-12-23)
 Second of three steps from the proposal about the other modes (D35). #129 is the Loadout, on its own branch.
 - **Run modifiers on BREACH** (D37): No Fever, Firewall storm, Sudden drain and the new Short fuse in place of Blitz.

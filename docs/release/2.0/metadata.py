@@ -3,32 +3,18 @@
 
     python3 docs/release/2.0/metadata.py          checks Apple's limits and wasted keywords
     python3 docs/release/2.0/metadata.py --json   also writes metadata.json for the upload
-
-Protocol was still open when this was written. Switch it on when the new one is in
-`main`, run this again, and read the result once more.
 """
 import json
 import re
 import sys
 from pathlib import Path
 
-LOADOUT = True          # in main since 2026-12-23 (PR 14)
-PROTOCOL_JOBS = False   # Protocol becomes a run of Takedown jobs
-
 STYLE_EN = ("• LOADOUT: try every line, daemon set, core and palette on a live board, then wear it in every mode. "
-            "Some you buy with Credits, some you take from a boss."
-            if LOADOUT else
-            "• COSMETICS: recolour the whole game and your line, with Credits you earn by playing.")
+            "Some you buy with Credits, some you take from a boss.")
 STYLE_NL = ("• LOADOUT: probeer elke lijn, daemonset, core en kleurenset op een levend bord en draag hem in elke modus. "
-            "Sommige koop je met Credits, andere pak je van een eindbaas af."
-            if LOADOUT else
-            "• COSMETICS: geef het hele spel en je lijn een andere kleur, met Credits die je al spelend verdient.")
-PROTOCOL_EN = ("• PROTOCOL: Takedown jobs back to back, a new rule every time, until your RAM runs out."
-               if PROTOCOL_JOBS else
-               "• PROTOCOL: a tap run under orders. Crack daemons in sequence and purge the red zones before they spread.")
-PROTOCOL_NL = ("• PROTOCOL: Takedown-klussen achter elkaar, steeds een andere regel, tot je RAM op is."
-               if PROTOCOL_JOBS else
-               "• PROTOCOL: een tikrun met opdrachten. Kraak daemons op volgorde en ruim rode zones op voordat ze groeien.")
+            "Sommige koop je met Credits, andere pak je van een eindbaas af.")
+PROTOCOL_EN = ("• PROTOCOL: a run of Takedown jobs. A new rule every layer, a boss every fourth, and your RAM carries over.")
+PROTOCOL_NL = ("• PROTOCOL: een run van Takedown-klussen. Elke laag een andere regel, elke vierde een eindbaas, en je RAM gaat mee.")
 
 EN_GB = f"""Draw one line through the daemons. Let go. Watch the core shatter.
 
@@ -111,9 +97,11 @@ NEW_GB = f"""GRID_BREAKER 2.0 is a new game built around one line.
 • BREACH: draw a line through the daemons, let go and break the core. Dive deeper and pick a new exploit after every layer.
 • TAKEDOWN: a new campaign with four megacorps, twelve jobs that each have their own rule, and four bosses.
 • DAILY HACK is now a Breach run with a rule for every weekday. Your streak carries on.
+• PROTOCOL is now a run of Takedown jobs, one after the other.
 • A live 3D world, slow motion, new sound effects and a soundtrack that follows your run.
 • New menus, a new tutorial and a new icon.
-{"• The LOADOUT: try every look on a live board. Looks now show in every mode." + chr(10) if LOADOUT else ""}
+• The LOADOUT: try every look on a live board. Looks now show in every mode.
+
 Coming from 1.3? You keep your Credits, upgrades, cosmetics and scores. The new campaign starts fresh, and Endless is now called Classic."""
 
 NEW_NL = f"""GRID_BREAKER 2.0 is een nieuw spel rond één lijn.
@@ -121,9 +109,11 @@ NEW_NL = f"""GRID_BREAKER 2.0 is een nieuw spel rond één lijn.
 • BREACH: trek een lijn door de daemons, laat los en breek de core. Duik dieper en kies na elke laag een nieuwe exploit.
 • TAKEDOWN: een nieuwe campaign met vier megacorps, twaalf klussen met elk een eigen regel, en vier eindbazen.
 • DAILY HACK is nu een Breach-run met een regel per weekdag. Je reeks loopt gewoon door.
+• PROTOCOL is nu een run van Takedown-klussen, de ene na de andere.
 • Een levende 3D-wereld, slow motion, nieuwe geluidseffecten en een soundtrack die je run volgt.
 • Nieuwe menu's, een nieuwe tutorial en een nieuw icoon.
-{"• De LOADOUT: probeer elke look op een levend bord. Looks zie je nu in elke modus." + chr(10) if LOADOUT else ""}
+• De LOADOUT: probeer elke look op een levend bord. Looks zie je nu in elke modus.
+
 Kom je van 1.3? Je houdt je Credits, upgrades, cosmetics en scores. De nieuwe campaign begint leeg, en Endless heet nu Classic."""
 
 PROMO_EN = ("Draw one line, let go, break the core. 2.0 is a new game: Breach runs, a campaign with four bosses, "

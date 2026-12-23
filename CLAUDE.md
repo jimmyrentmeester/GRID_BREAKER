@@ -42,7 +42,7 @@ App/GRID_BREAKER/
   Core/                         shared, platform-agnostic spec (reusable)
     Models/  NodeType, GridNode, Cyberdeck, GameConfig (tap modes); BreachConfig, BreachTraining; Takedown (campaign); DailyHack
     Engine/  GridEngine (tap modes), BreachEngine (BREACH) — the authorities; BreachTempo (slow motion),
-             TakedownRules (the campaign's sixteen rules), DailyRules (the rule of the day)
+             TakedownRules (the campaign's sixteen rules), DailyRules (the rule of the day), ProtocolRules (jobs in a row)
   UI/                           SwiftUI shell (not reusable)
     NeonTheme.swift             palettes + colour tokens
     Kit/NeonKit.swift           shared parts of every screen: panels, headers, buttons
