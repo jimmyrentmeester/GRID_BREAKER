@@ -292,6 +292,7 @@ struct BreachEngine: Sendable {
         if let day { return dailyDraft(day) }
         var pool = BreachExploit.allCases.filter {
             level($0) < $0.maxLevel && !($0 == .reboot && rebootUsed)
+                && !($0 == .surge && config.heatPerLink == 0)     // a run without Fever
         }
         var picks: [BreachExploit] = []
         while picks.count < 3 && !pool.isEmpty {

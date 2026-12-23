@@ -1,68 +1,82 @@
 import Foundation
 
-/// Optional self-imposed challenges for Endless. Each makes the run harder and, in return,
-/// multiplies the **Credits** earned — a risk/reward depth layer built entirely from existing
-/// systems (no new content). They deliberately do NOT touch the leaderboard score, so the
-/// global board stays a fair, like-for-like comparison; the reward is Credits, which only
-/// ever buy upgrades/cosmetics (never pay-to-win). Pure data over `GameConfig`.
+/// Optional handicaps for BREACH. Each makes the run harder and, in return, multiplies the
+/// **Credits** earned. The score counts the same with or without them, so the best run and
+/// the leaderboard stay a fair comparison. Pure data over `BreachConfig`; the numbers come
+/// from `scripts/breach/modifiers-sim.mjs`.
+///
+/// The ids are new: the tap mode had modifiers under the bare names, and a switch someone
+/// left on there must not quietly change their BREACH runs.
 enum RunModifier: String, CaseIterable, Identifiable, Sendable {
-    case noFever, doubleFirewalls, suddenDrain, blitz
+    case noFever = "breach.noFever"
+    case firewallStorm = "breach.firewallStorm"
+    case suddenDrain = "breach.suddenDrain"
+    case shortFuse = "breach.shortFuse"
 
     var id: String { rawValue }
 
     var label: String {
         switch self {
-        case .noFever:         return "No Fever"
-        case .doubleFirewalls: return "Double firewalls"
-        case .suddenDrain:     return "Sudden drain"
-        case .blitz:           return "Blitz"
+        case .noFever:       return "No Fever"
+        case .firewallStorm: return "Firewall storm"
+        case .suddenDrain:   return "Sudden drain"
+        case .shortFuse:     return "Short fuse"
         }
     }
 
     var detail: String {
         switch self {
-        case .noFever:         return "Fever never triggers: no relief, no ×2."
-        case .doubleFirewalls: return "Twice as many firewalls on the board."
-        case .suddenDrain:     return "Your RAM clock drains 40% faster."
-        case .blitz:           return "Daemons spawn faster from the very first second."
+        case .noFever:       return "The heat never builds, so Fever never comes."
+        case .firewallStorm: return "Up to three times as many firewalls, and they stay longer."
+        case .suddenDrain:   return "Your RAM drains 40% faster."
+        case .shortFuse:     return "Daemons turn into firewalls much sooner."
         }
     }
 
     var symbol: String {
         switch self {
-        case .noFever:         return "bolt.slash.fill"
-        case .doubleFirewalls: return "exclamationmark.triangle.fill"
-        case .suddenDrain:     return "hourglass.bottomhalf.filled"
-        case .blitz:           return "hare.fill"
+        case .noFever:       return "bolt.slash.fill"
+        case .firewallStorm: return "exclamationmark.triangle.fill"
+        case .suddenDrain:   return "hourglass.bottomhalf.filled"
+        case .shortFuse:     return "timer"
         }
     }
 
-    /// Credit bonus this modifier adds to the run multiplier when it's on.
+    /// What it adds to the Credit multiplier of the run.
     var creditBonus: Double {
         switch self {
-        case .noFever:         return 0.30
-        case .doubleFirewalls: return 0.30
-        case .suddenDrain:     return 0.40
-        case .blitz:           return 0.25
+        case .noFever, .suddenDrain:     return 0.50
+        case .firewallStorm, .shortFuse: return 0.40
         }
     }
 
-    /// Apply this modifier's tweak to an (endless) config.
-    func apply(to c: inout GameConfig) {
+    func apply(to c: inout BreachConfig) {
         switch self {
-        case .noFever:         c.feverEnabled = false
-        case .doubleFirewalls: c.firewallSpawnChance = min(0.40, c.firewallSpawnChance * 2)
-        case .suddenDrain:     c.ramDrainPerSecond *= 1.40
-        case .blitz:           c.baseSpawnInterval *= 0.70; c.minSpawnInterval *= 0.80
+        case .noFever:
+            c.heatPerLink = 0
+        case .firewallStorm:
+            c.firewallChance = 0.15
+            c.firewallPerLayer = 0.03
+            c.firewallMax = 0.36
+            c.firewallLife = 4.2
+        case .suddenDrain:
+            c.drain *= 1.4
+        case .shortFuse:
+            c.baseLife = 2.2
+            c.minLife = 1.05
         }
     }
 
     static func from(ids: [String]) -> [RunModifier] { ids.compactMap { RunModifier(rawValue: $0) } }
 
-    static func apply(_ mods: [RunModifier], to c: inout GameConfig) { for m in mods { m.apply(to: &c) } }
+    static func config(_ mods: [RunModifier]) -> BreachConfig {
+        var c = BreachConfig()
+        for mod in mods { mod.apply(to: &c) }
+        return c
+    }
 
     /// Credit multiplier for a set of enabled modifiers (1.0 = none).
     static func creditMultiplier(_ mods: [RunModifier]) -> Double {
-        1.0 + mods.reduce(0) { $0 + $1.creditBonus }
+        1 + mods.reduce(0) { $0 + $1.creditBonus }
     }
 }

@@ -19,7 +19,8 @@ Short, human-readable changelog (newest first).
   Everything you unlocked with the old campaign stays yours.
 - **Daily Hack is a Breach run now**, the same for everyone: same start of every layer, same exploits on offer, same deck.
   Every weekday has its own rule, from a sliding floor on Monday to lights out on Sunday. Your streak carries on.
-- Endless and Protocol play in that same world, with the rules you know.
+- **Modifiers for Breach**: four handicaps that make a run harder and pay more Credits. Breach also gets a leaderboard.
+- Endless is now called Classic. Classic and Protocol play in that same world, with the rules you know.
 - New menus, a new Codex, and a hands-on tutorial in Settings ▸ How to play.
 - A new app icon: a core split by your line, with its own dark and tinted versions.
 - Bug fixes: safer saves, an honest countdown and pause, correct points per tap, and tidier screens on iPhone SE and iPad.

@@ -42,7 +42,7 @@ final class GameStore {
         persist()
     }
 
-    // MARK: Endless run modifiers (harder run → more Credits)
+    // MARK: BREACH run modifiers (harder run → more Credits)
 
     var enabledModifiers: [RunModifier] { RunModifier.from(ids: save.enabledModifierIDs) }
     /// Credit multiplier from the currently-enabled modifiers (1.0 = none).
@@ -278,12 +278,10 @@ final class GameStore {
     func isHighScore(_ score: Int) -> Bool { save.isHighScore(score) }
 
     /// Record a finished session: pay credits once and update the leaderboard.
-    /// `creditMultiplier` (>1 with endless run modifiers) boosts the Credits only — the
-    /// raw `score` still goes to the leaderboard so the global board stays fair.
     /// Returns the credits awarded (for the game-over screen).
     @discardableResult
-    func recordSession(score: Int, on date: Date, creditMultiplier: Double = 1) -> Int {
-        let earned = Int((Double(salvaged(forScore: score)) * creditMultiplier).rounded())
+    func recordSession(score: Int, on date: Date) -> Int {
+        let earned = salvaged(forScore: score)
         save.cyberdeck.credits += earned
         save.insertScore(score, on: date)
         persist()
@@ -319,10 +317,11 @@ final class GameStore {
     }
 
     /// Record a finished BREACH run. Its scores run far higher than Endless, so they pay
-    /// on their own curve and stay off the Endless leaderboard. Returns Credits earned.
+    /// on their own curve and stay off the Endless leaderboard. Modifiers raise the Credits,
+    /// never the score. Returns Credits earned.
     @discardableResult
-    func recordBreach(score: Int, layer: Int) -> Int {
-        let earned = payBreach(score)
+    func recordBreach(score: Int, layer: Int, creditMultiplier: Double = 1) -> Int {
+        let earned = payBreach(score, multiplier: creditMultiplier)
         save.breachBestScore = max(save.breachBestScore, score)
         save.breachBestLayer = max(save.breachBestLayer, layer)
         persist()
@@ -330,9 +329,9 @@ final class GameStore {
     }
 
     /// Credits for a BREACH score, Salvage included.
-    private func payBreach(_ score: Int) -> Int {
+    private func payBreach(_ score: Int, multiplier: Double = 1) -> Int {
         let bonus = GameConfig().salvageBonusPerLevel * Double(save.cyberdeck.salvageLevel)
-        let earned = Int((BreachConfig().credits(forScore: score) * (1 + bonus)).rounded())
+        let earned = Int((BreachConfig().credits(forScore: score) * (1 + bonus) * multiplier).rounded())
         save.cyberdeck.credits += earned
         return earned
     }
