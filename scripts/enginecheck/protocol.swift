@@ -121,5 +121,10 @@ cut.stats.cuts += 1
 _ = cut.finishContract()
 check(clean.score == 625 && cut.score == 500, "points of the first job: \(clean.score) and \(cut.score)")
 
+// The start exploit of a finished Cyberdeck upgrade comes along.
+let started = BreachEngine(protocolRun: [], deck: BreachDeck(start: .buffer), seed: 1)
+check(started.exploits == [.buffer: 1] && started.ramMax == TakedownJob.baseConfig.ramBase + 5 && started.ram == started.ramMax,
+      "the start exploit is installed")
+
 print(failures == 0 ? "PASS protocol" : "FAILED protocol (\(failures))")
 exit(failures == 0 ? 0 : 1)
