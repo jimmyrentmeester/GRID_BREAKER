@@ -3,6 +3,12 @@
 Append-only record of completed runs (newest first). This file — not commit
 prefixes — is the sole record of what's done.
 
+## Run #131 — QUARANTINE no longer looks like Fever (2026-12-23)
+Maintainer: "Bij quarantine start ik en heb ik continu fever lijkt het".
+- **Cause**: this job has no Fever. The thin bar under RAM counted the spores, in the colour and shape of the Fever bar.
+- **Now**: twelve separate red blocks, one per spore, with "Infected: 8 of 12" above them. The third step of the briefing
+  points at the red bar. The rules are unchanged.
+
 ## Run #130 — Modifiers, leaderboard and achievements move to BREACH; Endless becomes Classic (2026-12-23)
 Second of three steps from the proposal about the other modes (D35). #129 is the Loadout, on its own branch.
 - **Run modifiers on BREACH** (D37): No Fever, Firewall storm, Sudden drain and the new Short fuse in place of Blitz.
