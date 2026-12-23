@@ -419,6 +419,21 @@ the first BREACH run shows the verb with a ghost finger, the lessons are in Sett
   lower, to the old one. It has to be made in App Store Connect before the release; until then reports fail silently.
 - It does not count toward the BREACH best: other deck, other rules.
 
+## D38 — Protocol is a run of campaign jobs (replaces the tap Protocol)
+**2026-12-23.** The tap Protocol gave orders in a game that is no longer the main one. The campaign has sixteen jobs that are
+each played for half a minute and then done. In a row, with a draft in between, they make the run that BREACH itself is not:
+a different question every layer.
+- **HALCYON is always in**, the rest joins when beaten in the campaign, so the harder ones have had their
+  briefing and the campaign has a reward that lasts. HALCYON's are explained on the start page and in the draft.
+- **Shorter jobs**: 45% of the campaign goal (bosses 42%), growing 13% a layer for damage and 5% for things you count, because
+  exploits do not carry packets. Pace and pieces go up one BREACH layer per job.
+- **Bosses gain defences**, none for the first and one more for each next. A beaten boss gives its weapon for the rest of the run.
+- **Points per job, not per hit**: 500 for the first, 100 more for each next, double for a boss, a quarter extra without a cut.
+  The rules make damage incomparable (a lock counts to eight), and this way no job is worth stalling in.
+- **The next job is drawn before the draft**, so picking an exploit is a choice for something.
+- **Bots**: casual about 70 to 85 seconds and 4 or 5 layers, good about 205 to 225 seconds and 15 or 16.
+- **No leaderboard**: what is in the pool depends on campaign progress. Three achievements count (Fever twice, ghost charge).
+
 ## D37 — Run modifiers belong to BREACH, Endless is Classic
 **2026-12-23.** The main mode had no handicaps, no leaderboard and hardly an achievement; the old one had all three.
 - **Four modifiers, tuned with bots** (`scripts/breach/modifiers-sim.mjs`). Each cuts a run by a fifth to almost half. The bonus

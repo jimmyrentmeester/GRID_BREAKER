@@ -115,10 +115,10 @@ struct MusicScore: Sendable, Equatable {
 
     /// BREACH: every layer the next track, the Warden always his own. Depth sets the floor, a
     /// long line and a hot meter lift it, Fever opens everything. The draft already belongs
-    /// to the layer after it, so the new track is in before the drums return.
+    /// to the layer after it, so the new track is in before the drums return. PROTOCOL does the same.
     static func breach(_ run: BreachSnapshot, _ playlist: MusicPlaylist = MusicPlaylist()) -> MusicScore {
         let cycle = (run.layer - 1) / 4, step = (run.layer - 1) % 4
-        if let job = run.job { return takedown(run, job, playlist) }
+        if let job = run.job, run.contract == nil { return takedown(run, job, playlist) }
         let every = bossEvery
         let layer = run.phase == .draft ? run.layer + 1 : run.layer
         let boss = run.phase == .draft ? layer % every == 0 : run.isBoss

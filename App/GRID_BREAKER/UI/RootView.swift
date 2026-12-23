@@ -9,9 +9,11 @@ struct RootView: View {
     @State private var guidedTour: GuidedStep = .none   // meta-loop guided shop tour
     /// The day the daily page was opened on.
     @State private var day = DailyHack()
+    /// The PROTOCOL run on its page, so the job shown there is the one that opens it.
+    @State private var protocolSeed: UInt64 = 1
     @State private var showBoot = true            // animated boot splash on cold launch
 
-    private enum Screen { case menu, breach, modifiers, endless, dailySetup, daily, protocolMode, campaign, cyberdeck, cosmetics, scores, tutorial, codex, settings }
+    private enum Screen { case menu, breach, modifiers, endless, dailySetup, daily, protocolSetup, protocolRun, campaign, cyberdeck, cosmetics, scores, tutorial, codex, settings }
     /// The guided onboarding tour through the shops (Phase C): buy → equip → done.
     private enum GuidedStep { case none, cyberdeck, cosmetics }
 
@@ -24,7 +26,7 @@ struct RootView: View {
     /// These screens bring their own stage, so the menu's one stops.
     private var isPlaying: Bool {
         switch screen {
-        case .breach, .tutorial, .endless, .daily, .protocolMode, .campaign, .cosmetics: return true
+        case .breach, .tutorial, .endless, .daily, .protocolRun, .campaign, .cosmetics: return true
         default: return false
         }
     }
@@ -81,7 +83,7 @@ struct RootView: View {
                     let isBest = run.score > store.breachBestScore
                     let pays = store.runCreditMultiplier
                     let earned = store.recordBreach(score: run.score, layer: run.layer, creditMultiplier: pays)
-                    GameCenterService.shared.reportRunEnd(run, daily: false)
+                    GameCenterService.shared.reportRunEnd(run, board: .breach)
                     let unlocked = PrestigeUnlocks.sync(store: store), best = store.breachBestLayer
                     if !unlocked.isEmpty { AudioEngine.shared.play(.record) }
                     return BreachOutcome(creditsEarned: earned, isBest: isBest, best: store.breachBestScore, unlocked: unlocked,
@@ -116,7 +118,7 @@ struct RootView: View {
                            onExit: { screen = .menu },
                            onEquip: { $0.equip(in: store) }) { run in
                     let result = store.recordDaily(score: run.score, on: day)
-                    GameCenterService.shared.reportRunEnd(run, daily: true)
+                    GameCenterService.shared.reportRunEnd(run, board: .daily)
                     let unlocked = PrestigeUnlocks.sync(store: store)
                     if !unlocked.isEmpty { AudioEngine.shared.play(.record) }
                     return BreachOutcome(
@@ -126,16 +128,21 @@ struct RootView: View {
                                              streak: result.streak, link: GameStore.shareURL))
                 }
                 .transition(.opacity)
-            case .protocolMode:
-                // PROTOCOL — objective-driven challenge mode (replaces Flow). Pays Credits
-                // but keeps its score off the Endless leaderboard (own character).
-                GameView(deck: store.cyberdeck, protocolMode: true,
-                         onExit: { screen = .menu },
-                         recordSession: { score, _, _ in
-                             let earned = store.recordProtocolRun(score: score)
-                             return SessionOutcome(creditsEarned: earned, isHighScore: false)
-                         })
-                    .transition(.opacity)
+            case .protocolSetup:
+                ProtocolView(cleared: store.clearedJobs, seed: protocolSeed, best: store.protocolBestScore, layer: store.protocolBestLayer,
+                             onPlay: { tap(); screen = .protocolRun },
+                             onBack: { screen = .menu }).playColumn().transition(.opacity)
+            case .protocolRun:
+                BreachView(protocolRun: store.clearedJobs, deck: store.cyberdeck, seed: protocolSeed,
+                           known: store.breachSeenKinds, onMeet: { store.meetBreachKind($0) },
+                           taught: store.campaign.taught, onTeach: { store.teach($0) },
+                           onExit: { screen = .menu }) { run in
+                    let isBest = run.score > store.protocolBestScore
+                    let earned = store.recordProtocol(score: run.score, layer: run.layer)
+                    GameCenterService.shared.reportRunEnd(run, board: nil)
+                    return BreachOutcome(creditsEarned: earned, isBest: isBest, best: store.protocolBestScore)
+                }
+                .transition(.opacity)
             case .campaign:
                 CampaignView(store: store, onBack: { screen = .menu }).transition(.opacity)
             case .cyberdeck:
@@ -153,6 +160,8 @@ struct RootView: View {
                                breachLayer: store.breachBestLayer,
                                scores: store.highScores,
                                dailyBest: store.dailyBest(forDay: DailyHack().key),
+                               protocolBest: store.protocolBestScore,
+                               protocolLayer: store.protocolBestLayer,
                                campaignProgress: store.campaignProgress,
                                campaignTotal: TakedownJob.all.count,
                                onBack: { screen = .menu }).playColumn().transition(.opacity)
@@ -278,8 +287,8 @@ struct RootView: View {
             HStack(spacing: 10) {
                 MenuTile(label: "Daily hack", detail: streak > 0 ? "\(streak) day\(streak == 1 ? "" : "s")" : "Today",
                          systemImage: "calendar", color: NeonTheme.magenta) { tap(); day = today; screen = .dailySetup }
-                MenuTile(label: "Protocol", detail: "Orders",
-                         systemImage: "scope", color: NeonTheme.magenta) { tap(); screen = .protocolMode }
+                MenuTile(label: "Protocol", detail: store.protocolBestScore > 0 ? store.protocolBestScore.formatted() : "Job run",
+                         systemImage: "scope", color: NeonTheme.magenta) { tap(); protocolSeed = .random(in: .min ... .max); screen = .protocolSetup }
             }
             HStack(spacing: 10) {
                 MenuTile(label: "Cyberdeck", detail: "Upgrade", systemImage: "cpu.fill",
