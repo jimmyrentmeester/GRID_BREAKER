@@ -16,6 +16,16 @@ Maintainer: weigh all other modes, do they still fit or can they be better? From
   the daily page on all seven days on an iPhone 17 and an iPhone SE.
   Not checked: a run on screen, pause, draft and recap, the shortened page on the SE, and feel on a real iPhone.
 
+## Run #126 — The core moves to the music (2026-12-23)
+Maintainer: it would be nice if the core pulsed a little with the music.
+- **`beats.json`** holds every kick and snare of the four tracks, written by the script that plays them (`music.py --beats`).
+  `LoopPulse` turns them into a pulse, `LoopMixer` publishes its position, and `AudioEngine.beat` works out how hard the music hits at the ear (including the delay of Bluetooth headphones).
+- **On screen** the core grows at most 5% and its light swells: in BREACH, on every TAKEDOWN target and boss, in the tap modes and
+  on the main menu. No drums yet: a soft pulse on the bare tempo. Slow motion slows it too. No music, no pulse.
+- A hit still moves it more than a beat, the ring around it stays still, and no rule reads it. Reduce Motion keeps only the light.
+- First try: measuring the low end of the loops. On the real files the peak came 65 to 135 ms after the kick, so it was dropped.
+- New cases in the `music` check. Not checked: how strong it feels, and the timing on an iPhone.
+
 ## Run #125 — TAKEDOWN: a new campaign, in the app (2026-12-22)
 Maintainer on the web version: "Leuke toevoeging", and later that the whole campaign may be redone like this, as long as
 bosses and mechanics are explained well.
