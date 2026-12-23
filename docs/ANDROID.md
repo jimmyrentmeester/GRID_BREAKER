@@ -1,6 +1,6 @@
 # The Android app
 
-The whole of version 2.0 as a native Kotlin app (Android 8 and up), for friends. Why it is built this way: D35.
+The whole of version 2.0 as a native Kotlin app (Android 8 and up), for friends. Why it is built this way: D38.
 
 | Folder | What | Comes from |
 |---|---|---|

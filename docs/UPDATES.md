@@ -9,7 +9,7 @@ Short, human-readable changelog (newest first).
 - Every kind of daemon has its own shape, movement and way of breaking, and is introduced the first time you meet it.
 - **A new outrun synth soundtrack that plays along**, with a fat, swinging bass and heavy drums. Longer lines and deeper layers bring in more of the music, Fever opens
   everything, bosses have their own track, and slow motion slows the music too. The four tracks take turns; shuffle them or
-  switch them on and off in Settings.
+  switch them on and off in Settings. The core pulses along with the beat.
 - **New sound effects**, lasers, synth toms and gated drums, played on the same synths as the music. They come from their
   place on the board, and the Warden gets an entrance.
 - Listening to your own music or a podcast? The soundtrack steps aside, the effects stay.
@@ -17,7 +17,10 @@ Short, human-readable changelog (newest first).
 - **A new campaign: Takedown.** Four megacorps, each with three jobs and a boss. Every job plays by its own rule and
   takes away one of the boss's defences. Keep an exploit from every job, and a weapon from every boss you beat.
   Everything you unlocked with the old campaign stays yours.
-- Endless, Daily Hack and Protocol play in that same world, with the rules you know.
+- **Daily Hack is a Breach run now**, the same for everyone: same start of every layer, same exploits on offer, same deck.
+  Every weekday has its own rule, from a sliding floor on Monday to lights out on Sunday. Your streak carries on.
+- **Modifiers for Breach**: four handicaps that make a run harder and pay more Credits. Breach also gets a leaderboard.
+- Endless is now called Classic. Classic and Protocol play in that same world, with the rules you know.
 - New menus, a new Codex, and a hands-on tutorial in Settings ▸ How to play.
 - A new app icon: a core split by your line, with its own dark and tinted versions.
 - Bug fixes: safer saves, an honest countdown and pause, correct points per tap, and tidier screens on iPhone SE and iPad.

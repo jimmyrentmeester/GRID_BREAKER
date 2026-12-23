@@ -54,7 +54,7 @@ struct BreachDetonation: Sendable, Equatable {
     var refill: Double
     /// What it took off the core. The damage in a run; in the campaign the rule decides.
     var gain = 0
-    /// A word from the campaign rule, such as TOO SHORT.
+    /// A word from the rule in play, such as TOO SHORT.
     var note = ""
     var good = true
 
@@ -116,9 +116,14 @@ struct BreachSnapshot: Sendable, Equatable {
     var exploits: [BreachExploit: Int]
     var ghostCharges: Int
     var stats: BreachStats
-    /// Campaign only: the rule in play and everything it keeps track of.
+    /// The rule in play and everything it keeps track of: a campaign job, or the rule of the day.
     var rule: JobRule?
+    /// Daily only.
+    var twist: DailyTwist?
     var isSlowed = false
+
+    /// The campaign job being played; nil in a run, also when the daily borrows a rule from one.
+    var job: TakedownJob? { twist == nil ? rule?.job : nil }
 
     var ramFraction: Double { max(0, min(1, ram / ramMax)) }
     var coreFraction: Double { coreMax > 0 ? Double(core) / Double(coreMax) : 0 }
@@ -131,7 +136,7 @@ struct BreachSnapshot: Sendable, Equatable {
     var carriesPacket: Bool { chain.first.flatMap(node(at:))?.kind == .packet }
 }
 
-/// The campaign adds its rules in TakedownRules.swift, which is why nothing here is private.
+/// The campaign adds its rules in TakedownRules.swift and the daily in DailyRules.swift, which is why nothing here is private.
 /// Views never hold an engine: they get a snapshot.
 struct BreachEngine: Sendable {
     var config: BreachConfig
@@ -171,8 +176,11 @@ struct BreachEngine: Sendable {
     var deckGhosts: Int
     var rebootUsed = false
     var overkill = 0
-    /// Campaign only.
+    /// A campaign job, or the moving parts of the daily rule.
     var rule: JobRule?
+    /// Daily only: the date as a number, and its rule.
+    var day: UInt64?
+    var twist: DailyTwist?
     /// Extra daemons this one blast arcs to (HYDRA FANG).
     var bonusArcs = 0
 
@@ -189,7 +197,9 @@ struct BreachEngine: Sendable {
     // MARK: Derived
 
     func level(_ exploit: BreachExploit) -> Int { exploits[exploit] ?? 0 }
-    var isBoss: Bool { rule?.job.isBoss ?? (layer % config.bossEvery == 0) }
+    /// The campaign job being played, nil in every kind of run.
+    var job: TakedownJob? { twist == nil ? rule?.job : nil }
+    var isBoss: Bool { job?.isBoss ?? (layer % config.bossEvery == 0) }
     var cellCount: Int { columns * columns }
     var feverMax: Double { config.feverTime + deck.feverBonus }
 
@@ -213,7 +223,7 @@ struct BreachEngine: Sendable {
             circuitMin: circuitMin, sweeps: sweeps, sweepWarn: config.sweepWarn,
             sweepLive: config.sweepLive, clutchOpen: isClutch(line), holding: holding, draft: draft,
             exploits: exploits, ghostCharges: layerGhosts + deckGhosts, stats: stats,
-            rule: rule, isSlowed: isSlowed)
+            rule: rule, twist: twist, isSlowed: isSlowed)
     }
 
     func index(of id: Int) -> Int? { nodes.firstIndex { $0.id == id } }
@@ -258,6 +268,7 @@ struct BreachEngine: Sendable {
 
     mutating func enterLayer() {
         layer += 1
+        if let day { rng = SeededRNG(seed: DailyHack.layerSeed(day, layer)) }
         columns = layer >= config.gridGrowLayer ? 5 : 4
         coreMax = Int((config.coreBase * power(config.coreGrowth, layer - 1)
                        * (isBoss ? config.bossFactor : 1)).rounded())
@@ -274,11 +285,14 @@ struct BreachEngine: Sendable {
         layerGhosts = level(.ghost)
         phase = .play
         phaseTimer = 0
+        setUpTwist()
     }
 
     mutating func rollDraft() -> [BreachExploit] {
+        if let day { return dailyDraft(day) }
         var pool = BreachExploit.allCases.filter {
             level($0) < $0.maxLevel && !($0 == .reboot && rebootUsed)
+                && !($0 == .surge && config.heatPerLink == 0)     // a run without Fever
         }
         var picks: [BreachExploit] = []
         while picks.count < 3 && !pool.isEmpty {
@@ -311,7 +325,7 @@ struct BreachEngine: Sendable {
         if phase == .breach {
             phaseTimer += dt
             guard phaseTimer >= config.breachTime else { return [] }
-            if rule != nil {
+            if job != nil {
                 phase = .won
                 return [.job(.won)]
             }
@@ -408,8 +422,8 @@ struct BreachEngine: Sendable {
             let wall = min(config.firewallMax,
                            config.firewallChance + config.firewallPerLayer * Double(layer - 1))
             let cache = config.cacheChance * Double(1 + level(.honeypot))
-            let armored = layer >= 2 ? config.armoredChance : 0
-            let worm = layer >= 3 ? config.wormChance : 0
+            let armored = layer >= config.armoredFrom ? config.armoredChance : 0
+            let worm = layer >= config.wormFrom ? config.wormChance : 0
             if roll < wall { kind = .firewall }
             else if roll < wall + cache { kind = .cache }
             else if roll < wall + cache + armored { kind = .armored }
@@ -633,7 +647,7 @@ struct BreachEngine: Sendable {
     }
 
     mutating func resolve(circuit: Bool, _ events: inout [BreachEvent]) {
-        if rule == nil { detonate(circuit: circuit, &events) } else { ruleResolve(circuit: circuit, &events) }
+        if job == nil { detonate(circuit: circuit, &events) } else { ruleResolve(circuit: circuit, &events) }
     }
 
     mutating func detonate(circuit: Bool, _ events: inout [BreachEvent]) {
@@ -653,10 +667,12 @@ struct BreachEngine: Sendable {
 
         let sum = (hit + arcs).reduce(0) { $0 + config.points($1.kind) } + burned.count * 10
         let clutch = isClutch(hit)
+        let twisted = twistBonus(hit, clutch: clutch)
         let mult = multiplier(links: count)
             * (fever > 0 ? config.feverMult : 1)
             * (circuit ? config.circuitMult + 0.5 * Double(level(.circuit)) : 1)
             * (clutch ? config.clutchMult : 1)
+            * twisted.factor
         let damage = Int((Double(sum) * mult).rounded())
         score += damage
         core -= damage
@@ -681,7 +697,7 @@ struct BreachEngine: Sendable {
         events.append(.detonated(BreachDetonation(
             cells: hit.map(\.cell), kinds: hit.map(\.kind), arcs: arcs.map(\.cell),
             burned: burned.map(\.cell), damage: damage, circuit: circuit, clutch: clutch,
-            refill: refill, gain: damage)))
+            refill: refill, gain: damage, note: twisted.note)))
 
         if core <= 0 {
             overkill = -core

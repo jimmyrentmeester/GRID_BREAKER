@@ -32,7 +32,7 @@ Highest-leverage rules for this game:
 Solo hobby project, ~€0 budget. The brief's €5k/sprint, €25k cap, 2-person team,
 ads/IAP and backend-proxy are **aspirational padding** — ignore unless explicitly
 revisited. iOS-first SwiftUI (chosen over the brief's Compose Multiplatform to match
-the maintainer's Swift skillset). Android is a separate native app for friends (`Android/`, D35).
+the maintainer's Swift skillset). Android is a separate native app for friends (`Android/`, D38).
 
 ## Structure
 ```
@@ -40,9 +40,9 @@ App/GRID_BREAKER.xcodeproj      hand-authored pbxproj (objectVersion 56, GB… i
 App/GRID_BREAKER/
   GridBreakerApp.swift          @main entry
   Core/                         shared, platform-agnostic spec (reusable)
-    Models/  NodeType, GridNode, Cyberdeck, GameConfig (tap modes); BreachConfig, BreachTraining; Takedown (campaign)
+    Models/  NodeType, GridNode, Cyberdeck, GameConfig (tap modes); BreachConfig, BreachTraining; Takedown (campaign); DailyHack
     Engine/  GridEngine (tap modes), BreachEngine (BREACH) — the authorities; BreachTempo (slow motion),
-             TakedownRules (the campaign's sixteen rules)
+             TakedownRules (the campaign's sixteen rules), DailyRules (the rule of the day)
   UI/                           SwiftUI shell (not reusable)
     NeonTheme.swift             palettes + colour tokens
     Kit/NeonKit.swift           shared parts of every screen: panels, headers, buttons

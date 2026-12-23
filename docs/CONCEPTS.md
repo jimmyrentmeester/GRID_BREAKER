@@ -31,7 +31,23 @@ BREACH with a goal per level. Design in `docs/TAKEDOWN.md`, numbers in `Core/Mod
 - **Loot**: one exploit of three for the first clear, only used in that corp. **Weapon**: from a beaten boss, one goes along.
 - **Full alert**: a beaten boss with every defence back. **Par**: seconds for the third star.
 
-## The tap modes (Endless, Daily, Protocol)
+## DAILY HACK
+One BREACH run a day, the same for everyone. Rules in `Core/Models/DailyHack.swift`, reasons in D35.
+- **Seeds**: every layer and every draft has its own, from the date. The deck is `BreachDeck.daily`.
+- **Weekday rules**: Monday SLIDING FLOOR (rows slide, held rows stand still), Tuesday GOLD RUSH (28% caches, shorter
+  lives), Wednesday SEARCHLIGHTS (light cuts a resting fingertip, lit daemons count double), Thursday WORM SWARM (45%
+  worms), Friday COLD SNAP (hold still in a freeze for double), Saturday TRIPWIRES (lanes aim at your line, a clutch pays
+  2.5 times), Sunday LIGHTS OUT (you see only what is near your line, plus a pulse).
+- **Bots**: a casual player lasts 69 to 109 seconds on a weekday rule, a good one 133 to 190 (72 and 126 without a rule).
+
+## Run modifiers (BREACH)
+Optional handicaps, chosen on their own page and kept between runs. They multiply Credits, not score, and stack to ×2.80.
+- **No Fever** (+50%): the heat never builds. **Sudden drain** (+50%): RAM drains 40% faster.
+- **Firewall storm** (+40%): up to three times as many firewalls, which stay longer. **Short fuse** (+40%): daemons corrupt
+  after 2.2 s instead of the usual time, and sooner in deeper layers.
+
+## The tap modes (Classic and Protocol)
+Classic is the former Endless; the code still calls it that.
 The sections below describe these.
 
 ## Core loop (~60–120 s sessions)

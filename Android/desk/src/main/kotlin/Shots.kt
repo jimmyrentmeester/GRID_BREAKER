@@ -223,4 +223,19 @@ fun takeShots(repo: String, folder: String, only: String?) {
         pass(60.0, 0.1)
         shot("lost")
     }
+    shoot("quarantine", Screen.campaign) {
+        pass(0.8)
+        tap(180, 330)
+        pass(0.8)
+        tap(180, 458)
+        pass(2.5)
+        shot("briefing")
+        tap(190, 725)
+        pass(3.0)
+        shot("start")
+        pass(2.0)
+        shot("few")
+        pass(3.5)
+        shot("many")
+    }
 }

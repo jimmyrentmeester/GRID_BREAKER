@@ -11,21 +11,23 @@ import UIKit
 /// Leaderboards. `endless` is classic (all-time); `daily` should be created as a
 /// recurring leaderboard (daily reset) so it mirrors the in-game daily challenge.
 enum GCLeaderboard: String {
+    case breach  = "nl.gridbreaker.lb.breach"
     case endless = "nl.gridbreaker.lb.endless"
-    case daily   = "nl.gridbreaker.lb.daily"
+    /// Not the board of v1.3 (`nl.gridbreaker.lb.daily`): those are tap scores, far lower than these.
+    case daily   = "nl.gridbreaker.lb.dailybreach"
 }
 
 /// Achievements. All earnable through normal play — never purchasable (see
 /// docs/MONETIZATION.md: real money must not touch the gameplay economy).
 enum GCAchievement: String, CaseIterable {
-    // Run achievements (endless / daily / campaign — never Flow).
+    // Run achievements: 1, 2, 4 and 6 also in BREACH and the daily, the others in the tap modes.
     case firstFever   = "nl.gridbreaker.ach.firstfever"    // trigger Fever Mode once
     case feverLoop    = "nl.gridbreaker.ach.feverloop"     // 3 fevers in one run
     case cleanStreak  = "nl.gridbreaker.ach.streak25"      // clean streak of 25
     case failsafe     = "nl.gridbreaker.ach.failsafe"      // shield absorbs a mistake
     case toolbelt     = "nl.gridbreaker.ach.toolbelt"      // collect a power-up
-    case gridExpanded = "nl.gridbreaker.ach.grid4x4"       // unlock the 4×4 grid
-    // Score landmarks (endless / daily only — campaign targets are hand-tuned).
+    case gridExpanded = "nl.gridbreaker.ach.grid4x4"       // unlock the bigger grid (4×4, in BREACH 5×5)
+    // Score landmarks (endless only).
     case score100     = "nl.gridbreaker.ach.score100"
     case score250     = "nl.gridbreaker.ach.score250"
     case score500     = "nl.gridbreaker.ach.score500"
@@ -38,7 +40,7 @@ enum GCAchievement: String, CaseIterable {
 
 /// Which ruleset a finished run was played under (for routing reports).
 enum GCRunMode {
-    case endless, daily, campaign, protocolMode
+    case endless, campaign, protocolMode
 }
 
 // MARK: - Diagnostics
@@ -110,7 +112,7 @@ final class GameCenterService {
     /// No-op in Release (the body is Debug-only).
     func verifyLeaderboards() {
         #if DEBUG
-        let ids = [GCLeaderboard.endless.rawValue, GCLeaderboard.daily.rawValue]
+        let ids = [GCLeaderboard.breach, .endless, .daily].map(\.rawValue)
         Task {
             do {
                 let boards = try await GKLeaderboard.loadLeaderboards(IDs: ids)
@@ -168,8 +170,9 @@ final class GameCenterService {
     /// player's *highest* score per board, so re-submitting an already-present score is
     /// harmless. `dailyBest` should already be 0 unless it belongs to today's recurring
     /// period (GameStore filters it), so it's only pushed when still relevant.
-    func submitBacklog(endlessBest: Int, dailyBest: Int) {
+    func submitBacklog(breachBest: Int, endlessBest: Int, dailyBest: Int) {
         guard isAuthenticated else { return }
+        if breachBest > 0 { gcLog("Backlog breach best \(breachBest)"); submit(score: breachBest, to: .breach) }
         if endlessBest > 0 { gcLog("Backlog endless best \(endlessBest)"); submit(score: endlessBest, to: .endless) }
         if dailyBest > 0 { gcLog("Backlog daily best \(dailyBest)"); submit(score: dailyBest, to: .daily) }
     }
@@ -193,7 +196,6 @@ final class GameCenterService {
     func reportRunEnd(_ s: SessionSnapshot, mode: GCRunMode) {
         switch mode {
         case .endless: submit(score: s.score, to: .endless)
-        case .daily:   submit(score: s.score, to: .daily)
         case .campaign, .protocolMode: break    // campaign/PROTOCOL rank ≠ comparable score
         }
         // Run achievements still earn in PROTOCOL (it's a real challenge run).
@@ -201,11 +203,20 @@ final class GameCenterService {
         if s.feversTriggered >= 3 { report(.feverLoop) }
         if s.bestCleanStreak >= 25 { report(.cleanStreak) }
         if s.gridSize == .fourByFour { report(.gridExpanded) }
-        if mode != .campaign && mode != .protocolMode {   // score landmarks: endless/daily only
+        if mode != .campaign && mode != .protocolMode {   // score landmarks: endless only
             if s.score >= 100 { report(.score100) }
             if s.score >= 250 { report(.score250) }
             if s.score >= 500 { report(.score500) }
         }
+    }
+
+    /// The same for a BREACH run, daily or not. A mistake caught by a ghost charge is
+    /// reported when it happens, like the shield in the tap modes.
+    func reportRunEnd(_ s: BreachSnapshot, daily: Bool) {
+        submit(score: s.score, to: daily ? .daily : .breach)
+        if s.stats.fevers >= 1 { report(.firstFever) }
+        if s.stats.fevers >= 3 { report(.feverLoop) }
+        if s.columns > 4 { report(.gridExpanded) }
     }
 
     /// Sync meta achievements from persisted progress. Idempotent — call on

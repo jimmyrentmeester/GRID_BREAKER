@@ -140,7 +140,9 @@ struct BreachConfig: Sendable {
     var firewallMax = 0.15
     var cacheChance = 0.05
     var armoredChance = 0.16
+    var armoredFrom = 2
     var wormChance = 0.10
+    var wormFrom = 3
     var wormHop = 0.8
     var cooldown = 0.32
 

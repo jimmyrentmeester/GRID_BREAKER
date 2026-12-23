@@ -406,6 +406,30 @@ the first BREACH run shows the verb with a ghost finger, the lessons are in Sett
 - **One engine.** The rules hook into `BreachEngine` instead of forking it, so a feel fix reaches both modes. BREACH
   itself is unchanged: its recorded games still replay exactly.
 
+## D35 — The daily hack is a BREACH run (replaces the daily of D20)
+**2026-12-23.** The maintainer asked which of the other modes still fit, and chose to start with the daily.
+- **Same run means same run.** One random stream for spawns and drafts drifted apart as soon as two players played
+  differently. Now every layer and every draft has its own seed from the date, so what you did never changes what comes.
+  Within a layer the board still answers to your play.
+- **A standard deck** (`BreachDeck.daily`), or bought upgrades would decide the score. It still pays Credits.
+- **A rule per weekday**, so there is a reason to come back tomorrow. Five borrow the moving parts of a Takedown job,
+  which also gives them an example to show; two only change what spawns.
+- **As many tries as you like**, the best one counts. The streak and its cosmetic work as before.
+- **A new leaderboard id** (`nl.gridbreaker.lb.dailybreach`): v1.3 still reports tap scores, which are far
+  lower, to the old one. It has to be made in App Store Connect before the release; until then reports fail silently.
+- It does not count toward the BREACH best: other deck, other rules.
+
+## D37 — Run modifiers belong to BREACH, Endless is Classic
+**2026-12-23.** The main mode had no handicaps, no leaderboard and hardly an achievement; the old one had all three.
+- **Four modifiers, tuned with bots** (`scripts/breach/modifiers-sim.mjs`). Each cuts a run by a fifth to almost half. The bonus
+  (+40% or +50%) puts Credits per run within about 15% of a plain run, and a run is shorter, so they pay more per minute.
+- **Blitz is gone.** Faster spawns give BREACH more to link, which makes it easier. Short fuse (daemons corrupt sooner) asks for
+  the same haste. Double firewalls was too mild and became Firewall storm.
+- **Score untouched**, so one leaderboard is fair: a modifier only makes a high score harder.
+- **New ids in the save** (`breach.…`). A switch left on in the tap mode must not make someone's next BREACH run harder unasked.
+- **Not in the daily**, which has to be the same for everyone.
+- **Classic keeps its rules, scores and leaderboard id**, and loses only the modifiers.
+
 ## D33 — The soundtrack is an instrument the game plays (amends D12, replaces the set of D24)
 **2026-12-22.** The maintainer asked for more modern effects, and music that moves with level and intensity.
 - **Made in code, not with Gemini.** A generated track is one finished mix; the documentation mentions no
@@ -417,6 +441,8 @@ the first BREACH run shows the verb with a ghost finger, the lessons are in Sett
   Tracks used to follow depth, so a short run only ever heard Skyline; since #124 they take turns (`MusicPlaylist`).
 - **One mixer, one position** (`LoopMixer`, an `AVAudioSourceNode`) instead of a player node per layer:
   layers cannot drift, a track changes on the bar line, and slow motion bends the music itself.
+- **The core's pulse comes from the drum score** (#126), at the mixer's own position. So it is exactly on the kick and follows
+  track changes and slow motion, without a second clock that could drift. Measuring the audio instead was too late and too smeared.
 - **MP3 with a margin**: files repeat past both ends, so decoder delay never makes a gap.
 - Tracks are decoded when needed (about 29 MB in memory each), effects at launch, both off the main thread.
 - **Style: outrun** (same day). The first set leaned on trance: glassy plucks, major-leaning chords. The maintainer
@@ -426,7 +452,7 @@ the first BREACH run shows the verb with a ghost finger, the lessons are in Sett
 - **Own music wins** (same day). The session mixes with other apps, so two songs could play at once. While another app
   plays, ours is silent, and Settings says so (the maintainer took it for a bug with YouTube open). The three takes of a frequent effect are played in turn, not at random: never the same twice.
 
-## D35 — Android is a native Kotlin app, fed by the same files
+## D38 — Android is a native Kotlin app, fed by the same files
 - **Why not Skip** (the June port in `GridBreakerSkip/`): it has no Metal and only part of Canvas, and 2.0 is a Metal game.
   Why not one shared engine: the iPhone app is finished and stays as it is.
 - **Core** is `Core/` rewritten line by line, and proven by replaying the same recorded games. A rule changes in Swift

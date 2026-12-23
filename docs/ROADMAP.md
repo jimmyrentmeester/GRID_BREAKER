@@ -8,10 +8,12 @@ New flagship mode, Metal world, all screens and the tutorial in one style (Runs 
 Version is 2.0 (the 1.3.3 train is closed, so its builds are refused by App Store Connect).
 The campaign is TAKEDOWN (Run #125, `docs/TAKEDOWN.md`): sixteen jobs with a rule of their own, four bosses.
 Next: TestFlight build from the branch, feel pass on a real iPhone, balance, store screenshots, release.
-Later ideas: a Game Center leaderboard for BREACH, a daily BREACH seed.
+The other modes move to BREACH in three steps (D35): 1. Daily hack (Run #128, in main), 2. run modifiers, leaderboard and
+achievements to BREACH and Endless as a smaller "Classic" (Run #130, D37, built), 3. Protocol as a run of Takedown jobs.
+Before the release: create the leaderboards `nl.gridbreaker.lb.breach` (classic) and `nl.gridbreaker.lb.dailybreach` (recurring, daily) in App Store Connect.
 
 ## ⏳ Android for friends (2026-12-22)
-The whole of 2.0 as an APK (Run #126, D35, `docs/ANDROID.md`). Next: a first real phone, then what that turns up.
+The whole of 2.0 as an APK (Run #131, D38, `docs/ANDROID.md`). Next: a first real phone, then what that turns up.
 Later ideas: Google Play, online scores.
 
 ## ⏳ v1.3.3 — ASO-ronde (2026-10-04)

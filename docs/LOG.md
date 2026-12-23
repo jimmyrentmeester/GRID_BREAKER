@@ -3,9 +3,9 @@
 Append-only record of completed runs (newest first). This file — not commit
 prefixes — is the sole record of what's done.
 
-## Run #126 — Android: the whole of 2.0 as an app for friends (2026-12-22)
+## Run #131 — Android: the whole of 2.0 as an app for friends (2026-12-23)
 Maintainer: make an APK that friends with an Android phone can play, do all that it needs and test it well.
-- **`Android/`** (D35, `docs/ANDROID.md`): BREACH, TAKEDOWN, the tap modes, shops, tutorial, music and effects. Not there:
+- **`Android/`** (D38, `docs/ANDROID.md`): BREACH, TAKEDOWN, the tap modes, shops, tutorial, music and effects. Not there:
   Game Center, the choice of app icon.
 - **Rules**: 3 BREACH recordings, 36 TAKEDOWN games, 16 examples and the tutorial replay exactly.
 - **Picture**: the Metal shaders in GLSL, on their own thread. A phone that cannot keep up gets a softer picture first. The
@@ -15,6 +15,48 @@ Maintainer: make an APK that friends with an Android phone can play, do all that
   by force and then touches it two thousand times at random, on emulators with Android 8, 11, 14 and 16.
 - An old software driver (SwiftShader 4) shows some colours of the core wrong; the exact one (ANGLE) shows them right.
 - Not checked: a real phone. So not how it feels, sounds and vibrates, nor how smooth it is on a cheap one.
+- QUARANTINE's thin bar shows its spores as twelve red blocks with a count above them, as on the iPhone: it looked like Fever.
+- Based on 2.0 as it was before #126 to #130. The pulse of the core, the BREACH daily, modifiers on BREACH and the name
+  Classic are not on Android yet.
+
+## Run #130 — Modifiers, leaderboard and achievements move to BREACH; Endless becomes Classic (2026-12-23)
+Second of three steps from the proposal about the other modes (D35). #129 is the Loadout, on its own branch.
+- **Run modifiers on BREACH** (D37): No Fever, Firewall storm, Sudden drain and the new Short fuse in place of Blitz.
+  They raise the Credits, never the score. No Fever takes Surge out of the draft, where it would do nothing.
+- **A leaderboard for BREACH** (`nl.gridbreaker.lb.breach`, still to be made) and four achievements that now also count
+  in BREACH and the daily: first Fever, three in one run, a mistake caught by a ghost charge, the bigger grid.
+- **Menu**: Modifiers takes the tile of Endless. Endless is called Classic and starts from the row at the bottom, with the same
+  rules, scores and leaderboard, but without modifiers.
+- Checked in the cloud: bot runs per modifier, and the recorded BREACH runs come out of the reference engine unchanged.
+  The pull request says what was checked on the Mac.
+
+## Run #128 — The daily hack becomes a BREACH run (2026-12-23)
+Maintainer: weigh all other modes, do they still fit or can they be better? From the proposal: start with the daily.
+- **One run for everyone**: every layer and every draft has its own seed from the date, with a standard deck (D35).
+  With one seed for the whole run, as before, playing differently changed what came next.
+- **A rule per weekday** (`DailyHack.swift`, `DailyRules.swift`), five of them with the moving parts of a Takedown job.
+- **A page of its own**: the rule in a playing example and three steps, the week, today's best, the streak. The steps are
+  also in the pause menu; the recap shows days in a row and shares the result.
+- Pays on the BREACH curve, keeps the streak and its cosmetic, reports to a new leaderboard that still has to be made.
+- **Fixed on the way**: playing examples asked for a texture of up to 9,614 pixels wide, past what the simulator allows.
+- Checked: 14 recorded runs (two per rule) replay exactly in Swift, the breach and takedown recordings too, app build,
+  the daily page on all seven days on an iPhone 17 and an iPhone SE.
+  Not checked: a run on screen, pause, draft and recap, the shortened page on the SE, and feel on a real iPhone.
+
+## Run #127 — Room for the Game Center icon (2026-12-23)
+Maintainer: the Game Center icon at the top right overlaps the UI.
+- Apple floats its access point over the top right corner of the main menu, exactly where the Credits stood. The Credits now
+  stand under the wordmark, on the left, and that corner stays empty. Other screens never show the icon.
+
+## Run #126 — The core moves to the music (2026-12-23)
+Maintainer: it would be nice if the core pulsed a little with the music.
+- **`beats.json`** holds every kick and snare of the four tracks, written by the script that plays them (`music.py --beats`).
+  `LoopPulse` turns them into a pulse, `LoopMixer` publishes its position, and `AudioEngine.beat` works out how hard the music hits at the ear (including the delay of Bluetooth headphones).
+- **On screen** the core grows at most 5% and its light swells: in BREACH, on every TAKEDOWN target and boss, in the tap modes and
+  on the main menu. No drums yet: a soft pulse on the bare tempo. Slow motion slows it too. No music, no pulse.
+- A hit still moves it more than a beat, the ring around it stays still, and no rule reads it. Reduce Motion keeps only the light.
+- First try: measuring the low end of the loops. On the real files the peak came 65 to 135 ms after the kick, so it was dropped.
+- New cases in the `music` check. Not checked: how strong it feels, and the timing on an iPhone.
 
 ## Run #125 — TAKEDOWN: a new campaign, in the app (2026-12-22)
 Maintainer on the web version: "Leuke toevoeging", and later that the whole campaign may be redone like this, as long as

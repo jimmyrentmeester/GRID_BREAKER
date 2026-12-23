@@ -19,7 +19,7 @@ export const CFG={
  baseLife:3.6,lifeDecay:.93,minLife:1.7,firewallLife:3.4,
  spawn:.50,spawnDecay:.94,minSpawn:.24,targetBase:5,targetPerLayer:.55,
  firewallChance:.05,firewallPerLayer:.012,firewallMax:.15,
- cache:.05,armored:.16,worm:.10,wormHop:.8,cooldown:.32,
+ cache:.05,armored:.16,armoredFrom:2,worm:.10,wormFrom:3,wormHop:.8,cooldown:.32,
  pts:{daemon:10,armored:25,cache:40,worm:20},
  multPerLink:.5,coreBase:480,coreGrowth:1.34,bossFactor:1.35,bossEvery:4,
  heatPerLink:.034,feverTime:6,feverMult:1.5,circuitMin:4,circuitMult:1.5,
@@ -52,7 +52,7 @@ export class Breach{
  spawn(){const free=[];for(let i=0;i<this.cells;i++)if(this.cool[i]<=0&&!this.at(i))free.push(i);
   if(!free.length)return null;const cell=free[this.rng.int(free.length)],r=this.rng.unit(),c=this.c;let kind='daemon';
   if(this.fever<=0){const fw=Math.min(c.firewallMax,c.firewallChance+c.firewallPerLayer*(this.layer-1)),ca=c.cache*(1+this.lv('honeypot'));
-   const ar=this.layer>=2?c.armored:0,wo=this.layer>=3?c.worm:0;
+   const ar=this.layer>=c.armoredFrom?c.armored:0,wo=this.layer>=c.wormFrom?c.worm:0;
    if(r<fw)kind='firewall';else if(r<fw+ca)kind='cache';else if(r<fw+ca+ar)kind='armored';else if(r<fw+ca+ar+wo)kind='worm'}
   const L=kind==='firewall'?c.firewallLife:this.life()*(kind==='cache'?.75:kind==='armored'?1.25:1);
   const n={id:this.nextID++,cell,kind,life:L,max:L,linked:false,shell:kind==='armored',hop:c.wormHop,age:0};this.nodes.push(n);return n}
@@ -117,7 +117,7 @@ export class Breach{
   let sum=0;for(const h of [...hit,...arcs])sum+=c.pts[h.kind];sum+=burned.length*10;
   // letting go in the last instant before a trace hits your line pays extra
   const clutch=this.sweeps.some(s=>!s.fired&&s.t>=c.sweepWarn-c.clutchWindow&&hit.some(h=>this.onLine(h.cell,s)));
-  const mult=this.multFor(n)*(this.fever>0?c.feverMult:1)*(circuit?c.circuitMult+.5*this.lv('circuit'):1)*(clutch?c.clutchMult:1);
+  const mult=this.multFor(n)*(this.fever>0?c.feverMult:1)*(circuit?c.circuitMult+.5*this.lv('circuit'):1)*(clutch?c.clutchMult:1)*this.twistBonus(hit);
   const dmg=Math.round(sum*mult);this.score+=dmg;this.core-=dmg;
   const refill=(n>1?c.refillLink:c.refillSolo)*n+(this.linkBonus+.13*this.lv('leech'))*n+c.refillLong*Math.max(0,n-2);this.ram=Math.min(this.ramMax,this.ram+refill);
   const gone=new Set([...hit,...arcs,...burned].map(m=>m.id));for(const m of this.nodes)if(gone.has(m.id))this.cool[m.cell]=c.cooldown+.05*n;
@@ -130,7 +130,11 @@ export class Breach{
    if(this.heat>=1){this.heat=1;this.fever=c.feverTime+this.feverBonus;S.fevers++;this.sweeps=[];
     for(const m of this.nodes)if(m.kind==='firewall'){m.kind='daemon';m.life=m.max=this.life()}ev.push({t:'fever'})}}
   return ev}
- rollDraft(){const pool=EXPLOIT_IDS.filter(k=>this.lv(k)<EXPLOITS[k].max&&!(k==='reboot'&&this.rebootUsed)),o=[];while(o.length<3&&pool.length)o.push(pool.splice(this.rng.int(pool.length),1)[0]);return o}
+ center(cell){return[cell%this.cols+.5,Math.floor(cell/this.cols)+.5]}
+ sweep(axis,index){this.sweeps.push({axis,index,t:0,fired:false});return{t:'sweepWarn',axis,index}}
+ /** The daily rule may make a line worth more (daily.mjs). */
+ twistBonus(){return 1}
+ rollDraft(){const pool=EXPLOIT_IDS.filter(k=>this.lv(k)<EXPLOITS[k].max&&!(k==='reboot'&&this.rebootUsed)&&!(k==='surge'&&!this.c.heatPerLink)),o=[];while(o.length<3&&pool.length)o.push(pool.splice(this.rng.int(pool.length),1)[0]);return o}
  pick(i){if(this.phase!=='draft')return[];const k=this.draft[i];if(!k&&this.draft.length)return[];if(k)this.ex[k]=this.lv(k)+1;if(k==='buffer'){this.ramMax+=5;this.ram=Math.min(this.ramMax,this.ram+5)}
   this.draft=[];this.enterLayer();return[{t:'layer',layer:this.layer,picked:k}]}
 }

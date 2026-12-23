@@ -383,6 +383,7 @@ extension BreachEngine {
 
     /// What letting go would take off the core, for the dial.
     func pending(_ damage: Double, _ line: [BreachNode]) -> Double {
+        guard twist == nil else { return damage * twistFactor(line) }
         guard let rule else { return damage }
         guard rule.job.countsDamage else { return 0 }
         switch rule.job.rule {
@@ -664,7 +665,7 @@ extension BreachEngine {
 
     // MARK: Lights
 
-    private mutating func addLight(speed: Double, radius: Double, chases: Bool = false) {
+    mutating func addLight(speed: Double, radius: Double, chases: Bool = false) {
         let x = randomUnit() * Double(columns), y = randomUnit() * Double(columns)
         rule!.lights!.list.append(.init(x: x, y: y, speed: speed, radius: radius, chases: chases))
         aimLight(rule!.lights!.list.count - 1)
@@ -1029,7 +1030,7 @@ extension BreachEngine {
         events.append(.job(.drifted))
     }
 
-    private mutating func takeColdBonus() -> Int {
+    mutating func takeColdBonus() -> Int {
         guard let m = rule!.cold?.multiplier else { return 1 }
         rule!.cold!.multiplier = 1
         return m

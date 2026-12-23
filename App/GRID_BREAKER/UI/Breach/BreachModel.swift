@@ -5,6 +5,11 @@ struct BreachOutcome: Equatable {
     var creditsEarned: Int
     var isBest: Bool
     var best: Int
+    /// Daily only: days in a row, and a result to send to friends.
+    var days: Int?
+    var share: String?
+    /// What the run's modifiers did to the Credits.
+    var multiplier = 1.0
 }
 
 /// How a campaign job ended.
@@ -48,6 +53,10 @@ final class BreachModel {
     /// Campaign: the job at hand, nil in a run. `score` then counts toward its goal.
     let job: TakedownJob?
     let weapon: StolenWeapon?
+    /// The daily: today's rule and seed. A restart plays the very same run again.
+    let daily: DailyHack?
+    /// Handicaps chosen for this run. The daily has none: it is the same for everyone.
+    let modifiers: [RunModifier]
     var paused = false {
         didSet {
             if paused { dropLine() }
@@ -64,7 +73,7 @@ final class BreachModel {
     @ObservationIgnored private let record: (BreachSnapshot) -> BreachOutcome
     @ObservationIgnored let loadout: TakedownLoadout
     @ObservationIgnored private var onFinish: (BreachSnapshot, Double) -> Void = { _, _ in }
-    /// Campaign: lessons given before, and who to tell about a new one.
+    /// Campaign and daily: lessons given before, and who to tell about a new one.
     @ObservationIgnored private var taught: Set<String> = []
     @ObservationIgnored private var onTeach: (String) -> Void = { _ in }
     /// An example in a briefing: a recorded finger plays, without a sound or a word of help.
@@ -85,17 +94,23 @@ final class BreachModel {
     /// Seconds until the next lesson (or the same one again) is laid out.
     @ObservationIgnored private var lessonIn: Double?
 
-    init(deck: Cyberdeck, teaching: Bool, known: Set<BreachKind>, onMeet: @escaping (BreachKind) -> Void,
+    init(deck: Cyberdeck, daily: DailyHack? = nil, modifiers: [RunModifier] = [], teaching: Bool, known: Set<BreachKind>,
+         onMeet: @escaping (BreachKind) -> Void, taught: Set<String> = [], onTeach: @escaping (String) -> Void = { _ in },
          record: @escaping (BreachSnapshot) -> BreachOutcome) {
         self.deck = BreachDeck(deck)
+        self.daily = daily
+        self.modifiers = daily == nil ? modifiers : []
         self.known = known
         self.onMeet = onMeet
         self.record = record
         self.teaching = teaching
+        self.taught = taught
+        self.onTeach = onTeach
         job = nil
         weapon = nil
         loadout = TakedownLoadout()
-        let engine = BreachEngine(seed: .random(in: .min ... .max), deck: self.deck)
+        let engine = daily.map { BreachEngine(day: $0) }
+            ?? BreachEngine(seed: .random(in: .min ... .max), deck: self.deck, config: RunModifier.config(self.modifiers))
         self.engine = engine
         snapshot = engine.snapshot
         scene = BreachScene(colors: .equipped())
@@ -108,6 +123,8 @@ final class BreachModel {
     /// The tutorial: same stage, same engine, seven fixed boards.
     init(training deck: Cyberdeck) {
         self.deck = .starter
+        daily = nil
+        modifiers = []
         known = []
         onMeet = { _ in }
         record = { _ in BreachOutcome(creditsEarned: 0, isBest: false, best: 0) }
@@ -131,6 +148,8 @@ final class BreachModel {
          taught: Set<String> = [], onTeach: @escaping (String) -> Void = { _ in }, demo: TakedownDemo? = nil,
          onFinish: @escaping (BreachSnapshot, Double) -> Void) {
         deck = .starter
+        daily = nil
+        modifiers = []
         self.known = known
         self.onMeet = onMeet
         record = { _ in BreachOutcome(creditsEarned: 0, isBest: false, best: 0) }
@@ -163,7 +182,9 @@ final class BreachModel {
 
     func restart() {
         let seed = UInt64.random(in: .min ... .max)
-        engine = job.map { BreachEngine(job: $0, loadout: loadout, seed: seed) } ?? BreachEngine(seed: seed, deck: deck)
+        engine = job.map { BreachEngine(job: $0, loadout: loadout, seed: seed) }
+            ?? daily.map { BreachEngine(day: $0) }
+            ?? BreachEngine(seed: seed, deck: deck, config: RunModifier.config(modifiers))
         AudioEngine.shared.nextRun()
         begin()
         AudioEngine.shared.play(.start)
@@ -185,6 +206,8 @@ final class BreachModel {
         if let job {
             tip = job.hint
             tipTime = 9
+        } else if let daily, !teaching {
+            hint(daily.twist.hint, seconds: 9)
         }
         scene.showsHint = teaching
         scene.beginRun()
@@ -303,6 +326,7 @@ final class BreachModel {
             teaching = false
             scene.showsHint = false
             tipTime = 0
+            if let daily { hint(daily.twist.hint, seconds: 9) }
         }
         if tipTime > 0 { tipTime -= dt } else if !tip.isEmpty { tip = "" }
         advanceLesson(dt)
@@ -419,12 +443,12 @@ final class BreachModel {
         scene.announce(snapshot.isBoss ? "WARDEN" : "LAYER \(snapshot.layer)", danger: snapshot.isBoss)
         if snapshot.core < snapshot.coreMax { scene.announceOverkill(1 - snapshot.coreFraction) }
         switch snapshot.layer {
-        case 3: hint("Red lane: let go at the last moment")
+        case 3 where daily?.twist != .wires: hint("Red lane: let go at the last moment")
         default: break
         }
     }
 
-    /// The rules of the campaign explain themselves when they show up. The first time you get
+    /// The rules of the campaign, and of the day, explain themselves when they show up. The first time you get
     /// a slow moment to look, after that only the words.
     private func teach(_ lesson: JobLesson) {
         let isNew = taught.insert(lesson.id).inserted
@@ -459,6 +483,7 @@ final class BreachModel {
             }
             haptics.decodeStreak(count, threshold: 7, fever: snapshot.fever > 0)
         case let .cracked(cell), let .ghosted(cell):
+            if case .ghosted = event, job == nil, lesson == nil { GameCenterService.shared.report(.failsafe) }
             audio.play(.crack, pan: side(cell))
             haptics.impact(.rigid, intensity: 0.7)
         case let .corrupted(cell):
@@ -508,7 +533,7 @@ final class BreachModel {
     /// What a campaign rule reports, on the sounds and taps the game already has.
     private func feel(_ event: JobEvent) {
         let audio = AudioEngine.shared
-        if let job, let lesson = event.lesson(in: job.rule) { teach(lesson) }
+        if let rule = snapshot.rule?.job.rule, let lesson = event.lesson(in: rule) { teach(lesson) }
         switch event {
         case .stasis:
             audio.play(.powerUp)

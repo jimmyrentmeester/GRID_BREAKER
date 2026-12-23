@@ -12,7 +12,7 @@ transpiled)** — SwiftUI → Jetpack Compose, Swift → Kotlin.
 > Skip-pitfall-catalogus** die hieronder per mijlpaal wordt toegepast i.p.v.
 > herhaald. Lees die catalogus vóór elke port-sessie.
 
-> **Verouderd sinds 2026-12-22.** Versie 2.0 heeft een eigen Kotlin-app in `Android/`: zie `docs/ANDROID.md` en D35.
+> **Verouderd sinds 2026-12-22.** Versie 2.0 heeft een eigen Kotlin-app in `Android/`: zie `docs/ANDROID.md` en D38.
 
 ---
 
