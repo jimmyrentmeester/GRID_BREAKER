@@ -13,21 +13,23 @@ const SHOTS=[
  ['04-exploits','breach-draft','PICK AN EXPLOIT.','Twelve to stack, no two runs alike','#5af3ff'],
  ['05-fever','breach-fever','CATCH FEVER.','Long lines heat up the grid','#ffd23f'],
  ['06-daily','daily','A RULE A DAY.','One run, the same for everyone','#ff4fc8'],
- ['07-style','cosmetics','MAKE IT YOURS.','Earned by playing, never sold','#ffd23f'],
+ ['07-style','cosmetics','MAKE IT YOURS.','Earned by playing, never for money','#ffd23f'],
  ['08-free','menu','NOTHING TO BUY.','No ads, no account, plays offline','#5af3ff']];
-const SIZES={iphone:{w:1320,h:2868,shot:.80,head:122,sub:52,top:150,radius:92},ipad:{w:2064,h:2752,shot:.76,head:150,sub:62,top:140,radius:56}};
+// The draft is small on an iPad, so another boss takes its place there.
+const IPAD={'04-exploits':['04-weapon','boss-argus','STEAL THEIR WEAPON.','Every boss leaves one behind','#5af3ff']};
+const SIZES={iphone:{w:1320,h:2868,shot:.85,bottom:-2,head:122,sub:52,top:150,radius:92},ipad:{w:2064,h:2752,shot:.80,bottom:0,head:150,sub:62,top:140,radius:56}};
 
 const page=(s,[, ,head,sub,tint],src)=>`<style>*{margin:0;box-sizing:border-box}
 body{width:${s.w}px;height:${s.h}px;overflow:hidden;background:radial-gradient(120% 60% at 50% 0,${tint}2e,transparent 70%),#05060c;font-family:"JetBrains Mono";text-align:center;position:relative}
 h1{font-size:${s.head}px;font-weight:800;letter-spacing:-2px;color:#fff;padding-top:${s.top}px;line-height:1.1;text-shadow:0 0 46px ${tint},0 0 12px ${tint}99}
 p{font-size:${s.sub}px;font-weight:700;color:${tint};margin-top:22px;letter-spacing:-1px}
-img{position:absolute;left:50%;bottom:-2%;width:${s.shot*100}%;transform:translateX(-50%);border-radius:${s.radius}px;border:4px solid ${tint}88;box-shadow:0 0 120px ${tint}44}</style>
+img{position:absolute;left:50%;bottom:${s.bottom}%;width:${s.shot*100}%;transform:translateX(-50%);border-radius:${s.radius}px;border:4px solid ${tint}88;box-shadow:0 0 120px ${tint}44}</style>
 <h1>${head}</h1><p>${sub}</p><img src="${src}">`;
 
 const browser=await chromium.launch();let missing=0;
 for(const [kind,size] of Object.entries(SIZES)){
  const tab=await browser.newPage({viewport:{width:size.w,height:size.h}}),dir=join(OUT,kind);mkdirSync(dir,{recursive:true});
- for(const shot of SHOTS){const file=join(RAW,kind,shot[1]+'.jpg');
+ for(const shot of SHOTS.map(s=>kind==='ipad'&&IPAD[s[0]]||s)){const file=join(RAW,kind,shot[1]+'.jpg');
   if(!existsSync(file)){missing++;console.log('missing',file);continue}
   await tab.setContent(page(size,shot,'data:image/jpeg;base64,'+readFileSync(file).toString('base64')));
   await tab.evaluate(()=>Promise.all([document.fonts.ready,document.querySelector('img').decode()]));
