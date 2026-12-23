@@ -139,6 +139,10 @@ final class BreachScene {
     var danger: Float = 0
     var coreShown: Float = 1
     var coreHit: Float = 0
+    /// How hard the music hits right now, 0...1. The core breathes with it; nothing else depends on it.
+    var beat: Float = 0
+    /// How much larger the core is on the beat. Far less than a hit, so the two never look alike.
+    var swell: Float { calm ? 1 : 1 + 0.05 * beat }
     var coreAppear: Float = 0
     var shatterAge: Float = 9
     /// The camera leans into the core for the killing blow.
@@ -581,6 +585,7 @@ final class BreachScene {
 
     func frame(_ dt: Float, _ mood: Mood, draw: (Tint) -> Void) -> (NeonUniforms, [NeonInstance]) {
         time += dt
+        beat = Float(AudioEngine.shared.beat)
         frameIndex += 1
         instances.removeAll(keepingCapacity: true)
         advance(dt, mood)
@@ -631,11 +636,11 @@ final class BreachScene {
         if isSettled && state.phase == .play { coreShown += (real - coreShown) * min(1, dt * 10) }
         coreShown = max(real, coreShown)
         let jitter = Vec(.random(in: -3.5...3.5), .random(in: -3.5...3.5)) * coreHit
-        let half = Vec(repeating: radius * ease * (1 + coreHit * 0.07) * 1.4)
+        let size = radius * ease * (1 + coreHit * 0.07) * swell
         if let rule = state.rule {
-            drawTarget(rule, core + jitter, radius * ease * (1 + coreHit * 0.07), ease)
+            drawTarget(rule, core + jitter, size, ease)
         } else {
-            put(.core, core + jitter, half, tint, alpha: ease, seed: 1,
+            put(.core, core + jitter, Vec(repeating: size * 1.4), tint, alpha: ease, seed: 1,
                 state.isBoss ? 0 : Float((state.layer - 1) % 4), 1 - coreShown, coreHit, state.isBoss ? 1 : 0)
         }
         let pending = min(coreShown, Float(state.pendingDamage) * perDamage)
@@ -659,7 +664,7 @@ final class BreachScene {
         guard idleScale > 0.02 else { return }
         let radius = min(Float(layout.coreRadius), 170) * idleScale
         let cycle = time.truncatingRemainder(dividingBy: 6)
-        put(.core, core, Vec(repeating: radius * 1.4), tint, alpha: idleScale, seed: 1,
+        put(.core, core, Vec(repeating: radius * swell * 1.4), tint, alpha: idleScale, seed: 1,
             floor(time / 6).truncatingRemainder(dividingBy: 4), 0.35 + 0.2 * sin(time * 0.7),
             exp(-cycle * 4) * 0.7)
     }
@@ -774,7 +779,7 @@ final class BreachScene {
             let radius = Float(layout.coreRadius), ease = 1 - pow(1 - coreAppear, 3)
             coreShown += (1 - Float(progress) - coreShown) * min(1, dt * 8)
             let jitter = Vec(.random(in: -3.5...3.5), .random(in: -3.5...3.5)) * coreHit
-            put(.core, core + jitter, Vec(repeating: radius * ease * (1 + coreHit * 0.07) * 1.4), tint, alpha: ease,
+            put(.core, core + jitter, Vec(repeating: radius * ease * (1 + coreHit * 0.07) * swell * 1.4), tint, alpha: ease,
                 seed: 1, 1, 1 - coreShown, coreHit, 0)
             put(.dial, core, Vec(repeating: radius * 1.5 + 8), tint, 1 - coreShown, 0)
         }
@@ -1040,6 +1045,8 @@ final class BreachScene {
         u.wallTint = mood.house.map { SIMD4(simd_mix($0, colors.secondary, Tint(repeating: 0.45)) * lights, 1) }
             ?? SIMD4(simd_mix(mood.boss ? Colors.danger : colors.dim, colors.secondary, Tint(repeating: wall)), 1)
         u.core = SIMD4(core.x + shakeX * 0.4, core.y + shakeY * 0.4, Float(layout.coreRadius) * 1.5, zoom)
+        // The light behind the core swells with it.
+        u.coreTint.w = 1 + (calm ? 0.3 : 0.8) * beat
         let half = Float(layout.board.width) / 2
         u.board = SIMD4(boardCenter.x, mood.hasBoard ? boardCenter.y : Float(layout.size.height) * 3, half, half)
         u.motion = SIMD4(time, cameraZ, warp, fever)

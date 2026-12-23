@@ -247,6 +247,7 @@ class Loop:
         self.bars, self.step, self.swing = bars, step, swing
         self.n = bars * 16 * step
         self.x = np.zeros((self.n, 2))
+        self.hits = {}
 
     def add(self, sound, step, gain=1.0, shift=0):
         """`step` counts sixteenths from the start and may be fractional."""
@@ -257,6 +258,12 @@ class Loop:
             head = min(len(part), self.n - at)
             self.x[at:at + head] += part[:head]
             self.x[:len(part) - head] += part[head:]
+
+    def hit(self, sound, step, gain=1.0, strength=None):
+        """`add` a drum the core on screen pulses with, and remember when and how hard."""
+        self.add(sound, step, gain)
+        at = int(round(swung(step, self.swing) * self.step)) % self.n
+        self.hits[at] = max(self.hits.get(at, 0), min(1, gain if strength is None else strength))
 
     def send(self, ir, wet):
         self.x = self.x + wet * convolve(self.x, ir, circular=True)
