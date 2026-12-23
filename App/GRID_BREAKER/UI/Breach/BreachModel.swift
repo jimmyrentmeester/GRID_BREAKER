@@ -237,6 +237,9 @@ final class BreachModel {
         self.onMeet = onMeet
         self.record = record
         teaching = false
+        coaching = false
+        isOpening = false
+        lessons = []
         self.taught = taught
         self.onTeach = onTeach
         loadout = TakedownLoadout()
