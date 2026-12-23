@@ -322,18 +322,24 @@ final class GameStore {
     /// on their own curve and stay off the Endless leaderboard. Returns Credits earned.
     @discardableResult
     func recordBreach(score: Int, layer: Int) -> Int {
-        let bonus = GameConfig().salvageBonusPerLevel * Double(save.cyberdeck.salvageLevel)
-        let earned = Int((BreachConfig().credits(forScore: score) * (1 + bonus)).rounded())
-        save.cyberdeck.credits += earned
+        let earned = payBreach(score)
         save.breachBestScore = max(save.breachBestScore, score)
         save.breachBestLayer = max(save.breachBestLayer, layer)
         persist()
         return earned
     }
 
-    // MARK: Daily challenge
+    /// Credits for a BREACH score, Salvage included.
+    private func payBreach(_ score: Int) -> Int {
+        let bonus = GameConfig().salvageBonusPerLevel * Double(save.cyberdeck.salvageLevel)
+        let earned = Int((BreachConfig().credits(forScore: score) * (1 + bonus)).rounded())
+        save.cyberdeck.credits += earned
+        return earned
+    }
 
-    /// Today's best on the daily challenge (0 if the stored best is from another day).
+    // MARK: Daily hack
+
+    /// Today's best on the daily hack (0 if the stored best is from another day).
     func dailyBest(forDay day: String) -> Int {
         save.dailyBestDay == day ? save.dailyBestScore : 0
     }
@@ -345,34 +351,19 @@ final class GameStore {
         (save.dailyStreakDay == today || save.dailyStreakDay == yesterday) ? save.dailyStreak : 0
     }
 
-    /// Record a finished daily run: pays Credits, updates the day's best, and advances the
-    /// consecutive-day streak (once per day; +1 if yesterday was played, reset to 1 after a
-    /// gap). `isHighScore` means "new daily best". Returns the streak in the outcome.
-    @discardableResult
-    func recordDaily(score: Int, day: String, yesterday: String) -> SessionOutcome {
-        let earned = salvaged(forScore: score)
-        save.cyberdeck.credits += earned
-        let prev = dailyBest(forDay: day)
-        let isBest = score > prev
-        if isBest { save.dailyBestDay = day; save.dailyBestScore = score }
-        // Streak: count once per day; consecutive if the last counted day was yesterday.
-        if save.dailyStreakDay != day {
-            save.dailyStreak = (save.dailyStreakDay == yesterday) ? save.dailyStreak + 1 : 1
-            save.dailyStreakDay = day
+    /// Record a finished daily run: pays Credits like any BREACH run, updates the day's best,
+    /// and advances the streak (once per day; +1 if yesterday was played, back to 1 after a
+    /// gap). It stays off the BREACH best: the daily has its own deck and rules.
+    func recordDaily(score: Int, on day: DailyHack) -> (credits: Int, isBest: Bool, streak: Int) {
+        let earned = payBreach(score)
+        let isBest = score > dailyBest(forDay: day.key)
+        if isBest { save.dailyBestDay = day.key; save.dailyBestScore = score }
+        if save.dailyStreakDay != day.key {
+            save.dailyStreak = (save.dailyStreakDay == day.yesterday) ? save.dailyStreak + 1 : 1
+            save.dailyStreakDay = day.key
         }
         persist()
-        return SessionOutcome(creditsEarned: earned, isHighScore: isBest, dailyStreak: save.dailyStreak)
-    }
-
-    /// Build the Wordle-style shareable result text for a finished daily run.
-    static func dailyShareText(day: String, score: Int, bestStreak: Int, fevers: Int, dayStreak: Int) -> String {
-        let n = NumberFormatter(); n.numberStyle = .decimal
-        let scoreStr = n.string(from: NSNumber(value: score)) ?? "\(score)"
-        var lines = ["GRID_BREAKER ▦ Daily Hack · \(day)",
-                     "◆ SCORE \(scoreStr)   🔥 ×\(bestStreak)   ⚡ \(fevers)"]
-        if dayStreak > 1 { lines.append("📆 \(dayStreak)-day streak") }
-        lines.append(GameStore.shareURL)
-        return lines.joined(separator: "\n")
+        return (earned, isBest, save.dailyStreak)
     }
 
     /// Public link for shares. Points at the marketing page (stable, redirects to the App

@@ -258,7 +258,7 @@ struct GameConfig: Sendable {
         return c
     }
 
-    /// Config for **Endless (JACK IN)** and the Daily challenge. A calmer opening, a
+    /// Config for **Endless**. A calmer opening, a
     /// longer and more gradual difficulty ramp, the grid grows later, and the
     /// acceleration plateaus at a still-hittable floor — so a long run is about endurance
     /// and avoiding mistakes (a stray bomb / mistap) rather than hitting an impossible

@@ -354,7 +354,7 @@ struct CodexView: View {
             Entry(icon: "scope", color: NeonTheme.magenta, name: "Protocol",
                   text: "Endless with orders: daemon sets and DMZ purges take turns."),
             Entry(icon: "calendar", color: NeonTheme.magenta, name: "Daily hack",
-                  text: "One board a day, the same for everyone. Play every day to build a streak."),
+                  text: "One Breach run a day, the same for everyone, with a rule for every weekday. Play every day to build a streak."),
         ]
     }
 

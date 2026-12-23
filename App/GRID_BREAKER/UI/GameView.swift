@@ -199,8 +199,8 @@ final class GameViewModel {
     private func side(_ cell: Int) -> Float { AudioEngine.pan(cell: cell, columns: snapshot.gridSize.columns) }
 
     /// The run just became the best ever.
-    func celebrateBest(daily: Bool) {
-        scene.rally(daily ? "DAILY BEST" : "PERSONAL BEST", size: 28)
+    func celebrateBest() {
+        scene.rally("PERSONAL BEST", size: 28)
         haptics.success(); audio.play(.record)
     }
 }
@@ -221,10 +221,6 @@ extension PowerUpKind {
 struct SessionOutcome: Equatable {
     let creditsEarned: Int
     let isHighScore: Bool
-    /// Daily-challenge consecutive-day streak after this run (nil outside the daily).
-    var dailyStreak: Int? = nil
-    /// Pre-built shareable result text for the daily (nil outside the daily).
-    var shareText: String? = nil
 }
 
 struct GameView: View {
@@ -242,12 +238,7 @@ struct GameView: View {
 
     /// PROTOCOL mode: objective-driven challenge (replaces Flow). Real fail state.
     let protocolMode: Bool
-    /// Daily challenge: endless rules on a fixed, date-derived seed (everyone gets the
-    /// same board). Replays reuse the seed so it stays "today's" board.
-    let daily: Bool
-    /// Fixed RNG seed (daily challenge). nil → a fresh seed each run/replay.
-    let fixedSeed: UInt64?
-    /// The score to beat (endless: top run; daily: today's best). 0 = no record yet —
+    /// The score to beat (endless: top run). 0 = no record yet —
     /// crossing it mid-run fires a one-shot "PERSONAL BEST" moment.
     let bestScore: Int
     @State private var pbFired = false
@@ -261,29 +252,24 @@ struct GameView: View {
 
     init(deck: Cyberdeck,
          protocolMode: Bool = false,
-         seed: UInt64? = nil,
-         daily: Bool = false,
          modifiers: [RunModifier] = [],
          bestScore: Int = 0,
          onExit: @escaping () -> Void,
          recordSession: @escaping (_ score: Int, _ won: Bool, _ snapshot: SessionSnapshot) -> SessionOutcome) {
         self.protocolMode = protocolMode
-        self.daily = daily
-        self.fixedSeed = seed
         self.bestScore = bestScore
-        // Modifiers only apply to plain Endless (not daily/protocol).
-        let mods = (!daily && !protocolMode) ? modifiers : []
+        // Modifiers only apply to plain Endless (not protocol).
+        let mods = !protocolMode ? modifiers : []
         self.modifiers = mods
         self.creditMultiplier = RunModifier.creditMultiplier(mods)
         let model: GameViewModel
         if protocolMode {
-            model = GameViewModel(config: .protocolMode(), deck: deck, seed: seed ?? GameView.freshSeed())
+            model = GameViewModel(config: .protocolMode(), deck: deck, seed: GameView.freshSeed())
         } else {
-            // Endless (JACK IN) and the Daily challenge share the tuned endless config;
-            // run modifiers (Endless only) tweak it for a harder, more-Credits run.
+            // Endless has its own tuned config; run modifiers tweak it for a harder, more-Credits run.
             var cfg = GameConfig.endless()
             RunModifier.apply(mods, to: &cfg)
-            model = GameViewModel(config: cfg, deck: deck, seed: seed ?? GameView.freshSeed())
+            model = GameViewModel(config: cfg, deck: deck, seed: GameView.freshSeed())
         }
         _model = State(initialValue: model)
         self.onExit = onExit
@@ -340,7 +326,7 @@ struct GameView: View {
     }
 
     private var modeName: String {
-        daily ? "DAILY HACK" : protocolMode ? "PROTOCOL" : "ENDLESS"
+        protocolMode ? "PROTOCOL" : "ENDLESS"
     }
 
     /// What is going on right now, or else what to aim for.
@@ -357,7 +343,7 @@ struct GameView: View {
         outcome = nil
         pbFired = false
         AudioEngine.shared.nextRun()
-        model.restart(seed: fixedSeed ?? GameView.freshSeed())
+        model.restart(seed: GameView.freshSeed())
         startCountdown()
     }
 
@@ -431,7 +417,7 @@ struct GameView: View {
                 // snapshot the recap renders. Flow is skipped inside.
                 GameCenterService.shared.reportRunEnd(
                     model.snapshot,
-                    mode: daily ? .daily : protocolMode ? .protocolMode : .endless)
+                    mode: protocolMode ? .protocolMode : .endless)
             }
         }
         .onChange(of: model.snapshot.score) { _, score in
@@ -440,7 +426,7 @@ struct GameView: View {
             let toBeat = max(bestScore, sessionBest)
             guard !pbFired, toBeat > 0, score > toBeat else { return }
             pbFired = true
-            model.celebrateBest(daily: daily)
+            model.celebrateBest()
         }
     }
 
@@ -483,7 +469,6 @@ struct GameView: View {
                 .transition(.opacity)
         } else if model.snapshot.isGameOver {
             GameOverOverlay(snapshot: model.snapshot,
-                            daily: daily,
                             outcome: outcome,
                             creditMultiplier: creditMultiplier,
                             onReplay: replay,
@@ -789,7 +774,6 @@ private struct CountdownOverlay: View {
 
 private struct GameOverOverlay: View {
     let snapshot: SessionSnapshot
-    var daily: Bool = false
     let outcome: SessionOutcome?
     var creditMultiplier: Double = 1
     let onReplay: () -> Void
@@ -805,7 +789,7 @@ private struct GameOverOverlay: View {
     }
 
     private var note: String? {
-        if outcome?.isHighScore == true { return daily ? "New daily best" : "New high score" }
+        if outcome?.isHighScore == true { return "New high score" }
         return nil
     }
 
@@ -842,19 +826,10 @@ private struct GameOverOverlay: View {
                 RunStat("Seconds", Int(snapshot.elapsed))
                 RunStat("Streak", snapshot.bestCleanStreak)
                 RunStat("Fevers", snapshot.feversTriggered)
-                if daily, let days = outcome?.dailyStreak, days > 0 { RunStat("Days", days) }
             }
             .padding(.vertical, 16)
             NeonCTA(title: "Jack back in", action: onReplay)
-            HStack(spacing: 10) {
-                // Daily: a Wordle-style share of today's result.
-                if daily, let share = outcome?.shareText {
-                    ShareLink(item: share) { TerminalButtonLabel(title: "Share", color: NeonTheme.gold, wide: true) }
-                        .accessibilityLabel("Share today's daily result")
-                }
-                TerminalButton(title: "Menu", color: NeonTheme.textDim, wide: true, action: onExit)
-            }
-            .padding(.top, 8)
+            TerminalButton(title: "Menu", color: NeonTheme.textDim, wide: true, action: onExit).padding(.top, 8)
         }
         .padding(.horizontal, 24)
         .frame(maxWidth: 520)

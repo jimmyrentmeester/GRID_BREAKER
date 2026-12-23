@@ -7,9 +7,11 @@ struct RootView: View {
     @State private var store = GameStore()
     @State private var screen: Screen = .menu
     @State private var guidedTour: GuidedStep = .none   // meta-loop guided shop tour
+    /// The day the daily page was opened on.
+    @State private var day = DailyHack()
     @State private var showBoot = true            // animated boot splash on cold launch
 
-    private enum Screen { case menu, breach, endlessSetup, endless, daily, protocolMode, campaign, cyberdeck, cosmetics, scores, tutorial, codex, settings }
+    private enum Screen { case menu, breach, endlessSetup, endless, dailySetup, daily, protocolMode, campaign, cyberdeck, cosmetics, scores, tutorial, codex, settings }
     /// The guided onboarding tour through the shops (Phase C): buy → equip → done.
     private enum GuidedStep { case none, cyberdeck, cosmetics }
 
@@ -20,6 +22,7 @@ struct RootView: View {
     /// here so the full-screen backdrop below re-renders when the preview changes.
     @State private var shopPreviewPaletteID: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
 
     /// These screens bring their own stage, so the menu's one stops.
     private var isPlaying: Bool {
@@ -50,20 +53,6 @@ struct RootView: View {
             guard !Task.isCancelled else { return }
             withAnimation(.easeInOut(duration: 0.5)) { prestigeToast = [] }
         }
-    }
-
-    /// Today's deterministic daily challenge: a day key ("yyyy-MM-dd") shared by all
-    /// players, a seed derived from it (the engine's SplitMix64 mixes it well), and the day
-    /// before for the streak. All from one instant, so a run across midnight stays one day.
-    private static func today() -> (key: String, yesterday: String, seed: UInt64) {
-        let calendar = Calendar.current, now = Date()
-        func parts(_ date: Date) -> (key: String, number: Int) {
-            let c = calendar.dateComponents([.year, .month, .day], from: date)
-            let y = c.year ?? 2000, m = c.month ?? 1, d = c.day ?? 1
-            return (String(format: "%04d-%02d-%02d", y, m, d), y * 10000 + m * 100 + d)
-        }
-        let today = parts(now), before = parts(calendar.date(byAdding: .day, value: -1, to: now) ?? now)
-        return (today.key, before.key, UInt64(today.number))
     }
 
     var body: some View {
@@ -112,24 +101,26 @@ struct RootView: View {
                              return SessionOutcome(creditsEarned: earned, isHighScore: isHigh)
                          })
                     .transition(.opacity)
+            case .dailySetup:
+                DailyView(day: day, best: store.dailyBest(forDay: day.key),
+                          streak: store.dailyStreak(today: day.key, yesterday: day.yesterday),
+                          onPlay: { tap(); screen = .daily },
+                          onBack: { screen = .menu }).playColumn().transition(.opacity)
             case .daily:
-                // Daily challenge — endless rules on today's shared seed; its own best.
-                let today = Self.today()
-                GameView(deck: store.cyberdeck, seed: today.seed, daily: true,
-                         bestScore: store.dailyBest(forDay: today.key),
-                         onExit: { screen = .menu },
-                         recordSession: { score, _, snap in
-                             let out = store.recordDaily(score: score, day: today.key,
-                                                         yesterday: today.yesterday)
-                             let share = GameStore.dailyShareText(
-                                 day: today.key, score: score,
-                                 bestStreak: snap.bestCleanStreak, fevers: snap.feversTriggered,
-                                 dayStreak: out.dailyStreak ?? 0)
-                             return SessionOutcome(creditsEarned: out.creditsEarned,
-                                                   isHighScore: out.isHighScore,
-                                                   dailyStreak: out.dailyStreak, shareText: share)
-                         })
-                    .transition(.opacity)
+                let day = day       // a run past midnight still counts for the day it started
+                BreachView(deck: store.cyberdeck, daily: day, teaching: store.breachBestScore == 0,
+                           known: store.breachSeenKinds, onMeet: { store.meetBreachKind($0) },
+                           taught: store.campaign.taught, onTeach: { store.teach($0) },
+                           onExit: { screen = .menu }) { run in
+                    let result = store.recordDaily(score: run.score, on: day)
+                    GameCenterService.shared.submit(score: run.score, to: .daily)
+                    return BreachOutcome(
+                        creditsEarned: result.credits, isBest: result.isBest,
+                        best: store.dailyBest(forDay: day.key), days: result.streak,
+                        share: day.shareText(score: run.score, layer: run.layer, longest: run.stats.bestChain,
+                                             streak: result.streak, link: GameStore.shareURL))
+                }
+                .transition(.opacity)
             case .protocolMode:
                 // PROTOCOL — objective-driven challenge mode (replaces Flow). Pays Credits
                 // but keeps its score off the Endless leaderboard (own character).
@@ -157,7 +148,7 @@ struct RootView: View {
                 HighScoresView(breachBest: store.breachBestScore,
                                breachLayer: store.breachBestLayer,
                                scores: store.highScores,
-                               dailyBest: store.dailyBest(forDay: Self.today().key),
+                               dailyBest: store.dailyBest(forDay: DailyHack().key),
                                campaignProgress: store.campaignProgress,
                                campaignTotal: TakedownJob.all.count,
                                onBack: { screen = .menu }).playColumn().transition(.opacity)
@@ -234,10 +225,14 @@ struct RootView: View {
                 // played before GC was reachable / before the boards went live).
                 GameCenterService.shared.submitBacklog(
                     endlessBest: store.highScores.first?.score ?? 0,
-                    dailyBest: store.dailyBest(forDay: Self.today().key))
+                    dailyBest: store.dailyBest(forDay: DailyHack().key))
             }
             // Prestige cosmetics: grant anything already earned (retroactive sweep).
             syncPrestige()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            // Left open overnight: show the new day.
+            if phase == .active, screen == .dailySetup { day = DailyHack() }
         }
         .onChange(of: screen) { _, new in
             // Apple's floating Game Center widget lives on the menu hub only —
@@ -252,7 +247,7 @@ struct RootView: View {
     }
 
     private var titleScreen: some View {
-        let today = Self.today()
+        let today = DailyHack()
         let streak = store.dailyStreak(today: today.key, yesterday: today.yesterday)
         return VStack(spacing: 10) {
             HStack(alignment: .top) {
@@ -277,7 +272,7 @@ struct RootView: View {
             }
             HStack(spacing: 10) {
                 MenuTile(label: "Daily hack", detail: streak > 0 ? "\(streak) day\(streak == 1 ? "" : "s")" : "Today",
-                         systemImage: "calendar", color: NeonTheme.magenta) { tap(); screen = .daily }
+                         systemImage: "calendar", color: NeonTheme.magenta) { tap(); day = today; screen = .dailySetup }
                 MenuTile(label: "Protocol", detail: "Orders",
                          systemImage: "scope", color: NeonTheme.magenta) { tap(); screen = .protocolMode }
             }

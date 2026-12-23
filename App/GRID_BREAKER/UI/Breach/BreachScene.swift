@@ -333,7 +333,7 @@ final class BreachScene {
                 aberration = max(aberration, 0.8)
                 wave(last, 0.6 + 0.08 * Float(count), speed: 760, life: 0.7)
             }
-            guard !blast.clutch, state.rule == nil else { return }
+            guard !blast.clutch, state.job == nil else { return }
             if blast.circuit {
                 say("CLOSED CIRCUIT", at: nextHeadline(), colors.accent, 26, 1.1, rise: 12)
             } else if count >= 7 {
@@ -341,7 +341,7 @@ final class BreachScene {
             }
         }
         if breached { schedule(end + 0.32) { [weak self] in
-            if let job = state.rule?.job { self?.finish(job) } else { self?.breachCore() }
+            if let job = state.job { self?.finish(job) } else { self?.breachCore() }
         } }
     }
 
@@ -569,7 +569,7 @@ final class BreachScene {
         }
     }
 
-    /// Endless, Daily and Protocol: the same stage, fed by the tap engine.
+    /// Endless and Protocol: the same stage, fed by the tap engine.
     func frame(_ dt: Float, classic state: SessionSnapshot, progress: Double) -> (NeonUniforms, [NeonInstance]) {
         columns = state.gridSize.columns
         let mood = Mood(layer: 1, boss: false, over: state.isGameOver, fever: state.feverActive,
@@ -632,7 +632,7 @@ final class BreachScene {
         coreShown = max(real, coreShown)
         let jitter = Vec(.random(in: -3.5...3.5), .random(in: -3.5...3.5)) * coreHit
         let half = Vec(repeating: radius * ease * (1 + coreHit * 0.07) * 1.4)
-        if let rule = state.rule {
+        if state.job != nil, let rule = state.rule {
             drawTarget(rule, core + jitter, radius * ease * (1 + coreHit * 0.07), ease)
         } else {
             put(.core, core + jitter, half, tint, alpha: ease, seed: 1,

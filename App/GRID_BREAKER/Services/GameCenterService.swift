@@ -12,20 +12,21 @@ import UIKit
 /// recurring leaderboard (daily reset) so it mirrors the in-game daily challenge.
 enum GCLeaderboard: String {
     case endless = "nl.gridbreaker.lb.endless"
-    case daily   = "nl.gridbreaker.lb.daily"
+    /// Not the board of v1.3 (`nl.gridbreaker.lb.daily`): those are tap scores, a hundred times smaller.
+    case daily   = "nl.gridbreaker.lb.dailybreach"
 }
 
 /// Achievements. All earnable through normal play — never purchasable (see
 /// docs/MONETIZATION.md: real money must not touch the gameplay economy).
 enum GCAchievement: String, CaseIterable {
-    // Run achievements (endless / daily / campaign — never Flow).
+    // Run achievements (the tap modes).
     case firstFever   = "nl.gridbreaker.ach.firstfever"    // trigger Fever Mode once
     case feverLoop    = "nl.gridbreaker.ach.feverloop"     // 3 fevers in one run
     case cleanStreak  = "nl.gridbreaker.ach.streak25"      // clean streak of 25
     case failsafe     = "nl.gridbreaker.ach.failsafe"      // shield absorbs a mistake
     case toolbelt     = "nl.gridbreaker.ach.toolbelt"      // collect a power-up
     case gridExpanded = "nl.gridbreaker.ach.grid4x4"       // unlock the 4×4 grid
-    // Score landmarks (endless / daily only — campaign targets are hand-tuned).
+    // Score landmarks (endless only).
     case score100     = "nl.gridbreaker.ach.score100"
     case score250     = "nl.gridbreaker.ach.score250"
     case score500     = "nl.gridbreaker.ach.score500"
@@ -38,7 +39,7 @@ enum GCAchievement: String, CaseIterable {
 
 /// Which ruleset a finished run was played under (for routing reports).
 enum GCRunMode {
-    case endless, daily, campaign, protocolMode
+    case endless, campaign, protocolMode
 }
 
 // MARK: - Diagnostics
@@ -193,7 +194,6 @@ final class GameCenterService {
     func reportRunEnd(_ s: SessionSnapshot, mode: GCRunMode) {
         switch mode {
         case .endless: submit(score: s.score, to: .endless)
-        case .daily:   submit(score: s.score, to: .daily)
         case .campaign, .protocolMode: break    // campaign/PROTOCOL rank ≠ comparable score
         }
         // Run achievements still earn in PROTOCOL (it's a real challenge run).
@@ -201,7 +201,7 @@ final class GameCenterService {
         if s.feversTriggered >= 3 { report(.feverLoop) }
         if s.bestCleanStreak >= 25 { report(.cleanStreak) }
         if s.gridSize == .fourByFour { report(.gridExpanded) }
-        if mode != .campaign && mode != .protocolMode {   // score landmarks: endless/daily only
+        if mode != .campaign && mode != .protocolMode {   // score landmarks: endless only
             if s.score >= 100 { report(.score100) }
             if s.score >= 250 { report(.score250) }
             if s.score >= 500 { report(.score500) }

@@ -13,10 +13,11 @@ struct BreachView: View {
     var onCosmetics: () -> Void = {}
     var onPlay: () -> Void = {}
 
-    init(deck: Cyberdeck, teaching: Bool, known: Set<BreachKind>, onMeet: @escaping (BreachKind) -> Void,
+    init(deck: Cyberdeck, daily: DailyHack? = nil, teaching: Bool, known: Set<BreachKind>,
+         onMeet: @escaping (BreachKind) -> Void, taught: Set<String> = [], onTeach: @escaping (String) -> Void = { _ in },
          onExit: @escaping () -> Void, record: @escaping (BreachSnapshot) -> BreachOutcome) {
-        _model = State(initialValue: BreachModel(deck: deck, teaching: teaching, known: known, onMeet: onMeet,
-                                                 record: record))
+        _model = State(initialValue: BreachModel(deck: deck, daily: daily, teaching: teaching, known: known, onMeet: onMeet,
+                                                 taught: taught, onTeach: onTeach, record: record))
         self.onExit = onExit
     }
 
@@ -58,9 +59,9 @@ struct BreachView: View {
                             .frame(maxWidth: .infinity)
                             .padding(.top, max(12, safe.top + 2))
                     } else {
-                        RunHeader(overline: model.job?.corp.name ?? "LAYER \(model.layer)",
-                                  title: model.job?.name ?? Self.layerNames[(model.layer - 1) % Self.layerNames.count],
-                                  tint: model.job?.corp.color ?? (model.isBoss ? NeonTheme.danger : NeonTheme.cyan),
+                        RunHeader(overline: model.job?.corp.name ?? (model.daily == nil ? "LAYER \(model.layer)" : "DAILY, LAYER \(model.layer)"),
+                                  title: model.job?.name ?? model.daily?.twist.title ?? Self.layerNames[(model.layer - 1) % Self.layerNames.count],
+                                  tint: model.job?.corp.color ?? (model.isBoss ? NeonTheme.danger : model.daily == nil ? NeonTheme.cyan : NeonTheme.magenta),
                                   score: model.score,
                                   goal: model.job.map { "of \($0.goal.formatted()) \($0.unit)" }, onPause: { model.paused = true }) {
                             ExploitRow(exploits: model.exploits)
@@ -115,7 +116,8 @@ struct BreachView: View {
             } else {
                 RunPause(onResume: { model.paused = false }, onRestart: model.lesson == nil ? restart : nil,
                          onCodex: { showCodex = true }, onExit: onExit) {
-                    if let job = model.job { JobSteps(job: job, up: model.loadout.defences) }
+                    if let job = model.job { JobSteps(steps: job.steps(against: model.loadout.defences), tint: job.corp.color) }
+                    if let daily = model.daily { JobSteps(steps: daily.twist.steps, tint: NeonTheme.magenta) }
                     ForEach(model.exploits, id: \.exploit) { item in
                         HStack(spacing: 12) {
                             ExploitChip(exploit: item.exploit, level: item.level)
@@ -528,7 +530,7 @@ private struct BreachRecap: View {
                 .shadow(color: NeonTheme.cyan, radius: 20)
             if let outcome = model.outcome {
                 HStack {
-                    Text(outcome.isBest ? "New best run" : "Best \(outcome.best.formatted())")
+                    Text(outcome.isBest ? (model.daily == nil ? "New best run" : "New daily best") : "Best \(outcome.best.formatted())")
                         .foregroundStyle(outcome.isBest ? NeonTheme.gold : NeonTheme.textDim)
                     Spacer()
                     Label("+\(outcome.creditsEarned.formatted()) CR", systemImage: "bitcoinsign.circle.fill")
@@ -539,12 +541,19 @@ private struct BreachRecap: View {
             HStack(alignment: .top) {
                 RunStat("Layer", model.layer)
                 RunStat("Longest", model.stats.bestChain)
-                RunStat("Circuits", model.stats.circuits)
+                if let days = model.outcome?.days { RunStat("Days", days) } else { RunStat("Circuits", model.stats.circuits) }
                 RunStat("Clutches", model.stats.clutches)
             }
             .padding(.vertical, 18)
             NeonCTA(title: "Jack back in") { model.restart() }
-            TerminalButton(title: "Menu", color: NeonTheme.textDim, wide: true, action: onExit).padding(.top, 8)
+            HStack(spacing: 10) {
+                if let share = model.outcome?.share {
+                    ShareLink(item: share) { TerminalButtonLabel(title: "Share", color: NeonTheme.gold, wide: true) }
+                        .accessibilityLabel("Share today's result")
+                }
+                TerminalButton(title: "Menu", color: NeonTheme.textDim, wide: true, action: onExit)
+            }
+            .padding(.top, 8)
         }
         .padding(.horizontal, 24)
         .frame(maxWidth: 520)
