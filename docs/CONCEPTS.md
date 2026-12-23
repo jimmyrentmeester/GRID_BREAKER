@@ -46,7 +46,14 @@ Optional handicaps, chosen on their own page and kept between runs. They multipl
 - **Firewall storm** (+40%): up to three times as many firewalls, which stay longer. **Short fuse** (+40%): daemons corrupt
   after 2.2 s instead of the usual time, and sooner in deeper layers.
 
-## The tap modes (Classic and Protocol)
+## Protocol
+A run of campaign jobs on BREACH rules. Three jobs, then a boss, over and over, until the RAM is gone; an exploit after each.
+- **Pool**: HALCYON's jobs and ARGUS, plus every job beaten in the campaign. Each comes by once before any returns.
+- **Per layer**: goals and pace go up, a finished job gives 12 seconds of RAM.
+- **Bosses** start without defences and keep one more each time. Their weapon is yours until the next boss.
+- **Points**: 500 for the first job, 100 more for each next, double for a boss, +25% without a cut.
+
+## The tap mode (Classic)
 Classic is the former Endless; the code still calls it that.
 The sections below describe these.
 

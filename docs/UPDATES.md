@@ -20,7 +20,8 @@ Short, human-readable changelog (newest first).
 - **Daily Hack is a Breach run now**, the same for everyone: same start of every layer, same exploits on offer, same deck.
   Every weekday has its own rule, from a sliding floor on Monday to lights out on Sunday. Your streak carries on.
 - **Modifiers for Breach**: four handicaps that make a run harder and pay more Credits. Breach also gets a leaderboard.
-- Endless is now called Classic. Classic and Protocol play in that same world, with the rules you know.
+- **Protocol is new**: campaign jobs in a row, an exploit after each, a boss every fourth layer. Beat jobs in the campaign to add them.
+- Endless is now called Classic. It plays in that same world, with the rules you know.
 - **The Loadout** replaces the shop. Try every look on a live board before you choose: lines, daemon sets, colours, and
   cores you take from the bosses you beat. Looks now show in every mode. Diving deeper in Breach earns new ones.
 - **Finish a Cyberdeck upgrade** and you can start every Breach run with its exploit.

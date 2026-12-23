@@ -10,7 +10,7 @@ The campaign is TAKEDOWN (Run #125, `docs/TAKEDOWN.md`): sixteen jobs with a rul
 The shop is the Loadout (Run #129, D36): looks that show in every mode, cores to earn, and a start exploit per maxed upgrade.
 Next: TestFlight build from the branch, feel pass on a real iPhone, balance, store screenshots, release.
 The other modes move to BREACH in three steps (D35): 1. Daily hack (Run #128, in main), 2. run modifiers, leaderboard and
-achievements to BREACH and Endless as a smaller "Classic" (Run #130, D37, built), 3. Protocol as a run of Takedown jobs.
+achievements to BREACH and Endless as a smaller "Classic" (Run #130, D37, in main), 3. Protocol as a run of Takedown jobs (Run #131, D38, built).
 Before the release: create the leaderboards `nl.gridbreaker.lb.breach` (classic) and `nl.gridbreaker.lb.dailybreach` (recurring, daily) in App Store Connect.
 
 ## ⏳ v1.3.3 — ASO-ronde (2026-10-04)
