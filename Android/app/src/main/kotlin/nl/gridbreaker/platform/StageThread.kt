@@ -193,15 +193,15 @@ class StageThread(private val assets: AssetManager) {
     private fun measure(took: Double) {
         load += took
         // Thirty pictures give a fair number, but a very slow phone should not wait for all of them.
-        if (++samples < 30 && (samples < 3 || load < 0.5)) return
+        if (++samples < 30 && load < (if (samples < 3) 1.0 else 0.5)) return
         val share = load / samples * refresh / every
         val before = quality
         if (share > 0.8) {
             if (quality <= 0.72f && refresh / every > 80) { every *= 2; quality = 1f } else {
                 // The work goes with the square of the quality, so this lands near the goal at once.
-                quality = maxOf(0.5f, quality * minOf(0.85f, sqrt(0.65 / share).toFloat()))
+                quality = maxOf(0.25f, quality * minOf(0.85f, sqrt(0.65 / share).toFloat()))
             }
-        } else if (share < 0.4 && quality < 1f) { quality = minOf(1f, quality / 0.85f) }
+        } else if (share < 0.4 && quality < 1f) { quality = minOf(1f, quality * sqrt(0.6 / share).toFloat().coerceAtMost(1.4f)) }
         if (quality != before) { Log.i(TAG, "quality %.2f, %.1f ms a picture, every %d".format(quality, load / samples * 1000, every)) }
         lastQuality = quality
         load = 0.0; samples = 0

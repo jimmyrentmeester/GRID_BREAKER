@@ -61,9 +61,10 @@ def words():
                 box = [int(n) for n in re.findall(r"\d+", node.get("bounds", ""))]
                 if label and len(box) == 4:
                     found.append((label, (box[0] + box[2]) // 2, (box[1] + box[3]) // 2))
-            # A slow emulator complains about its own status bar now and then.
+            # A slow emulator complains about its own status bar now and then. About the game it
+            # may complain too: then wait like a player would. "never hung" still counts it.
             patience = [w for w in found if w[0] == "Wait"]
-            if patience and any("System UI" in w[0] for w in found):
+            if patience and any("responding" in w[0] for w in found):
                 shell(f"input tap {patience[0][1]} {patience[0][2]}")
                 time.sleep(2)
                 continue
