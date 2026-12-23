@@ -137,7 +137,7 @@ final class BreachModel {
     }
 
     /// Offers the three exploits that explain themselves: amplifier, leech and deep buffer.
-    private static let openingSeed: UInt64 = 392
+    private static let openingSeed: UInt64 = 2241
 
     /// The tutorial: same stage, same engine, seven fixed boards.
     init(training deck: Cyberdeck) {

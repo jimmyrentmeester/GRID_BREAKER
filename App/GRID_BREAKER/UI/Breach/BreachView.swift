@@ -18,10 +18,11 @@ struct BreachView: View {
     init(deck: Cyberdeck, daily: DailyHack? = nil, modifiers: [RunModifier] = [], opening: Bool = false, teaching: Bool,
          coaching: Bool = false, known: Set<BreachKind>,
          onMeet: @escaping (BreachKind) -> Void, taught: Set<String> = [], onTeach: @escaping (String) -> Void = { _ in },
-         onExit: @escaping () -> Void, record: @escaping (BreachSnapshot) -> BreachOutcome) {
+         onGuide: @escaping (GuideStep) -> Void = { _ in }, onExit: @escaping () -> Void, record: @escaping (BreachSnapshot) -> BreachOutcome) {
         _model = State(initialValue: BreachModel(deck: deck, daily: daily, modifiers: modifiers, opening: opening, teaching: teaching,
                                                  coaching: coaching, known: known, onMeet: onMeet,
                                                  taught: taught, onTeach: onTeach, record: record))
+        self.onGuide = onGuide
         self.onExit = onExit
     }
 

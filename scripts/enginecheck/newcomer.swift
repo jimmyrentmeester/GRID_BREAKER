@@ -54,7 +54,7 @@ check(RunTip.next(for: run, given: given) == nil, "silent outside play")
 check(RunTip.allCases.allSatisfy { $0.text.count <= 36 }, "every tip fits on one line")
 
 // The opening ends in a draft of three exploits that explain themselves
-var engine = BreachEngine(seed: 392, config: .training)
+var engine = BreachEngine(seed: 2241, config: .training)
 let last = BreachLesson.opening.last!
 engine.setUp(last.nodes, sweepRow: last.sweepRow, ram: last.ram, coreLeft: last.coreLeft)
 _ = engine.press(x: 0.5, y: 0.5)
