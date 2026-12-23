@@ -15,37 +15,41 @@ final class LoopSamples: @unchecked Sendable {
     deinit { data.deallocate() }
 }
 
-/// Where the low end of a loop hits, measured from its samples: 0...1 for every moment. The
-/// core on screen breathes with this, so it can never drift from what is heard.
+/// How hard the drums of a loop hit, 0...1 for every moment. The core on screen breathes with
+/// this. The hits come from the same script that plays the drums, so they are exactly in time.
 struct LoopPulse: Sendable {
     /// Frames per value: 400 in a bar, about 6 ms each.
     static let step = 245
-    private let values: [Float]
+    private var values: [Float]
 
-    init(_ loop: LoopSamples) {
-        let count = loop.frames / Self.step
-        // Two gentle low-passes at 90 Hz leave the kick and the bass; snares and hats are gone.
-        let k = Float(1 - exp(-2 * .pi * 90 / LoopMixer.sampleRate))
-        var a: Float = 0, b: Float = 0
-        var level = [Float](repeating: 0, count: count)
-        for i in 0..<count {
-            var sum: Float = 0
-            for frame in (i * Self.step)..<((i + 1) * Self.step) {
-                a += (Float(loop.data[frame * 2]) + Float(loop.data[frame * 2 + 1]) - a) * k
-                b += (a - b) * k
-                sum += b * b
+    /// `hits` holds pairs: the frame of a drum, and its strength.
+    init(frames: Int, hits: [[Double]]) {
+        let count = frames / Self.step
+        values = [Float](repeating: 0, count: count)
+        for hit in hits where hit.count == 2 {
+            let at = hit[0] / Double(Self.step), first = Int(at.rounded(.down)) - 2
+            for i in 0..<min(count, 170) {
+                // Up in two values, down over a third of a second. Past the end it goes on at the start.
+                let since = Double(first + i) - at
+                let height = since < 0 ? max(0, 1 + since / 2) : exp(-since * Double(Self.step) / LoopMixer.sampleRate / 0.13)
+                let index = ((first + i) % count + count) % count
+                values[index] = max(values[index], Float(hit[1] * height))
             }
-            level[i] = (sum / Float(Self.step)).squareRoot()
         }
-        guard let top = level.max(), top > 30 else { values = level.map { _ in 0 }; return }
-        // Up at once, down over a fifth of a second. Twice round, so the end runs into the start.
-        let fall = Float(exp(-Double(Self.step) / LoopMixer.sampleRate / 0.11))
-        var held: Float = 0
-        for i in 0..<(count * 2) {
-            held = max(level[i % count] / top, held * fall)
-            level[i % count] = i < count ? level[i] : held * top
+    }
+
+    /// The bare tempo: four soft beats in a bar, for when there are no drums.
+    static let tempo = LoopPulse(frames: LoopMixer.barFrames, hits: (0..<4).map { [Double($0 * LoopMixer.barFrames / 4), 0.35] })
+
+    /// Every track's drums, from the `beats.json` that `scripts/sound` writes.
+    static func read(_ json: Data) -> [MusicSector: LoopPulse] {
+        let tracks = (try? JSONDecoder().decode([String: [[Double]]].self, from: json)) ?? [:]
+        var pulses: [MusicSector: LoopPulse] = [:]
+        for sector in MusicSector.allCases {
+            guard let hits = tracks[sector.rawValue] else { continue }
+            pulses[sector] = LoopPulse(frames: MusicLayer.beat.bars * LoopMixer.barFrames, hits: hits)
         }
-        values = level.map { let x = min(1, $0 / top); return x * x * (3 - 2 * x) }
+        return pulses
     }
 
     func value(at position: Double) -> Float {

@@ -119,20 +119,22 @@ check(out.suffix(512).allSatisfy { $0 == 0 }, "sound off is silence")
 
 // MARK: The beat on screen
 
-/// Four kicks in a bar (a 50 Hz thump of 0.1 s), with a snare-like 2 kHz burst in between.
-let kicks = LoopSamples(frames: LoopMixer.barFrames)
-for i in 0..<kicks.frames {
-    let since = i % 24_500, off = (i + 12_250) % 24_500
-    let thump = since < 4410 ? 20_000 * sin(2 * .pi * 50 * Double(since) / 44_100) * (1 - Double(since) / 4410) : 0
-    let snap = off < 4410 ? 9000 * sin(2 * .pi * 2000 * Double(off) / 44_100) : 0
-    kicks.data[i * 2] = Int16(thump + snap); kicks.data[i * 2 + 1] = Int16(thump + snap)
+let two = LoopPulse(frames: 98_000, hits: [[0, 1], [24_500, 0.5]])
+check(two.value(at: 0) > 0.98 && abs(two.value(at: 24_500) - 0.5) < 0.02, "the core is largest on the hit itself")
+check(two.value(at: 23_500) < 0.05 && two.value(at: 97_900) > 0.5, "it rises just before, also over the end of the loop")
+var same = true
+for i in 0..<98 {
+    let at = Double(i * 1000)
+    same = same && abs(two.value(at: at) - two.value(at: at + 294_000)) < 0.001 && abs(two.value(at: at) - two.value(at: at - 98_000)) < 0.001
 }
-let hits = LoopPulse(kicks)
-check((0..<4).allSatisfy { beat in (0..<3000).contains { hits.value(at: Double(beat * 24_500 + $0)) > 0.95 } }, "the core pulses on every kick")
-check((0..<4).allSatisfy { hits.value(at: Double($0 * 24_500 + 12_800)) < 0.15 }, "and not on a snare")
-check((0..<98).allSatisfy { abs(hits.value(at: Double($0 * 1000)) - hits.value(at: Double($0 * 1000 + 98_000 * 3))) < 0.001 }
-      && hits.value(at: -23_000) == hits.value(at: 75_000), "the pulse goes round with the loop")
-check(LoopPulse(LoopSamples(frames: 98_000)).value(at: 500) == 0, "a silent loop has no pulse")
+check(same, "the pulse goes round with the loop")
+let pulses = LoopPulse.read((try? Data(contentsOf: URL(fileURLWithPath: "App/GRID_BREAKER/Music/beats.json"))) ?? Data())
+check(pulses.count == MusicSector.allCases.count, "every track has its drums in beats.json")
+for (sector, pulse) in pulses {
+    let bars = (0..<8).map { pulse.value(at: Double($0 * LoopMixer.barFrames)) }
+    check(bars.allSatisfy { $0 > 0.98 }, "\(sector) hits on the first beat of every bar")
+}
+check(LoopPulse.read(Data("nonsense".utf8)).isEmpty, "a damaged beats.json is no crash")
 
 let timed = LoopMixer()
 timed.set(score: score, volume: 0.5, slow: 0)
