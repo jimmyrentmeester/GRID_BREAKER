@@ -14,16 +14,20 @@ struct BreachView: View {
     var onPlay: () -> Void = {}
     /// The recap's tip was followed.
     var onGuide: (GuideStep) -> Void = { _ in }
+    /// The player puts on a look that the run just earned.
+    var onEquip: (LoadoutItem) -> Void = { _ in }
 
     init(deck: Cyberdeck, daily: DailyHack? = nil, modifiers: [RunModifier] = [], opening: Bool = false, teaching: Bool,
          coaching: Bool = false, known: Set<BreachKind>,
          onMeet: @escaping (BreachKind) -> Void, taught: Set<String> = [], onTeach: @escaping (String) -> Void = { _ in },
-         onGuide: @escaping (GuideStep) -> Void = { _ in }, onExit: @escaping () -> Void, record: @escaping (BreachSnapshot) -> BreachOutcome) {
+         onGuide: @escaping (GuideStep) -> Void = { _ in }, onExit: @escaping () -> Void,
+         onEquip: @escaping (LoadoutItem) -> Void, record: @escaping (BreachSnapshot) -> BreachOutcome) {
         _model = State(initialValue: BreachModel(deck: deck, daily: daily, modifiers: modifiers, opening: opening, teaching: teaching,
                                                  coaching: coaching, known: known, onMeet: onMeet,
                                                  taught: taught, onTeach: onTeach, record: record))
         self.onGuide = onGuide
         self.onExit = onExit
+        self.onEquip = onEquip
     }
 
     /// A campaign job. The campaign shows the result, so there is no recap here.
@@ -153,7 +157,10 @@ struct BreachView: View {
             case .playing: EmptyView()
             case .draft:   BreachDraft(model: model).transition(.opacity)
             case .over:
-                if model.job == nil { BreachRecap(model: model, onGuide: onGuide, onExit: onExit).transition(.opacity) }
+                if model.job == nil {
+                    BreachRecap(model: model, onGuide: onGuide, onEquip: { onEquip($0); model.dress() }, onExit: onExit)
+                        .transition(.opacity)
+                }
             case .trained:
                 TrainingDone(onPlay: onPlay, onCyberdeck: onCyberdeck, onCosmetics: onCosmetics, onExit: onExit)
                     .transition(.opacity)
@@ -427,7 +434,7 @@ private struct TrainingDone: View {
             NeonCTA(title: "Jack in", action: onPlay)
             HStack(spacing: 10) {
                 TerminalButton(title: "Cyberdeck", color: NeonTheme.gold, wide: true, action: onCyberdeck)
-                TerminalButton(title: "Cosmetics", color: NeonTheme.gold, wide: true, action: onCosmetics)
+                TerminalButton(title: "Loadout", color: NeonTheme.gold, wide: true, action: onCosmetics)
             }
             TerminalButton(title: "Menu", color: NeonTheme.textDim, wide: true, action: onExit)
         }
@@ -552,6 +559,7 @@ struct RunPause<Details: View>: View {
 private struct BreachRecap: View {
     let model: BreachModel
     let onGuide: (GuideStep) -> Void
+    let onEquip: (LoadoutItem) -> Void
     let onExit: () -> Void
 
     var body: some View {
@@ -585,10 +593,9 @@ private struct BreachRecap: View {
                 if let days = model.outcome?.days { RunStat("Days", days) } else { RunStat("Circuits", model.stats.circuits) }
                 RunStat("Clutches", model.stats.clutches)
             }
-            .padding(.vertical, 18)
-            if let step = model.outcome?.guide {
-                GuideRow(step: step) { onGuide(step) }.padding(.bottom, 8)
-            }
+            .padding(.top, 16)
+            .padding(.bottom, 10)
+            looks.padding(.bottom, 10)
             NeonCTA(title: "Jack back in") { model.restart() }
             HStack(spacing: 10) {
                 if let share = model.outcome?.share {
@@ -603,5 +610,18 @@ private struct BreachRecap: View {
         .frame(maxWidth: 520)
         .frame(maxWidth: .infinity)
         .background(Scrim())
+    }
+
+    /// What the run earned, or else a newcomer's next step, or else what a deeper run brings.
+    @ViewBuilder private var looks: some View {
+        if let outcome = model.outcome {
+            if !outcome.unlocked.isEmpty {
+                UnlockedLooks(items: outcome.unlocked, onEquip: onEquip)
+            } else if let step = outcome.guide {
+                GuideRow(step: step) { onGuide(step) }
+            } else if let next = outcome.next {
+                NextLookRow(next: next)
+            }
+        }
     }
 }

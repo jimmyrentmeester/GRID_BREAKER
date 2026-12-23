@@ -5,6 +5,9 @@ struct BreachOutcome: Equatable {
     var creditsEarned: Int
     var isBest: Bool
     var best: Int
+    /// Looks this run earned, or else the next one that depth brings.
+    var unlocked: [LoadoutItem] = []
+    var next: NextLook?
     /// Daily only: days in a row, and a result to send to friends.
     var days: Int?
     var share: String?
@@ -12,6 +15,12 @@ struct BreachOutcome: Equatable {
     var multiplier = 1.0
     /// What a newcomer could try next.
     var guide: GuideStep?
+}
+
+struct NextLook: Equatable {
+    var item: LoadoutItem
+    var layer: Int
+    var best: Int
 }
 
 /// How a campaign job ended.
@@ -215,8 +224,15 @@ final class BreachModel {
         AudioEngine.shared.play(.start)
     }
 
+    /// Takes over what is equipped now.
+    func dress() {
+        scene.colors = .equipped()
+        scene.wear = .equipped()
+    }
+
     private func begin() {
         snapshot = engine.snapshot
+        dress()
         tempo = BreachTempo()
         stage = .playing
         outcome = nil

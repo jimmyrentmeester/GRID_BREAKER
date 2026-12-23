@@ -3,6 +3,13 @@
 Append-only record of completed runs (newest first). This file — not commit
 prefixes — is the sole record of what's done.
 
+## Run #133 — Onboarding for 2.0 (2026-12-23)
+Maintainer: make sure the onboarding is good. #131 and #132 are left for the other branches of this day.
+- **The first run teaches itself**: four boards without a clock, a real draft, then the run (D40). Skip goes straight to the run.
+- **Tips in the first runs**, each once, with a frame around the RAM bar when it is about RAM.
+- **One next step** on the recap and in the menu. **A page for v1.3 players**, and a short word before Classic.
+- Who sees what is decided in `Core/Models/Newcomer.swift`, from the save alone. New check: `scripts/enginecheck/run.sh newcomer`.
+
 ## Run #130 — Modifiers, leaderboard and achievements move to BREACH; Endless becomes Classic (2026-12-23)
 Second of three steps from the proposal about the other modes (D35). #129 is the Loadout, on its own branch.
 - **Run modifiers on BREACH** (D37): No Fever, Firewall storm, Sudden drain and the new Short fuse in place of Blitz.
@@ -13,6 +20,15 @@ Second of three steps from the proposal about the other modes (D35). #129 is the
   rules, scores and leaderboard, but without modifiers.
 - Checked in the cloud: bot runs per modifier, and the recorded BREACH runs come out of the reference engine unchanged.
   The pull request says what was checked on the Mac.
+
+## Run #129 — The Loadout (2026-12-23)
+Maintainer: look critically at unlocks and cosmetics, and take them to the next level. Approved from a web prototype (D36).
+- **Fitting room** instead of the shop: a live board that plays itself, five shelves, and a tap to try anything on.
+- **Looks show everywhere**: every line and daemon set has its own shader form in BREACH, TAKEDOWN and the tap modes. Six cores.
+- **Goals**: a core from each boss; layers 5, 8, 12 and 15 of BREACH each bring a look. New looks appear at the end of the run.
+- **Cyberdeck**: numbers for BREACH too, and a finished upgrade can start your runs with its exploit (JS reference included).
+- Checked: all 14 engine checks (recorded games replay exactly), a clean build, and pictures of every line, set and core on an
+  iPhone 17 and iPhone SE simulator. Not checked: iPad, Reduce Motion, tapping through it by hand, a real iPhone.
 
 ## Run #128 — The daily hack becomes a BREACH run (2026-12-23)
 Maintainer: weigh all other modes, do they still fit or can they be better? From the proposal: start with the daily.

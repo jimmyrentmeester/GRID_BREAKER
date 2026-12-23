@@ -35,6 +35,17 @@ let back = try JSONDecoder().decode(SaveData.self, from: JSONEncoder().encode(fu
 check(back.cyberdeck.credits == 77 && back.highScores == full.highScores && back.breachBestScore == 9000
       && back.breachSeenKinds == [1, 3] && back.tracksOff == ["kernel"] && back.shuffleTracks, "writing and reading gives the same save")
 
+// The Loadout: an old save starts with the plain core and no start exploit, and keeps what it owned.
+let before = load(#"{"ownedTrailIDs": ["void"], "equippedTrailID": "void", "ownedGlyphIDs": ["runes"], "cyberdeck": {"ramLevel": 8, "start": "warp"}}"#)
+check(before?.ownedCoreIDs == ["data"] && before?.equippedCoreID == "data", "an old save has the data core")
+check(before?.equippedTrailID == "void" && before?.ownedGlyphIDs == ["runes", "classic"], "bought looks stay")
+check(before?.cyberdeck.ramLevel == 8 && before?.cyberdeck.start == nil, "an unknown start exploit is none")
+full.cyberdeck.start = .shield
+full.ownedCoreIDs = ["data", "argus"]
+full.equippedCoreID = "argus"
+let dressed = try JSONDecoder().decode(SaveData.self, from: JSONEncoder().encode(full))
+check(dressed.cyberdeck.start == .shield && dressed.equippedCoreID == "argus", "core and start exploit are saved")
+
 // An older save has no TAKEDOWN yet; a damaged one costs only the campaign's bad fields.
 check(load(#"{"campaignStars": [3, 2], "campaignProgress": 2}"#)?.takedown == TakedownSave(), "an old save starts the new map fresh")
 let job = TakedownJob.all[0]

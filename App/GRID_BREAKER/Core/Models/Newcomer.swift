@@ -39,7 +39,7 @@ enum GuideStep: String, CaseIterable, Sendable {
         case .upgrade:   return "Spend your Credits on an upgrade that stays"
         case .campaign:  return "Take on four megacorps and their bosses"
         case .daily:     return "Play today's run, the same one for everyone"
-        case .look:      return "Change the colours of your grid"
+        case .look:      return "Dress up your line, daemons and core"
         case .modifiers: return "Make a run harder and earn more Credits"
         }
     }
@@ -70,6 +70,7 @@ enum GuideStep: String, CaseIterable, Sendable {
             return !save.dailyStreakDay.isEmpty
         case .look:
             return save.equippedPaletteID != "classic" || save.equippedTrailID != "comet" || save.equippedGlyphID != "classic"
+                || save.equippedCoreID != "data"
         case .modifiers:
             return !save.enabledModifierIDs.isEmpty
         }

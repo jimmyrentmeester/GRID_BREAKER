@@ -70,6 +70,13 @@ enum Palettes {
                 accent:     Color(red: 0.78, green: 1.00, blue: 1.00),
                 gridDim:    Color(red: 0.30, green: 0.34, blue: 0.42)),
         // ── Prestige (earn-only — the aspirational shelf, listed last) ──────────
+        Palette(id: "abyss", name: "Abyss", cost: 0,
+                background: Color(red: 0.00, green: 0.025, blue: 0.05),
+                primary:    Color(red: 0.10, green: 1.00, blue: 0.80),   // deep-sea glow
+                secondary:  Color(red: 0.30, green: 0.42, blue: 1.00),
+                accent:     Color(red: 1.00, green: 0.62, blue: 0.50),   // coral
+                gridDim:    Color(red: 0.06, green: 0.30, blue: 0.42),
+                prestige:   .breachLayer(15)),
         Palette(id: "circuit", name: "Circuit", cost: 0,
                 background: Color(red: 0.01, green: 0.045, blue: 0.025),
                 primary:    Color(red: 0.25, green: 1.00, blue: 0.55),   // PCB trace green
@@ -89,9 +96,9 @@ enum Palettes {
     static func byID(_ id: String) -> Palette { all.first { $0.id == id } ?? classic }
 }
 
-/// A purchasable tap-trail skin (cosmetic) — a neon "data stream" that connects
-/// your successive taps with a fading beam (plus a node at each tap), so even a
-/// tap-only game leaves a real trail. Colors resolve through the equipped palette.
+/// The line (cosmetic): how the line you draw in BREACH and the campaign looks, and the
+/// trail behind your taps in the tap modes. Its colour resolves through the equipped
+/// palette; whatever the style, a longer line still turns hotter.
 struct TrailSkin: Identifiable, Sendable, Equatable {
     enum Dot: Sendable { case circle, square, diamond }
     /// `chrome` is a fixed metallic silver-white — a prestige look that reads as
@@ -99,7 +106,11 @@ struct TrailSkin: Identifiable, Sendable, Equatable {
     enum Tint: Sendable { case primary, secondary, accent, chrome }
     let id: String
     let name: String
+    let text: String
     let cost: Int
+    /// Which of the line styles in LoadoutShapes.h; 0 is Comet.
+    let style: Int
+    // The tap modes: a node at each tap and a beam between them.
     let dot: Dot
     let tint: Tint
     let size: CGFloat        // node size at each tap
@@ -109,11 +120,11 @@ struct TrailSkin: Identifiable, Sendable, Equatable {
     var prestige: Prestige? = nil
 
     var isOff: Bool { id == "none" }
-    func color() -> Color {
+    func color(in palette: Palette = NeonTheme.current) -> Color {
         switch tint {
-        case .primary:   return NeonTheme.cyan
-        case .secondary: return NeonTheme.magenta
-        case .accent:    return NeonTheme.gold
+        case .primary:   return palette.primary
+        case .secondary: return palette.secondary
+        case .accent:    return palette.accent
         case .chrome:    return Color(red: 0.93, green: 0.96, blue: 1.00)
         }
     }
@@ -143,83 +154,104 @@ struct TrailSkin: Identifiable, Sendable, Equatable {
 }
 
 enum TrailSkins {
-    static let none = TrailSkin(id: "none", name: "None", cost: 0, dot: .circle, tint: .primary, size: 0, lineWidth: 0, dashed: false)
+    static let none = TrailSkin(id: "none", name: "Bare", text: "Nothing but the line. For purists.",
+                                cost: 0, style: 1, dot: .circle, tint: .primary, size: 0, lineWidth: 0, dashed: false)
     static let all: [TrailSkin] = [
+        TrailSkin(id: "comet", name: "Comet", text: "A live wire that opens up as your line grows.",
+                  cost: 0, style: 0, dot: .circle, tint: .primary, size: 9, lineWidth: 4, dashed: false),
         none,
-        TrailSkin(id: "comet",  name: "Comet",      cost: 0,   dot: .circle,  tint: .primary,   size: 9,  lineWidth: 4,   dashed: false),
-        TrailSkin(id: "pixel",  name: "Pixel Dust", cost: 400, dot: .square,  tint: .secondary, size: 9,  lineWidth: 5,   dashed: true),
-        TrailSkin(id: "spark",  name: "Spark",      cost: 600, dot: .circle,  tint: .accent,    size: 6,  lineWidth: 2.5, dashed: false),
-        TrailSkin(id: "plasma", name: "Plasma",     cost: 900, dot: .diamond, tint: .secondary, size: 13, lineWidth: 7,   dashed: false),
-        TrailSkin(id: "laser",  name: "Laser",      cost: 500, dot: .circle,  tint: .accent,    size: 4,  lineWidth: 2,   dashed: false),
-        TrailSkin(id: "hexbits", name: "Hexbits",   cost: 650, dot: .square,  tint: .primary,   size: 10, lineWidth: 5,   dashed: true),
-        TrailSkin(id: "void",   name: "Voidstream", cost: 1000, dot: .diamond, tint: .primary,  size: 12, lineWidth: 6.5, dashed: true),
+        TrailSkin(id: "pixel", name: "Pixel Dust", text: "Square bits that march along and shake loose.",
+                  cost: 400, style: 2, dot: .square, tint: .secondary, size: 9, lineWidth: 5, dashed: true),
+        TrailSkin(id: "laser", name: "Laser", text: "White hot and dead straight.",
+                  cost: 500, style: 5, dot: .circle, tint: .accent, size: 4, lineWidth: 2, dashed: false),
+        TrailSkin(id: "spark", name: "Spark", text: "Lightning between daemons. Never the same twice.",
+                  cost: 600, style: 3, dot: .circle, tint: .accent, size: 6, lineWidth: 2.5, dashed: false),
+        TrailSkin(id: "hexbits", name: "Hexbits", text: "A chain of hexagons, pulled tight.",
+                  cost: 650, style: 6, dot: .square, tint: .primary, size: 10, lineWidth: 5, dashed: true),
+        TrailSkin(id: "plasma", name: "Plasma", text: "Two strands that twist around each other.",
+                  cost: 900, style: 4, dot: .diamond, tint: .secondary, size: 13, lineWidth: 7, dashed: false),
+        TrailSkin(id: "void", name: "Voidstream", text: "A crack in the grid with stars behind it.",
+                  cost: 1000, style: 7, dot: .diamond, tint: .primary, size: 12, lineWidth: 6.5, dashed: true),
         // ── Prestige (earn-only — the aspirational shelf, listed last) ──────────
-        TrailSkin(id: "chrome",   name: "Chrome",   cost: 0, dot: .circle, tint: .chrome, size: 8,  lineWidth: 3.5, dashed: false, prestige: .stars(12)),
-        TrailSkin(id: "daybreak", name: "Daybreak", cost: 0, dot: .circle, tint: .accent, size: 11, lineWidth: 5.5, dashed: false, prestige: .dailyStreak(7)),
+        TrailSkin(id: "tracer", name: "Tracer", text: "Rounds fired down your own line.",
+                  cost: 0, style: 10, dot: .circle, tint: .primary, size: 7, lineWidth: 3, dashed: true, prestige: .breachLayer(8)),
+        TrailSkin(id: "chrome", name: "Chrome", text: "Liquid metal. It mirrors, whatever your colours are.",
+                  cost: 0, style: 8, dot: .circle, tint: .chrome, size: 8, lineWidth: 3.5, dashed: false, prestige: .stars(12)),
+        TrailSkin(id: "daybreak", name: "Daybreak", text: "A sunrise that runs along your line.",
+                  cost: 0, style: 9, dot: .circle, tint: .accent, size: 11, lineWidth: 5.5, dashed: false, prestige: .dailyStreak(7)),
     ]
     static func byID(_ id: String) -> TrailSkin { all.first { $0.id == id } ?? none }
     /// Equipped skin — set at launch + on equip (mirrors `NeonTheme.current`).
     static var equipped: TrailSkin = none
 }
 
-/// A purchasable node glyph set (cosmetic): alternate glyphs for the daemons and
-/// hazards on the grid. Render-layer only — colors, rings, hitboxes, lifespans and
-/// the functional signage (fever bolt, power-up icons, DAEMON SET numbers) never
-/// change, so every set stays as learnable as Classic. The firewall glyph must keep
-/// reading as "danger" in every set (it's the one node you must never tap).
+/// A set of daemons (cosmetic): what everything on the grid is made of, in every mode.
+/// Colours, life rings, clamps, hitboxes and lifespans never change, every kind keeps its
+/// own silhouette, and a firewall is a red danger sign in all of them.
 struct GlyphSet: Identifiable, Sendable, Equatable {
-    /// One node glyph: an SF Symbol, or a text character drawn in the mono font
-    /// (runes / kanji / box-drawing — all system-font, no assets).
-    enum Glyph: Sendable, Equatable {
-        case symbol(String)
-        case text(String)
-    }
     let id: String
     let name: String
+    let text: String
     let cost: Int
-    let standard: Glyph
-    let armored: Glyph      // shell intact
-    let breached: Glyph     // shell cracked (one hit left)
-    let firewall: Glyph
-    let cache: Glyph
-    let worm: Glyph
-    let intrusion: Glyph
+    /// Which of the sets in LoadoutShapes.h; 0 is the crystals.
+    let style: Int
+    /// Signs drawn on the pieces: daemon, armored, cache, firewall, worm (the order of `BreachKind`).
+    var signs: [String] = []
+    var prestige: Prestige? = nil
 }
 
 enum GlyphSets {
-    static let classic = GlyphSet(
-        id: "classic", name: "Classic", cost: 0,
-        standard: .symbol("circle.grid.cross.fill"),
-        armored:  .symbol("lock.shield.fill"),
-        breached: .symbol("lock.open.fill"),
-        firewall: .symbol("exclamationmark.triangle.fill"),
-        cache:    .symbol("square.stack.3d.up.fill"),
-        worm:     .symbol("scribble.variable"),
-        intrusion: .symbol("hexagon.fill"))
+    static let classic = GlyphSet(id: "classic", name: "Crystal", text: "Cut glass, lit from inside.", cost: 0, style: 0)
 
     static let all: [GlyphSet] = [
         classic,
-        // Blocky segment glyphs — an old handheld's LCD. The firewall stays a triangle.
-        GlyphSet(id: "lcd", name: "Retro LCD", cost: 700,
-                 standard: .text("▦"), armored: .text("▣"), breached: .text("▢"),
-                 firewall: .text("▲"), cache: .text("◆"), worm: .text("∿"),
-                 intrusion: .text("▓")),
+        GlyphSet(id: "lcd", name: "Retro LCD", text: "Sprites from a handheld that never was.", cost: 700, style: 1),
         // Elder futhark — arcane sigils in the machine. Algiz (ᛉ) spikes = hazard.
-        GlyphSet(id: "runes", name: "Runes", cost: 800,
-                 standard: .text("ᚠ"), armored: .text("ᛟ"), breached: .text("ᚢ"),
-                 firewall: .text("ᛉ"), cache: .text("ᛜ"), worm: .text("ᛋ"),
-                 intrusion: .text("ᛞ")),
-        // Cyberpunk signage: 閉/開 = closed/open shell, 危 = danger, 宝 = treasure,
-        // 虫 = worm/bug, 敵 = enemy. Meaning-bearing, on-theme.
-        GlyphSet(id: "neotokyo", name: "Neo-Tokyo", cost: 900,
-                 standard: .text("デ"), armored: .text("閉"), breached: .text("開"),
-                 firewall: .text("危"), cache: .text("宝"), worm: .text("虫"),
-                 intrusion: .text("敵")),
+        GlyphSet(id: "runes", name: "Runes", text: "Carved stone with a sign that glows.", cost: 800, style: 2,
+                 signs: ["ᚠ", "ᛟ", "ᛜ", "ᛉ", "ᛋ"]),
+        // Cyberpunk signage: 閉 = closed shell, 宝 = treasure, 危 = danger, 虫 = worm/bug.
+        GlyphSet(id: "neotokyo", name: "Neo-Tokyo", text: "Street signs made of light.", cost: 900, style: 3,
+                 signs: ["デ", "閉", "宝", "危", "虫"]),
+        GlyphSet(id: "firefly", name: "Fireflies", text: "A glass cage with a light that breathes.", cost: 0, style: 4,
+                 prestige: .breachLayer(5)),
     ]
 
     static func byID(_ id: String) -> GlyphSet { all.first { $0.id == id } ?? classic }
     /// Equipped set — applied at launch + on equip (mirrors `NeonTheme.current`).
     static var equipped: GlyphSet = classic
+}
+
+/// What hangs at the end of the tunnel (cosmetic, only ever earned). The Wardens of BREACH
+/// and the targets of the campaign keep their own look: those tell you what you are up against.
+struct CoreSkin: Identifiable, Sendable, Equatable {
+    enum Look: Sendable, Equatable { case data, boss(Corp), singularity }
+    let id: String
+    let name: String
+    let text: String
+    let look: Look
+    var prestige: Prestige? = nil
+}
+
+enum CoreSkins {
+    static let data = CoreSkin(id: "data", name: "Data core", text: "The original. A new shape every layer.", look: .data)
+
+    static let all: [CoreSkin] = [
+        data,
+        boss(.halcyon, id: "argus", "Argus eye", "It follows your finger. It blinks when you hurt it."),
+        boss(.helix, id: "hydra", "Hydra heart", "It beats faster the closer it is to breaking."),
+        boss(.aurum, id: "midas", "Midas vault", "The door gives way while you break it."),
+        boss(.kryos, id: "zero", "Zero star", "Cold outside, on fire inside."),
+        CoreSkin(id: "singularity", name: "Singularity", text: "Every daemon you break falls into it.",
+                 look: .singularity, prestige: .breachLayer(12)),
+    ]
+
+    private static func boss(_ corp: Corp, id: String, _ name: String, _ text: String) -> CoreSkin {
+        CoreSkin(id: id, name: name, text: text, look: .boss(corp), prestige: .boss(corp))
+    }
+
+    static func byID(_ id: String) -> CoreSkin { all.first { $0.id == id } ?? data }
+    /// Equipped core — applied at launch + on equip (mirrors `NeonTheme.current`).
+    static var equipped: CoreSkin = data
 }
 
 /// An app-icon cosmetic. `iconName` is the alternate `.appiconset` name passed to
@@ -247,31 +279,23 @@ enum AppIconStyles {
 /// rule itself is `Prestige.met` in Core. Idempotent, retroactive (a player who
 /// already has 24★ is granted on the next sweep) and permanent (grants never revoke).
 enum PrestigeUnlocks {
-    /// Grant anything newly earned; returns display names for the celebration toast.
+    /// Grant anything newly earned, and return it for the celebration.
     @MainActor
-    static func sync(store: GameStore) -> [String] {
-        var out: [String] = []
-        let stars = store.totalStars
-        func met(_ p: Prestige) -> Bool {
-            p.met(totalStars: stars, campaignProgress: store.campaignProgress,
-                  dailyStreak: store.lastDailyStreak)
+    static func sync(store: GameStore) -> [LoadoutItem] {
+        let feats = store.feats
+        return LoadoutItem.all.filter { item in
+            guard let goal = item.prestige, goal.met(feats) else { return false }
+            return item.grant(in: store)
         }
-        for p in Palettes.all {
-            if let pr = p.prestige, met(pr), store.grantPalette(id: p.id) {
-                out.append("\(p.name) palette")
-            }
+    }
+
+    /// The look that the next few BREACH layers bring, for the end of a run.
+    static func next(after layer: Int) -> (item: LoadoutItem, layer: Int)? {
+        LoadoutItem.all.compactMap { item in
+            guard case let .breachLayer(goal) = item.prestige, goal > layer else { return nil }
+            return (item, goal)
         }
-        for t in TrailSkins.all {
-            if let pr = t.prestige, met(pr), store.grantTrail(id: t.id) {
-                out.append("\(t.name) trail")
-            }
-        }
-        for i in AppIconStyles.all {
-            if let pr = i.prestige, met(pr), store.grantIcon(id: i.id) {
-                out.append("\(i.name) app icon")
-            }
-        }
-        return out
+        .min { $0.layer < $1.layer }
     }
 }
 

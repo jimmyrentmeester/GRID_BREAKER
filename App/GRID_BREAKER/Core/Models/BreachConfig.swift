@@ -209,15 +209,22 @@ struct BreachDeck: Sendable, Equatable {
     /// Firewalls the line may pass through, once each, for the whole run.
     var ghosts = 0
     var feverBonus = 0.0
+    /// An exploit that is installed before the first layer.
+    var start: BreachExploit?
 
     static let starter = BreachDeck()
+
+    static let ramPerLevel = 1.5
+    static let linkPerLevel = 0.025
+    static let feverPerLevel = 0.75
 }
 
 extension BreachDeck {
     init(_ deck: Cyberdeck) {
-        ramBonus = 1.5 * Double(deck.ramLevel)
-        linkBonus = 0.025 * Double(deck.decodeSpeedLevel)
+        ramBonus = Self.ramPerLevel * Double(deck.ramLevel)
+        linkBonus = Self.linkPerLevel * Double(deck.decodeSpeedLevel)
         ghosts = deck.shieldLevel
-        feverBonus = 0.75 * Double(deck.feverLevel)
+        feverBonus = Self.feverPerLevel * Double(deck.feverLevel)
+        start = deck.start.flatMap { $0.isMaxed(in: deck) ? $0.startExploit : nil }
     }
 }

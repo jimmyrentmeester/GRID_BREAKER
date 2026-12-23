@@ -36,6 +36,17 @@ struct BreachLayout: Equatable {
         coreRadius = max(16, (board.minY / 2 - 6) / 1.5)
     }
 
+    /// The Loadout screen: core and board share the free part of the screen, `room`.
+    init(room: CGRect, in size: CGSize) {
+        self.size = size
+        let side = min(room.width, room.height * 0.68)
+        board = CGRect(x: room.midX - side / 2, y: room.maxY - side, width: side, height: side)
+        headlineY = board.minY
+        let above = room.height - side
+        core = CGPoint(x: room.midX, y: room.minY + above / 2)
+        coreRadius = max(14, (above / 2 - 4) / 1.5)
+    }
+
     /// Top edge of the RAM bar.
     var barY: CGFloat { board.minY - 34 }
 
