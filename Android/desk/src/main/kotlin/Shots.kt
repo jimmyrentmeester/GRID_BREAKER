@@ -126,6 +126,7 @@ fun playedStore(): GameStore = GameStore(Memory()).apply {
     for (id in 1..4) { recordJob(JobResult(TakedownJob.job(id)!!, false, true, if (id == 2) 1 else 0, 20.0, 1.0)) }
     recordJob(JobResult(TakedownJob.job(5)!!, false, true, 0, 20.0, 1.0))
     keepLoot(BreachExploit.entries[0], Corp.halcyon)
+    updateSheet()
 }
 
 fun takeShots(repo: String, folder: String, only: String?) {
@@ -173,6 +174,20 @@ fun takeShots(repo: String, folder: String, only: String?) {
     for (screen in listOf(Screen.cyberdeck, Screen.scores, Screen.codex, Screen.rapSheet, Screen.loadout)) {
         shoot("long-$screen", screen, w = 390, h = 3000) { settled() }
     }
+    shoot("charge", Screen.rapSheet) {
+        pass(0.3)
+        Thread.sleep(600)       // the page itself waits by the real clock
+        pass(1.5)
+        shot("counted")
+        tap(150, 335)
+        pass(0.6)
+        shot()
+    }
+    // Everything bought: the choice of a start exploit.
+    shoot("maxed", Screen.cyberdeck, playedStore().apply {
+        for (upgrade in CyberdeckUpgrade.entries) { repeat(upgrade.maxLevel) { purchase(upgrade) } }
+        startRuns(CyberdeckUpgrade.ram)
+    }, h = 1100) { settled() }
     shoot("looks", Screen.loadout) {
         pass(0.8)
         // Every shelf, and the third look on it.
