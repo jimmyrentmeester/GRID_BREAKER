@@ -104,7 +104,6 @@ export class Takedown extends Breach{
  get isBoss(){return !!this.job?.boss}
  // pieces that belong to the rule do not count as daemons, so the board stays equally full
  target(){return super.target()+this.nodes.filter(n=>n.fixed&&n.kind!=='firewall').length}
- center(cell){return[cell%this.cols+.5,Math.floor(cell/this.cols)+.5]}
  piece(cell,kind,more={}){this.clear(cell);const n={id:this.nextID++,cell,kind,life:FOREVER,max:FOREVER,linked:false,shell:false,hop:FOREVER,age:0,fixed:true,...more};this.nodes.push(n);return n}
  clear(cell){const n=this.at(cell);if(!n)return;this.chain=this.chain.filter(id=>id!==n.id);this.nodes.splice(this.nodes.indexOf(n),1)}
  /** Healing builds up in whole points, so the core stays an integer. */
@@ -136,13 +135,12 @@ export class Takedown extends Breach{
   return[...before,...ev]}
  /** A random cell with nothing on it, or -1. */
  vacant(){const free=[];for(let i=0;i<this.cells;i++)if(!this.at(i))free.push(i);return free.length?free[this.rng.int(free.length)]:-1}
- sweep(axis,index){this.sweeps.push({axis,index,t:0,fired:false});return{t:'sweepWarn',axis,index}}
 }
 
 // ---------- shared parts ----------
 
 /** Lights that catch a fingertip. `catchTime` is how long it may stay in one. */
-class Lights{
+export class Lights{
  constructor(g,catchTime){this.g=g;this.list=[];this.catchTime=catchTime;this.seen=0}
  add(speed,r,chase=false){const g=this.g,l={x:g.rng.unit()*g.cols,y:g.rng.unit()*g.cols,tx:0,ty:0,speed,r,chase,on:true};this.aim(l);this.list.push(l);return l}
  aim(l){const g=this.g;l.tx=.4+g.rng.unit()*(g.cols-.8);l.ty=.4+g.rng.unit()*(g.cols-.8)}
@@ -208,7 +206,7 @@ class Lock{
 }
 
 /** Traces that aim at your line, or at random when there is none. */
-class Wires{
+export class Wires{
  constructor(g,every){this.g=g;this.every=every;this.t=0}
  tick(dt){const g=this.g;if(g.fever>0)return[];this.t+=dt;if(this.t<this.every)return[];this.t=0;const axis=g.rng.int(2);
   const cell=g.chain.length?g.node(g.chain[g.rng.int(g.chain.length)]).cell:g.rng.int(g.cells);return[g.sweep(axis,axis===0?Math.floor(cell/g.cols):cell%g.cols)]}
@@ -227,7 +225,7 @@ class Ice{
 }
 
 /** Rows that slide one cell at a time, neighbours in opposite directions. A held row stays put. */
-class Floor{
+export class Floor{
  constructor(g,every){this.g=g;this.every=every;this.t=0;this.dir=g.rng.int(2)}
  way(row){return(row+this.dir)%2===0?1:-1}
  tick(dt){const g=this.g,n=g.cols;this.t+=dt;if(this.t<this.every)return[];this.t=0;const held=new Set(g.chain.map(id=>Math.floor(g.node(id).cell/n)));
@@ -236,7 +234,7 @@ class Floor{
 }
 
 /** Freezes that punish any movement of a held line. */
-class Cold{
+export class Cold{
  constructor(g,every){this.g=g;this.every=every;this.t=0;this.state='calm';this.from=null;this.mult=1}
  take(){const m=this.mult;this.mult=1;return m}
  tick(dt){const g=this.g,live=g.holding&&g.chain.length>0;this.t+=dt;if(!live){this.mult=1;this.from=null}
