@@ -406,6 +406,19 @@ the first BREACH run shows the verb with a ghost finger, the lessons are in Sett
 - **One engine.** The rules hook into `BreachEngine` instead of forking it, so a feel fix reaches both modes. BREACH
   itself is unchanged: its recorded games still replay exactly.
 
+## D35 — The daily hack is a BREACH run (replaces the daily of D20)
+**2026-12-23.** The maintainer asked which of the other modes still fit, and chose to start with the daily.
+- **Same run means same run.** One random stream for spawns and drafts drifted apart as soon as two players played
+  differently. Now every layer and every draft has its own seed from the date, so what you did never changes what comes.
+  Within a layer the board still answers to your play.
+- **A standard deck** (`BreachDeck.daily`), or bought upgrades would decide the score. It still pays Credits.
+- **A rule per weekday**, so there is a reason to come back tomorrow. Five borrow the moving parts of a Takedown job,
+  which also gives them an example to show; two only change what spawns.
+- **As many tries as you like**, the best one counts. The streak and its cosmetic work as before.
+- **A new leaderboard id** (`nl.gridbreaker.lb.dailybreach`): v1.3 still reports tap scores, which are far
+  lower, to the old one. It has to be made in App Store Connect before the release; until then reports fail silently.
+- It does not count toward the BREACH best: other deck, other rules.
+
 ## D33 — The soundtrack is an instrument the game plays (amends D12, replaces the set of D24)
 **2026-12-22.** The maintainer asked for more modern effects, and music that moves with level and intensity.
 - **Made in code, not with Gemini.** A generated track is one finished mix; the documentation mentions no

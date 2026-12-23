@@ -118,7 +118,7 @@ struct MusicScore: Sendable, Equatable {
     /// to the layer after it, so the new track is in before the drums return.
     static func breach(_ run: BreachSnapshot, _ playlist: MusicPlaylist = MusicPlaylist()) -> MusicScore {
         let cycle = (run.layer - 1) / 4, step = (run.layer - 1) % 4
-        if let job = run.rule?.job { return takedown(run, job, playlist) }
+        if let job = run.job { return takedown(run, job, playlist) }
         let every = bossEvery
         let layer = run.phase == .draft ? run.layer + 1 : run.layer
         let boss = run.phase == .draft ? layer % every == 0 : run.isBoss

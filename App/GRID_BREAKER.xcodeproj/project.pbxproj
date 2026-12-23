@@ -42,12 +42,15 @@
 		GBB100000000000000000017 /* BreachShaders.metal in Sources */ = {isa = PBXBuildFile; fileRef = GBB100000000000000000016 /* BreachShaders.metal */; };
 		GBB100000000000000000019 /* BreachStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBB100000000000000000018 /* BreachStage.swift */; };
 		GBB100000000000000000021 /* BreachView.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBB100000000000000000020 /* BreachView.swift */; };
+		GBD200000000000000000026 /* DailyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBD200000000000000000025 /* DailyView.swift */; };
 		GBB100000000000000000023 /* NeonRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBB100000000000000000022 /* NeonRenderer.swift */; };
 		GBD200000000000000000002 /* Takedown.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBD200000000000000000001 /* Takedown.swift */; };
 		GBD200000000000000000004 /* TakedownRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBD200000000000000000003 /* TakedownRules.swift */; };
+		GBD200000000000000000024 /* DailyRules.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBD200000000000000000023 /* DailyRules.swift */; };
 		GBD200000000000000000006 /* TakedownScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBD200000000000000000005 /* TakedownScene.swift */; };
 		GBD200000000000000000008 /* CampaignView.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBD200000000000000000007 /* CampaignView.swift */; };
 		GBD200000000000000000012 /* TakedownGuide.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBD200000000000000000011 /* TakedownGuide.swift */; };
+		GBD200000000000000000022 /* DailyHack.swift in Sources */ = {isa = PBXBuildFile; fileRef = GBD200000000000000000021 /* DailyHack.swift */; };
 		GBD200000000000000000014 /* takedown_demos.json in Resources */ = {isa = PBXBuildFile; fileRef = GBD200000000000000000013 /* takedown_demos.json */; };
 /* End PBXBuildFile section */
 
@@ -89,13 +92,16 @@
 		GBB100000000000000000016 /* BreachShaders.metal */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.metal; path = BreachShaders.metal; sourceTree = "<group>"; };
 		GBB100000000000000000018 /* BreachStage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BreachStage.swift; sourceTree = "<group>"; };
 		GBB100000000000000000020 /* BreachView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BreachView.swift; sourceTree = "<group>"; };
+		GBD200000000000000000025 /* DailyView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyView.swift; sourceTree = "<group>"; };
 		GBB100000000000000000022 /* NeonRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NeonRenderer.swift; sourceTree = "<group>"; };
 		GBD200000000000000000001 /* Takedown.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Takedown.swift; sourceTree = "<group>"; };
 		GBD200000000000000000003 /* TakedownRules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TakedownRules.swift; sourceTree = "<group>"; };
+		GBD200000000000000000023 /* DailyRules.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyRules.swift; sourceTree = "<group>"; };
 		GBD200000000000000000005 /* TakedownScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TakedownScene.swift; sourceTree = "<group>"; };
 		GBD200000000000000000007 /* CampaignView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CampaignView.swift; sourceTree = "<group>"; };
 		GBD200000000000000000009 /* TakedownShapes.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = TakedownShapes.h; sourceTree = "<group>"; };
 		GBD200000000000000000011 /* TakedownGuide.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TakedownGuide.swift; sourceTree = "<group>"; };
+		GBD200000000000000000021 /* DailyHack.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyHack.swift; sourceTree = "<group>"; };
 		GBD200000000000000000013 /* takedown_demos.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = takedown_demos.json; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -159,6 +165,7 @@
 			children = (
 				GBD200000000000000000001 /* Takedown.swift */,
 				GBD200000000000000000011 /* TakedownGuide.swift */,
+				GBD200000000000000000021 /* DailyHack.swift */,
 				GBB100000000000000000001 /* BreachConfig.swift */,
 				GBC100000000000000000003 /* MusicScore.swift */,
 				GBB100000000000000000003 /* BreachTraining.swift */,
@@ -177,6 +184,7 @@
 			isa = PBXGroup;
 			children = (
 				GBD200000000000000000003 /* TakedownRules.swift */,
+				GBD200000000000000000023 /* DailyRules.swift */,
 				GBB100000000000000000005 /* BreachEngine.swift */,
 				GBB100000000000000000025 /* BreachTempo.swift */,
 				GB0000000000000000000005 /* GridEngine.swift */,
@@ -243,6 +251,7 @@
 				GBB100000000000000000016 /* BreachShaders.metal */,
 				GBB100000000000000000018 /* BreachStage.swift */,
 				GBB100000000000000000020 /* BreachView.swift */,
+				GBD200000000000000000025 /* DailyView.swift */,
 				GBB100000000000000000022 /* NeonRenderer.swift */,
 			);
 			path = Breach;
@@ -332,11 +341,14 @@
 			files = (
 				GBB100000000000000000023 /* NeonRenderer.swift in Sources */,
 				GBB100000000000000000021 /* BreachView.swift in Sources */,
+				GBD200000000000000000026 /* DailyView.swift in Sources */,
 				GBB100000000000000000019 /* BreachStage.swift in Sources */,
 				GBB100000000000000000017 /* BreachShaders.metal in Sources */,
 				GBD200000000000000000002 /* Takedown.swift in Sources */,
 				GBD200000000000000000012 /* TakedownGuide.swift in Sources */,
+				GBD200000000000000000022 /* DailyHack.swift in Sources */,
 				GBD200000000000000000004 /* TakedownRules.swift in Sources */,
+				GBD200000000000000000024 /* DailyRules.swift in Sources */,
 				GBD200000000000000000006 /* TakedownScene.swift in Sources */,
 				GBD200000000000000000008 /* CampaignView.swift in Sources */,
 				GBB100000000000000000015 /* BreachScene.swift in Sources */,

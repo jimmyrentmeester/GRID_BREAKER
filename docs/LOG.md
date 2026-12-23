@@ -3,6 +3,19 @@
 Append-only record of completed runs (newest first). This file — not commit
 prefixes — is the sole record of what's done.
 
+## Run #128 — The daily hack becomes a BREACH run (2026-12-23)
+Maintainer: weigh all other modes, do they still fit or can they be better? From the proposal: start with the daily.
+- **One run for everyone**: every layer and every draft has its own seed from the date, with a standard deck (D35).
+  With one seed for the whole run, as before, playing differently changed what came next.
+- **A rule per weekday** (`DailyHack.swift`, `DailyRules.swift`), five of them with the moving parts of a Takedown job.
+- **A page of its own**: the rule in a playing example and three steps, the week, today's best, the streak. The steps are
+  also in the pause menu; the recap shows days in a row and shares the result.
+- Pays on the BREACH curve, keeps the streak and its cosmetic, reports to a new leaderboard that still has to be made.
+- **Fixed on the way**: playing examples asked for a texture of up to 9,614 pixels wide, past what the simulator allows.
+- Checked: 14 recorded runs (two per rule) replay exactly in Swift, the breach and takedown recordings too, app build,
+  the daily page on all seven days on an iPhone 17 and an iPhone SE.
+  Not checked: a run on screen, pause, draft and recap, the shortened page on the SE, and feel on a real iPhone.
+
 ## Run #127 — Room for the Game Center icon (2026-12-23)
 Maintainer: the Game Center icon at the top right overlaps the UI.
 - Apple floats its access point over the top right corner of the main menu, exactly where the Credits stood. The Credits now
