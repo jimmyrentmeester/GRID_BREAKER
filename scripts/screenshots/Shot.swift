@@ -66,13 +66,11 @@ final class ShotPilot {
             }
             guard !targets.isEmpty else { return }
             if !down {
-                let start = targets.min { a, b in
-                    func cost(_ t: BreachNode) -> Double {
-                        let c = center(t.cell)
-                        return hypot(c.x - pos.x, c.y - pos.y) + t.life * 0.6
-                    }
-                    return cost(a) < cost(b)
-                }!
+                var start = targets[0], best = Double.infinity
+                for target in targets {
+                    let c = center(target.cell), cost = hypot(c.x - pos.x, c.y - pos.y) + target.life * 0.6
+                    if cost < best { best = cost; start = target }
+                }
                 pos = center(start.cell)
                 m.touchBegan(screen(pos))
                 down = true
