@@ -189,8 +189,11 @@ if check("the corp lists its jobs", job is not None, [w[0] for w in seen]):
     shell(f"input tap {job[1]} {job[2]}")
     time.sleep(6)
     shoot("briefing")
-    tap("Jack in")
-    time.sleep(4)
+    # The example never stands still, and then Android may refuse to read the screen. The button
+    # lies where the attack button was.
+    go = wait("Jack in", 5) or next(w[1:] for w in seen if w[0].startswith("Attack"))
+    shell(f"input tap {go[0]} {go[1]}")
+    time.sleep(5)
     shoot("job")
     shell("input keyevent BACK")
     time.sleep(1)

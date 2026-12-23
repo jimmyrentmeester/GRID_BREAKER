@@ -5,6 +5,7 @@ import android.content.Context
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.ViewConfiguration
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -61,7 +62,7 @@ class MainActivity : ComponentActivity() {
         // pass on a touch. So there the bars are measured by hand.
         val old = Build.VERSION.SDK_INT < 30
         val oldTop = if (old) system("status_bar_height") else 0
-        val oldBottom = if (old && system("config_showNavigationBar", "bool") != 0) system("navigation_bar_height") else 0
+        val oldBottom = if (old && !ViewConfiguration.get(this).hasPermanentMenuKey()) system("navigation_bar_height") else 0
         setContent {
             // Also when the bars are hidden: the same screen, whether or not they slide in.
             val insets = WindowInsets.systemBarsIgnoringVisibility.union(WindowInsets.displayCutout)
@@ -94,15 +95,11 @@ class MainActivity : ComponentActivity() {
         super.onPause()
     }
 
-    /// A measure (or a yes or no) from the phone's own settings; 0 if it has none by that name.
+    /// A measure from the phone's own settings; 0 if it has none by that name.
     @SuppressLint("DiscouragedApi", "InternalInsetResource")
-    private fun system(name: String, kind: String = "dimen"): Int {
-        val id = resources.getIdentifier(name, kind, "android")
-        return when {
-            id == 0 -> 0
-            kind == "bool" -> if (resources.getBoolean(id)) 1 else 0
-            else -> resources.getDimensionPixelSize(id)
-        }
+    private fun system(name: String): Int {
+        val id = resources.getIdentifier(name, "dimen", "android")
+        return if (id == 0) 0 else resources.getDimensionPixelSize(id)
     }
 
     private fun fonts() = FontFamily(
