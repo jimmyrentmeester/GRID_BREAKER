@@ -3,6 +3,14 @@
 Append-only record of completed runs (newest first). This file — not commit
 prefixes — is the sole record of what's done.
 
+## Run #139 — The last store pictures and a new app preview (2026-12-23)
+- **Pictures**: every iPad run, boss and draft picture again with the larger words of #137, on iPhone the line, Fever and ARGUS.
+- **App preview** (`scripts/screenshots/preview.py`): a filmed run for iPhone (21.6 s) and iPad (23.3 s), without the stalls of the
+  simulator and with the game's own music and effects under it. The sound is laid under it afterwards, on the moments of the film.
+  The files are too big for the repo; the landing page has a small copy without sound.
+- **Landing page**: new link preview (`scripts/screenshots/og.mjs`, replaces `makeog.swift`), film and first picture.
+- Not checked: the film on a phone, and by ear. Both films passed Apple's sizes, length, rate and codec on paper only.
+
 ## Run #138 — Android: the whole of 2.0 as an app for friends (2026-12-23)
 Maintainer: make an APK that friends with an Android phone can play, do all that it needs and test it well.
 - **`Android/`** (D42, `docs/ANDROID.md`): BREACH, TAKEDOWN, the tap modes, shops, tutorial, music and effects. Not there:
