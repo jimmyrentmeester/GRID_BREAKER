@@ -21,7 +21,8 @@ Short, human-readable changelog (newest first).
   Every weekday has its own rule, from a sliding floor on Monday to lights out on Sunday. Your streak carries on.
 - **Modifiers for Breach**: four handicaps that make a run harder and pay more Credits. Breach also gets a leaderboard.
 - Endless is now called Classic. Classic and Protocol play in that same world, with the rules you know.
-- New menus, a new Codex, and a hands-on tutorial in Settings ▸ How to play.
+- **Your first run shows you how it works**, on real boards and without a clock. After that the menu points out one thing to try next.
+- New menus, a new Codex, and the full hands-on tutorial in Settings ▸ How to play.
 - A new app icon: a core split by your line, with its own dark and tinted versions.
 - Bug fixes: safer saves, an honest countdown and pause, correct points per tap, and tidier screens on iPhone SE and iPad.
 

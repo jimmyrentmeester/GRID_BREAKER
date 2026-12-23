@@ -3,6 +3,13 @@
 Append-only record of completed runs (newest first). This file — not commit
 prefixes — is the sole record of what's done.
 
+## Run #133 — Onboarding for 2.0 (2026-12-23)
+Maintainer: make sure the onboarding is good. #131 and #132 are left for the other branches of this day.
+- **The first run teaches itself**: four boards without a clock, a real draft, then the run (D40). Skip goes straight to the run.
+- **Tips in the first runs**, each once, with a frame around the RAM bar when it is about RAM.
+- **One next step** on the recap and in the menu. **A page for v1.3 players**, and a short word before Classic.
+- Who sees what is decided in `Core/Models/Newcomer.swift`, from the save alone. New check: `scripts/enginecheck/run.sh newcomer`.
+
 ## Run #130 — Modifiers, leaderboard and achievements move to BREACH; Endless becomes Classic (2026-12-23)
 Second of three steps from the proposal about the other modes (D35). #129 is the Loadout, on its own branch.
 - **Run modifiers on BREACH** (D37): No Fever, Firewall storm, Sudden drain and the new Short fuse in place of Blitz.
