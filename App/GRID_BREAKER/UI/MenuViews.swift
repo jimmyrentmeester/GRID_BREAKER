@@ -146,20 +146,27 @@ struct CyberdeckView: View {
                 if guided {
                     GuidedHint(
                         icon: "cpu.fill",
-                        text: guidedDone ? "Upgrade installed! Now pick a look."
+                        text: guidedDone ? "Upgrade installed! Now see what you can wear."
                                          : "Tap a price to buy your first upgrade. RAM Buffer is a great start.",
                         done: guidedDone,
-                        actionLabel: guidedDone ? "Cosmetics" : nil,
+                        actionLabel: guidedDone ? "Loadout" : nil,
                         action: onGuidedDone)
                 }
 
                 ScrollView {
                     VStack(spacing: 12) {
                         ForEach(CyberdeckUpgrade.allCases) { upgrade in
-                            UpgradeRow(upgrade: upgrade, deck: store.cyberdeck) {
-                                pending = upgrade            // confirm before spending
-                            }
+                            UpgradeRow(upgrade: upgrade, deck: store.cyberdeck,
+                                       onBuy: { pending = upgrade },        // confirm before spending
+                                       onStart: {
+                                           AudioEngine.shared.play(.uiTap)
+                                           store.startRuns(with: store.cyberdeck.start == upgrade ? nil : upgrade)
+                                       })
                         }
+                        Text("Upgrades work in Breach and the tap modes. The campaign and the Daily Hack are the same for everyone.")
+                            .font(.neonBody(12)).foregroundStyle(NeonTheme.textDim)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
                     }
                 }
                 .scrollIndicators(.hidden)
@@ -190,6 +197,7 @@ private struct UpgradeRow: View {
     let upgrade: CyberdeckUpgrade
     let deck: Cyberdeck
     let onBuy: () -> Void
+    let onStart: () -> Void
 
     private var level: Int { upgrade.currentLevel(in: deck) }
     private var maxed: Bool { level >= upgrade.maxLevel }
@@ -197,6 +205,50 @@ private struct UpgradeRow: View {
     private var affordable: Bool { !maxed && deck.credits >= cost }
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            effect
+            start
+        }
+        .padding(14)
+        .neonPanel(affordable ? NeonTheme.gold : NeonTheme.cyan)
+    }
+
+    /// The last level brings something to play with: its exploit, from the first layer on.
+    @ViewBuilder private var start: some View {
+        let exploit = upgrade.startExploit, isOn = deck.start == upgrade
+        if maxed {
+            Button(action: onStart) {
+                HStack(spacing: 10) {
+                    Image(systemName: exploit.symbol).font(.system(size: 15, weight: .bold)).frame(width: 22)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Start with \(exploit.title)").font(.neonBody(14, .bold))
+                        Text(exploit.detail).font(.neonBody(12)).opacity(0.8)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .multilineTextAlignment(.leading)
+                    Spacer(minLength: 4)
+                    Image(systemName: isOn ? "checkmark.circle.fill" : "circle").font(.system(size: 18, weight: .bold))
+                }
+                .foregroundStyle(isOn ? NeonTheme.gold : NeonTheme.textPrimary)
+                .padding(.horizontal, 10).padding(.vertical, 8)
+                .frame(minHeight: 44)
+                .background(CutCorner(8).fill(NeonTheme.gold.opacity(isOn ? 0.14 : 0.04)))
+                .overlay(CutCorner(8).stroke(NeonTheme.gold.opacity(isOn ? 1 : 0.35), lineWidth: 1))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(TerminalButtonStyle())
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("Start every Breach run with \(exploit.title). \(exploit.detail) One at a time.")
+            .accessibilityAddTraits(isOn ? [.isButton, .isSelected] : .isButton)
+        } else {
+            Label("Level \(upgrade.maxLevel): start Breach runs with \(exploit.title)", systemImage: exploit.symbol)
+                .font(.neonBody(12, .semibold))
+                .foregroundStyle(NeonTheme.gold.opacity(0.85))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var effect: some View {
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 6) {
@@ -211,12 +263,13 @@ private struct UpgradeRow: View {
                     .font(.neonBody(12))
                     .foregroundStyle(NeonTheme.textDim)
                     .fixedSize(horizontal: false, vertical: true)
-                // Cumulative effect bought so far (dimmed until you own a level, so
-                // the player sees what their purchases add up to at a glance).
-                Text("▸ \(upgrade.cumulativeEffect(at: level))")
-                    .font(.neonBody(12, .semibold))
-                    .foregroundStyle(level > 0 ? NeonTheme.cyan : NeonTheme.textDim.opacity(0.6))
-                    .fixedSize(horizontal: false, vertical: true)
+                // What the purchases add up to so far.
+                if level > 0 {
+                    Text("Now: \(upgrade.cumulativeEffect(at: level))")
+                        .font(.neonBody(12, .semibold))
+                        .foregroundStyle(NeonTheme.cyan)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 // Level pips.
                 HStack(spacing: 4) {
                     ForEach(0..<upgrade.maxLevel, id: \.self) { i in
@@ -229,7 +282,7 @@ private struct UpgradeRow: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(upgrade.title), level \(level) of \(upgrade.maxLevel). Currently \(upgrade.cumulativeEffect(at: level)). \(upgrade.detail)")
+            .accessibilityLabel("\(upgrade.title), level \(level) of \(upgrade.maxLevel). \(level > 0 ? "Now \(upgrade.cumulativeEffect(at: level)). " : "")\(upgrade.detail)")
             Button(action: onBuy) {
                 NeonTag(text: maxed ? "Max" : "\(cost.formatted()) CR", tint: affordable ? NeonTheme.gold : NeonTheme.textDim,
                         filled: affordable)
@@ -242,8 +295,6 @@ private struct UpgradeRow: View {
                                       : "Upgrade \(upgrade.title), costs \(cost) credits")
             .accessibilityHint(affordable ? "" : maxed ? "" : "Not enough credits")
         }
-        .padding(14)
-        .neonPanel(affordable ? NeonTheme.gold : NeonTheme.cyan)
     }
 }
 
@@ -362,7 +413,8 @@ struct CodexView: View {
                     // The upgrades' own descriptions, so this can't drift from the real effects.
                     section("Cyberdeck", CyberdeckUpgrade.allCases.map {
                         Entry(icon: "cpu.fill", color: NeonTheme.gold, name: $0.title, text: $0.detail)
-                    })
+                    } + [Entry(icon: "square.stack.fill", color: NeonTheme.magenta, name: "Start exploit",
+                               text: "A finished upgrade can put its exploit in your deck at the start of every Breach run. You choose one.")])
                     section("Modes", modes)
                 }
                 .padding(18)
@@ -395,639 +447,6 @@ struct CodexView: View {
             }
         }
         .accessibilityElement(children: .combine)
-    }
-}
-
-// MARK: - Cosmetics (palettes)
-
-struct CosmeticsView: View {
-    @Bindable var store: GameStore
-    /// The palette being live-previewed (owned by RootView so the full-screen
-    /// backdrop re-themes too). Transient — never persisted, ends on any exit.
-    @Binding var previewPaletteID: String?
-    /// When true (entered from the onboarding meta-loop intro), nudges the player to
-    /// equip a look, then wraps up the guided tour.
-    var guided: Bool = false
-    var onGuidedDone: () -> Void = {}
-    let onBack: () -> Void
-    @State private var pending: Palette?
-    @State private var pendingTrail: TrailSkin?
-    @State private var pendingGlyphs: GlyphSet?
-    /// Transient feedback strip for trails/glyphs ("NEED 240 MORE CR…"); auto-clears.
-    @State private var notice: String?
-    @State private var noticeTask: Task<Void, Never>?
-
-    /// The four cosmetic categories, one list at a time (the catalog outgrew one scroll).
-    enum Tab: String, CaseIterable { case palettes = "PALETTES", trails = "TRAILS", glyphs = "GLYPHS", icons = "ICONS" }
-    @State private var tab: Tab = .palettes
-    /// Which app icon iOS reports as active ("classic" when on the primary icon).
-    @State private var equippedIconID: String = "classic"
-
-    private var previewingPalette: Palette? {
-        previewPaletteID.map(Palettes.byID)
-    }
-    @State private var bought: String?
-    @State private var guidedDone = false
-
-    private func sectionLabel(_ s: String) -> some View {
-        Text(s).font(.neonBody(12, .semibold))
-            .foregroundStyle(NeonTheme.textDim)
-            .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    var body: some View {
-        ZStack {
-            VStack(spacing: 14) {
-                ScreenHeader("Cosmetics") { CreditsLabel(credits: store.cyberdeck.credits) }
-
-                if guided {
-                    GuidedHint(
-                        icon: "paintpalette.fill",
-                        text: guidedDone ? "Looking sharp. You're all set."
-                                         : "Tap a palette to recolour the whole game.",
-                        done: guidedDone,
-                        actionLabel: guidedDone ? "Done" : nil,
-                        action: onGuidedDone)
-                }
-
-                // Live-preview strip (palette being tried on) or a transient notice
-                // (trail affordability/goal feedback). Preview wins when both exist.
-                if let p = previewingPalette {
-                    PreviewStrip(text: previewText(for: p), accent: p.primary) {
-                        endPreview()
-                    }
-                } else if let notice {
-                    PreviewStrip(text: notice, accent: NeonTheme.gold, onEnd: nil)
-                }
-
-                ShopTabs(selected: $tab)
-
-                ScrollView {
-                    VStack(spacing: 12) {
-                        switch tab {
-                        case .palettes:
-                            ForEach(Palettes.all) { palette in
-                                PaletteRow(palette: palette,
-                                           owned: store.ownsPalette(palette.id),
-                                           equipped: store.equippedPaletteID == palette.id,
-                                           affordable: store.cyberdeck.credits >= palette.cost,
-                                           lockGoal: palette.prestige?.goal,
-                                           lockProgress: palette.prestige.map(progress)) {
-                                    tapped(palette)
-                                }
-                            }
-                        case .trails:
-                            ForEach(TrailSkins.all) { skin in
-                                TrailRow(skin: skin,
-                                         owned: store.ownsTrail(skin.id),
-                                         equipped: store.equippedTrailID == skin.id,
-                                         affordable: store.cyberdeck.credits >= skin.cost,
-                                         lockGoal: skin.prestige?.goal,
-                                         lockProgress: skin.prestige.map(progress)) {
-                                    tappedTrail(skin)
-                                }
-                            }
-                        case .glyphs:
-                            ForEach(GlyphSets.all) { set in
-                                GlyphRow(set: set,
-                                         owned: store.ownsGlyphs(set.id),
-                                         equipped: store.equippedGlyphID == set.id,
-                                         affordable: store.cyberdeck.credits >= set.cost) {
-                                    tappedGlyphs(set)
-                                }
-                            }
-                        case .icons:
-                            ForEach(AppIconStyles.all) { style in
-                                IconRow(style: style,
-                                        owned: store.ownsIcon(style.id),
-                                        equipped: equippedIconID == style.id,
-                                        lockGoal: style.prestige?.goal,
-                                        lockProgress: style.prestige.map(progress)) {
-                                    tappedIcon(style)
-                                }
-                            }
-                        }
-                    }
-                    .padding(.vertical, 2)
-                }
-
-                TerminalButton(title: "Back", color: NeonTheme.textDim, wide: true, action: onBack)
-            }
-            .padding(24)
-
-            if let p = pending {
-                ConfirmDialog(title: "Confirm purchase",
-                              message: "\(p.name) palette\n\(p.cost.formatted()) CR",
-                              confirmLabel: "Buy and equip",
-                              onConfirm: { purchaseAndEquip(p); pending = nil },
-                              onCancel: { pending = nil; endPreview() })
-            }
-            if let t = pendingTrail {
-                ConfirmDialog(title: "Confirm purchase",
-                              message: "\(t.name) trail\n\(t.cost.formatted()) CR",
-                              confirmLabel: "Buy and equip",
-                              onConfirm: { purchaseAndEquipTrail(t); pendingTrail = nil },
-                              onCancel: { pendingTrail = nil })
-            }
-            if let g = pendingGlyphs {
-                ConfirmDialog(title: "Confirm purchase",
-                              message: "\(g.name) glyphs\n\(g.cost.formatted()) CR",
-                              confirmLabel: "Buy and equip",
-                              onConfirm: { purchaseAndEquipGlyphs(g); pendingGlyphs = nil },
-                              onCancel: { pendingGlyphs = nil })
-            }
-            if let bought { PurchaseFlash(name: bought) }
-        }
-        .onAppear { refreshEquippedIcon() }
-        .onDisappear {
-            endPreview()                 // leaving the shop always restores the equipped look
-            noticeTask?.cancel()
-        }
-    }
-
-    /// Progress toward a prestige goal, for the lock chip ("18/24★").
-    private func progress(_ p: Prestige) -> String {
-        p.progressLabel(totalStars: store.totalStars,
-                        campaignProgress: store.campaignProgress,
-                        dailyStreak: store.lastDailyStreak)
-    }
-
-    // MARK: Live palette preview (try-before-you-buy/earn — Cosmetics 2.0)
-
-    /// Why the previewed palette isn't equipped yet — an honest, actionable line.
-    private func previewText(for p: Palette) -> String {
-        if let pr = p.prestige { return "\(p.name): \(pr.goal), \(progress(pr))" }
-        let short = p.cost - store.cyberdeck.credits
-        if short > 0 { return "\(p.name): \(short) CR short" }
-        return "Trying on \(p.name)"
-    }
-
-    /// Re-theme the whole screen in `palette`, without owning/equipping anything.
-    private func preview(_ palette: Palette) {
-        NeonTheme.current = palette
-        withAnimation(.easeOut(duration: 0.25)) { previewPaletteID = palette.id }
-    }
-
-    /// Restore the equipped palette (no-op when not previewing).
-    private func endPreview() {
-        guard previewPaletteID != nil else { return }
-        NeonTheme.current = Palettes.byID(store.equippedPaletteID)
-        withAnimation(.easeOut(duration: 0.25)) { previewPaletteID = nil }
-    }
-
-    /// Show a short trail-feedback notice ("NEED 240 MORE CR…"); auto-clears.
-    private func showNotice(_ text: String) {
-        notice = text
-        noticeTask?.cancel()
-        noticeTask = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 2_800_000_000)
-            guard !Task.isCancelled else { return }
-            withAnimation(.easeInOut(duration: 0.3)) { notice = nil }
-        }
-    }
-
-    // MARK: Palettes
-    private func tapped(_ palette: Palette) {
-        if store.ownsPalette(palette.id) {
-            endPreview()
-            equip(palette)
-        } else if previewPaletteID == palette.id {
-            endPreview()                             // tap the previewed one again → off
-        } else {
-            preview(palette)                         // locked/unaffordable: SEE it anyway
-            if palette.prestige == nil && store.cyberdeck.credits >= palette.cost {
-                pending = palette                    // affordable: informed confirm on top
-            }
-        }
-    }
-    private func equip(_ palette: Palette) {
-        NeonTheme.current = palette          // apply before the store mutation re-renders
-        store.equipPalette(palette.id)
-        if guided { withAnimation(.easeOut(duration: 0.3)) { guidedDone = true } }
-    }
-    private func purchaseAndEquip(_ palette: Palette) {
-        guard store.buyPalette(id: palette.id, cost: palette.cost) else { return }
-        endPreview()
-        equip(palette)
-        celebratePurchase($bought, "\(palette.name) palette")
-    }
-
-    // MARK: Tap trails
-    private func tappedTrail(_ skin: TrailSkin) {
-        if store.ownsTrail(skin.id) { equipTrail(skin) }
-        else if let pr = skin.prestige {             // earn-only: show the goal, no buy path
-            showNotice("\(skin.name): \(pr.goal), \(progress(pr))")
-        } else if store.cyberdeck.credits >= skin.cost { pendingTrail = skin }
-        else {                                       // the swatch IS the preview; explain the gap
-            showNotice("\(skin.name): \(skin.cost - store.cyberdeck.credits) CR short")
-        }
-    }
-
-    // MARK: App icons (earn-only; the equip lives in iOS itself)
-    private func tappedIcon(_ style: AppIconStyle) {
-        if store.ownsIcon(style.id) {
-            guard UIApplication.shared.supportsAlternateIcons else {
-                showNotice("This device can't change app icons"); return
-            }
-            let previous = equippedIconID
-            equippedIconID = style.id                       // optimistic; revert on failure
-            UIApplication.shared.setAlternateIconName(style.iconName) { error in
-                if error != nil { Task { @MainActor in equippedIconID = previous } }
-            }
-        } else if let pr = style.prestige {                 // earn-only: show the goal
-            showNotice("\(style.name): \(pr.goal), \(progress(pr))")
-        }
-    }
-
-    /// Read which icon iOS currently has active (nil = the primary "classic").
-    private func refreshEquippedIcon() {
-        let active = UIApplication.shared.alternateIconName
-        equippedIconID = AppIconStyles.all.first { $0.iconName == active }?.id ?? "classic"
-    }
-
-    // MARK: Node glyphs
-    private func tappedGlyphs(_ set: GlyphSet) {
-        if store.ownsGlyphs(set.id) {
-            GlyphSets.equipped = set
-            store.equipGlyphs(set.id)
-        } else if store.cyberdeck.credits >= set.cost { pendingGlyphs = set }
-        else {                                       // the swatch IS the preview; explain the gap
-            showNotice("\(set.name): \(set.cost - store.cyberdeck.credits) CR short")
-        }
-    }
-    private func purchaseAndEquipGlyphs(_ set: GlyphSet) {
-        guard store.buyGlyphs(id: set.id, cost: set.cost) else { return }
-        GlyphSets.equipped = set
-        store.equipGlyphs(set.id)
-        celebratePurchase($bought, "\(set.name) glyphs")
-    }
-    private func equipTrail(_ skin: TrailSkin) {
-        TrailSkins.equipped = skin
-        store.equipTrail(skin.id)
-        if guided { withAnimation(.easeOut(duration: 0.3)) { guidedDone = true } }
-    }
-    private func purchaseAndEquipTrail(_ skin: TrailSkin) {
-        guard store.buyTrail(id: skin.id, cost: skin.cost) else { return }
-        equipTrail(skin)
-        celebratePurchase($bought, "\(skin.name) trail")
-    }
-}
-
-private struct TrailRow: View {
-    let skin: TrailSkin
-    let owned: Bool
-    let equipped: Bool
-    let affordable: Bool
-    /// Prestige goal + progress — same contract as `PaletteRow`.
-    var lockGoal: String? = nil
-    var lockProgress: String? = nil
-    let action: () -> Void
-
-    private var locked: Bool { lockGoal != nil && !owned }
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 14) {
-                trailPreview
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(skin.name)
-                        .font(.neonBody(15, .bold))
-                        .foregroundStyle(NeonTheme.textPrimary)
-                    Text(equipped ? "Equipped" : owned ? "Owned" : (lockGoal ?? "\(skin.cost.formatted()) CR"))
-                        .font(.neonBody(12))
-                        .foregroundStyle(equipped ? skin.color() : NeonTheme.textDim)
-                }
-                Spacer(minLength: 0)
-                if equipped {
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(skin.color())
-                } else if owned {
-                    NeonTag(text: "Equip", tint: NeonTheme.cyan)
-                } else if locked {
-                    LockChip(progress: lockProgress)
-                } else {
-                    NeonTag(text: "\(skin.cost.formatted()) CR", tint: affordable ? NeonTheme.gold : NeonTheme.textDim)
-                }
-            }
-            .padding(14)
-            .neonPanel(equipped ? skin.color() : NeonTheme.gridLineDim, lit: equipped)
-        }
-        .buttonStyle(TerminalButtonStyle())
-        .disabled(equipped)              // locked/unaffordable rows still tap → goal/CR feedback
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(skin.name) trail")
-        .accessibilityValue(equipped ? "Equipped" : owned ? "Owned, tap to equip"
-                            : locked ? "Locked. \(lockGoal ?? ""), progress \(lockProgress ?? "")"
-                                     : "Costs \(skin.cost) credits")
-        .accessibilityAddTraits(equipped ? [.isButton, .isSelected] : .isButton)
-    }
-
-    // A clean mini "data stream": a fading beam through three nodes, in the skin's
-    // own style — the same renderer the in-game trail uses.
-    private var trailPreview: some View {
-        Group {
-            if skin.isOff {
-                Image(systemName: "nosign")
-                    .font(.system(size: 18))
-                    .foregroundStyle(NeonTheme.textDim)
-            } else {
-                TrailSwatch(skin: skin)
-            }
-        }
-        .frame(width: 58, height: 34, alignment: .center)
-    }
-}
-
-/// Category tabs for the cosmetics shop (the catalog outgrew a single scroll).
-private struct ShopTabs: View {
-    @Binding var selected: CosmeticsView.Tab
-
-    var body: some View {
-        HStack(spacing: 8) {
-            ForEach(CosmeticsView.Tab.allCases, id: \.self) { t in
-                Button {
-                    selected = t
-                    AudioEngine.shared.play(.uiTap)
-                } label: {
-                    Text(t.rawValue.capitalized)
-                        .font(.neonBody(12, .bold))
-                        .foregroundStyle(selected == t ? NeonTheme.background : NeonTheme.textDim)
-                        .padding(.vertical, 8)
-                        .frame(maxWidth: .infinity)
-                        .background(CutCorner(8)
-                            .fill(selected == t ? NeonTheme.cyan : Color.white.opacity(0.05)))
-                        .overlay(CutCorner(8)
-                            .stroke(selected == t ? NeonTheme.cyan : Color.white.opacity(0.12), lineWidth: 1))
-                }
-                .accessibilityAddTraits(selected == t ? [.isButton, .isSelected] : .isButton)
-            }
-        }
-    }
-}
-
-/// Shop row for an app-icon style. Earn-only (no CR price ever) — locked rows show
-/// the transparent goal + progress; owned rows equip via `setAlternateIconName`.
-private struct IconRow: View {
-    let style: AppIconStyle
-    let owned: Bool
-    let equipped: Bool
-    var lockGoal: String? = nil
-    var lockProgress: String? = nil
-    let action: () -> Void
-
-    private var locked: Bool { lockGoal != nil && !owned }
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 14) {
-                MiniIconPreview(gold: style.id == "monolith")
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(style.name)
-                        .font(.neonBody(15, .bold))
-                        .foregroundStyle(NeonTheme.textPrimary)
-                    Text(equipped ? "Equipped" : owned ? "Owned" : (lockGoal ?? "Owned"))
-                        .font(.neonBody(12))
-                        .foregroundStyle(equipped ? NeonTheme.cyan : NeonTheme.textDim)
-                }
-                Spacer(minLength: 0)
-                if equipped {
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(NeonTheme.cyan)
-                } else if owned {
-                    NeonTag(text: "Equip", tint: NeonTheme.cyan)
-                } else {
-                    LockChip(progress: lockProgress)
-                }
-            }
-            .padding(14)
-            .neonPanel(equipped ? NeonTheme.cyan : NeonTheme.gridLineDim, lit: equipped)
-        }
-        .buttonStyle(TerminalButtonStyle())
-        .disabled(equipped)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(style.name) app icon")
-        .accessibilityValue(equipped ? "Equipped" : owned ? "Owned, tap to equip"
-                            : "Locked. \(lockGoal ?? ""), progress \(lockProgress ?? "")")
-        .accessibilityAddTraits(equipped ? [.isButton, .isSelected] : .isButton)
-    }
-}
-
-/// The app icon in the shop. The appiconset images can't be loaded by name, so
-/// `scripts/makeicon.py` writes a small copy next to them.
-private struct MiniIconPreview: View {
-    let gold: Bool
-
-    var body: some View {
-        Image(gold ? "AppIconMonolithPreview" : "AppIconPreview")
-            .resizable()
-            .frame(width: 44, height: 44)
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .stroke(Color.white.opacity(0.16), lineWidth: 1))
-    }
-}
-
-/// Shop row for a node glyph set: the swatch shows the ACTUAL daemon / armored /
-/// firewall glyphs in their in-game colors — the swatch is the preview.
-private struct GlyphRow: View {
-    let set: GlyphSet
-    let owned: Bool
-    let equipped: Bool
-    let affordable: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 14) {
-                HStack(spacing: 7) {
-                    GlyphMark(mark: set.standard, size: 15, color: NeonTheme.cyan)
-                    GlyphMark(mark: set.armored, size: 15, color: NeonTheme.magenta)
-                    GlyphMark(mark: set.firewall, size: 15, color: NeonTheme.danger)
-                }
-                .frame(width: 74, alignment: .center)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(set.name)
-                        .font(.neonBody(15, .bold))
-                        .foregroundStyle(NeonTheme.textPrimary)
-                    Text(equipped ? "Equipped" : (owned ? "Owned" : "\(set.cost.formatted()) CR"))
-                        .font(.neonBody(12))
-                        .foregroundStyle(equipped ? NeonTheme.cyan : NeonTheme.textDim)
-                }
-                Spacer(minLength: 0)
-                if equipped {
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(NeonTheme.cyan)
-                } else if owned {
-                    NeonTag(text: "Equip", tint: NeonTheme.cyan)
-                } else {
-                    NeonTag(text: "\(set.cost.formatted()) CR", tint: affordable ? NeonTheme.gold : NeonTheme.textDim)
-                }
-            }
-            .padding(14)
-            .neonPanel(equipped ? NeonTheme.cyan : NeonTheme.gridLineDim, lit: equipped)
-        }
-        .buttonStyle(TerminalButtonStyle())
-        .disabled(equipped)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(set.name) node glyphs")
-        .accessibilityValue(equipped ? "Equipped" : owned ? "Owned, tap to equip"
-                                                          : "Costs \(set.cost) credits")
-        .accessibilityAddTraits(equipped ? [.isButton, .isSelected] : .isButton)
-    }
-}
-
-/// Slim status strip above the cosmetics list: the live palette preview ("PREVIEW:
-/// SUNSET DRIVE — NEED 240 MORE CR", with an END control) or a transient trail
-/// notice. One line, honest and actionable — never a nag.
-private struct PreviewStrip: View {
-    let text: String
-    let accent: Color
-    let onEnd: (() -> Void)?
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "eye.fill")
-                .font(.system(size: 11, weight: .bold))
-                .foregroundStyle(accent)
-            Text(text)
-                .font(.neonBody(12, .semibold))
-                .foregroundStyle(NeonTheme.textPrimary)
-                .lineLimit(2)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            if let onEnd {
-                Button(action: onEnd) {
-                    Text("End")
-                        .font(.neonBody(12, .bold))
-                        .foregroundStyle(accent)
-                        .padding(.horizontal, 8).padding(.vertical, 5)
-                        .background(CutCorner(6).stroke(accent.opacity(0.6), lineWidth: 1))
-                }
-                .accessibilityLabel("End preview")
-            }
-        }
-        .padding(.horizontal, 12).padding(.vertical, 9)
-        .neonPanel(accent, cut: 8)
-        .transition(.opacity)
-        .accessibilityElement(children: .combine)
-    }
-}
-
-/// Trailing chip for a locked prestige cosmetic: a lock + the progress toward the
-/// goal ("18/24★"). A transparent goal, deliberately styled unlike a price button.
-private struct LockChip: View {
-    let progress: String?
-
-    var body: some View {
-        HStack(spacing: 5) {
-            Image(systemName: "lock.fill").font(.system(size: 10, weight: .bold))
-            if let progress {
-                Text(progress).font(.neonBody(12, .bold))
-            }
-        }
-        .foregroundStyle(NeonTheme.gold.opacity(0.75))
-        .padding(.horizontal, 10).padding(.vertical, 8)
-        .background(CutCorner(8)
-            .stroke(NeonTheme.gold.opacity(0.35), lineWidth: 1.5))
-    }
-}
-
-/// Static preview of a trail skin: a left-to-right zig-zag beam with three nodes,
-/// brightening toward the leading (right) end, drawn exactly like the live trail.
-private struct TrailSwatch: View {
-    let skin: TrailSkin
-
-    var body: some View {
-        Canvas { ctx, size in
-            let c = skin.color()
-            let pts = [
-                CGPoint(x: 5, y: size.height * 0.72),
-                CGPoint(x: size.width * 0.5, y: size.height * 0.28),
-                CGPoint(x: size.width - 5, y: size.height * 0.6),
-            ]
-            // fade toward the trailing (left) end
-            let fades: [CGFloat] = [0.5, 0.78, 1.0]
-            func stroke(_ g: GraphicsContext, scale: CGFloat) {
-                for i in 1..<pts.count {
-                    var p = Path(); p.move(to: pts[i - 1]); p.addLine(to: pts[i])
-                    let w = skin.lineWidth * (0.5 + 0.5 * fades[i]) * scale
-                    g.stroke(p, with: .color(c.opacity(0.85 * Double(fades[i]))), style: skin.beamStyle(width: w))
-                }
-            }
-            func nodes(_ g: GraphicsContext, scale: CGFloat) {
-                for (i, p) in pts.enumerated() {
-                    g.fill(skin.dotPath(at: p, size: skin.size * (0.7 + 0.3 * fades[i]) * scale),
-                           with: .color(c.opacity(0.9 * Double(fades[i]))))
-                }
-            }
-            ctx.drawLayer { l in
-                l.addFilter(.blur(radius: max(2, skin.lineWidth * 0.8)))
-                stroke(l, scale: 1.4); nodes(l, scale: 1.3)
-            }
-            stroke(ctx, scale: 1.0); nodes(ctx, scale: 1.0)
-        }
-    }
-}
-
-private struct PaletteRow: View {
-    let palette: Palette
-    let owned: Bool
-    let equipped: Bool
-    let affordable: Bool
-    /// Prestige goal + progress ("EARN 24★ IN CAMPAIGN", "18/24★") — non-nil while
-    /// an earn-only item is still locked. A transparent goal, never a price.
-    var lockGoal: String? = nil
-    var lockProgress: String? = nil
-    let action: () -> Void
-
-    private var locked: Bool { lockGoal != nil && !owned }
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 14) {
-                // Swatch preview.
-                HStack(spacing: 4) {
-                    swatch(palette.primary)
-                    swatch(palette.secondary)
-                    swatch(palette.accent)
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(palette.name)
-                        .font(.neonBody(15, .bold))
-                        .foregroundStyle(NeonTheme.textPrimary)
-                    Text(equipped ? "Equipped" : owned ? "Owned" : (lockGoal ?? "\(palette.cost.formatted()) CR"))
-                        .font(.neonBody(12))
-                        .foregroundStyle(equipped ? palette.primary : NeonTheme.textDim)
-                }
-                Spacer(minLength: 0)
-                trailing
-            }
-            .padding(14)
-            .neonPanel(equipped ? palette.primary : NeonTheme.gridLineDim, lit: equipped)
-        }
-        .buttonStyle(TerminalButtonStyle())
-        .disabled(equipped)              // everything else is tappable: equip, buy, or PREVIEW
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(palette.name) palette")
-        .accessibilityValue(equipped ? "Equipped" : owned ? "Owned, tap to equip"
-                            : locked ? "Locked. \(lockGoal ?? ""), progress \(lockProgress ?? ""). Tap to preview"
-                                     : "Costs \(palette.cost) credits. Tap to preview")
-        .accessibilityAddTraits(equipped ? [.isButton, .isSelected] : .isButton)
-    }
-
-    @ViewBuilder private var trailing: some View {
-        if equipped {
-            Image(systemName: "checkmark.circle.fill").foregroundStyle(palette.primary)
-        } else if owned {
-            NeonTag(text: "Equip", tint: NeonTheme.cyan)
-        } else if locked {
-            LockChip(progress: lockProgress)
-        } else {
-            NeonTag(text: "\(palette.cost.formatted()) CR", tint: affordable ? NeonTheme.gold : NeonTheme.textDim)
-        }
-    }
-
-    private func swatch(_ color: Color) -> some View {
-        RoundedRectangle(cornerRadius: 4, style: .continuous)
-            .fill(color)
-            .frame(width: 16, height: 28)
-            .neonGlow(color, radius: 3)
     }
 }
 
@@ -1337,9 +756,7 @@ struct SettingsView: View {
                               onConfirm: {
                                   store.resetProgress()
                                   // Re-apply cosmetics defaults globally (they were just wiped).
-                                  NeonTheme.current = Palettes.byID(store.equippedPaletteID)
-                                  TrailSkins.equipped = TrailSkins.byID(store.equippedTrailID)
-                                  GlyphSets.equipped = GlyphSets.byID(store.equippedGlyphID)
+                                  LoadoutItem.applyEquipped(from: store)
                                   confirmingReset = false
                               },
                               onCancel: { confirmingReset = false })

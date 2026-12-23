@@ -13,7 +13,7 @@ const pw=(b,n)=>{let r=1;for(let i=0;i<n;i++)r*=b;return r};
 export class Protocol extends Takedown{
  constructor({seed=1,cleared=[],deck={}}={}){
   super(jobOf(1),{seed});this.deck=deck;this.linkBonus=deck.linkBonus??0;this.deckGhosts=deck.ghosts??0;this.feverBonus=deck.feverBonus??0;
-  this.ramMax=this.c.ramBase+(deck.ramBonus??0);this.ram=this.ramMax;this.ex={};this.rng=new RNG(seed);this.nextID=1;
+  this.ramMax=this.c.ramBase+(deck.ramBonus??0);this.ram=this.ramMax;this.ex={};if(deck.start)this.install(deck.start);this.rng=new RNG(seed);this.nextID=1;
   this.pool=JOBS.filter(j=>OPEN.includes(j.id)||cleared.includes(j.id));this.bags={job:[],boss:[]};this.last={};
   this.depth=0;this.banked=0;this.reach=0;this.cutsBefore=0;this.plan();this.next()}
  draw(kind){let bag=this.bags[kind];if(!bag.length)bag=this.bags[kind]=this.pool.filter(j=>!!j.boss===(kind==='boss'));
@@ -36,6 +36,6 @@ export class Protocol extends Takedown{
   this.banked+=this.worth+bonus;this.reach=0;this.score=this.banked;this.ram=Math.min(this.ramMax,this.ram+RUN.refill);
   if(this.job.boss)this.weapon=CORPS.find(c=>c.id===this.job.corp).weapon;ev.at(-1).bonus=bonus}
  tick(dt){const ev=super.tick(dt);if(this.phase!=='won')return ev;this.phase='draft';this.draft=this.rollDraft();this.plan();return[{t:'draft'}]}
- pick(i){if(this.phase!=='draft')return[];const k=this.draft[i];if(!k&&this.draft.length)return[];if(k)this.ex[k]=this.lv(k)+1;if(k==='buffer'){this.ramMax+=5;this.ram=Math.min(this.ramMax,this.ram+5)}
+ pick(i){if(this.phase!=='draft')return[];const k=this.draft[i];if(!k&&this.draft.length)return[];if(k)this.install(k);
   this.draft=[];this.next();return[{t:'layer',layer:this.depth,picked:k}]}
 }

@@ -48,6 +48,7 @@ App/GRID_BREAKER/
     Kit/NeonKit.swift           shared parts of every screen: panels, headers, buttons
     Breach/                     Metal stage (renderer, shaders, scene) + BREACH screens
     Takedown/                   campaign screens and bosses, drawn on the same stage
+    Loadout/                    looks to wear: the catalogue, the fitting room and its screen
     RootView, GameView (tap modes), MenuViews
   Assets.xcassets
 docs/                           ROADMAP, LOG, DECISIONS, CONCEPTS, QUESTIONS, UPDATES

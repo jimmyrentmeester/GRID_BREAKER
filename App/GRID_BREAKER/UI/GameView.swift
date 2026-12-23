@@ -629,8 +629,8 @@ private struct CellView: View {
     }
 }
 
-/// What a crystal can't say by its shape alone: the order of a set, the kind of a
-/// power-up, or the symbols of a glyph set the player bought.
+/// What a piece can't say by its shape alone: the order of a set, the kind of a power-up,
+/// or that this armored-looking thing is an intrusion.
 private struct NodeSign: View {
     let node: GridNode
     let size: CGFloat
@@ -651,22 +651,19 @@ private struct NodeSign: View {
                     }
                 }
             }
-        } else if let mark {
-            GlyphMark(mark: mark, size: size * 0.24, color: .white)
+        } else if let symbol {
+            Image(systemName: symbol)
+                .font(.system(size: size * 0.24, weight: .bold))
+                .foregroundStyle(.white)
+                .neonGlow(.white, radius: 4)
         }
     }
 
-    private var mark: GlyphSet.Glyph? {
-        let set = GlyphSets.equipped
+    private var symbol: String? {
         switch node.type {
-        case .powerUp:   return .symbol(Self.symbol(node.powerKind))
-        case .intrusion: return set.intrusion
-        case _ where set.id == GlyphSets.classic.id: return nil     // the crystal is the sign
-        case .standardDaemon: return set.standard
-        case .armoredDaemon:  return node.isBreached ? set.breached : set.armored
-        case .firewallBomb:   return set.firewall
-        case .dataCache:      return set.cache
-        case .wormDaemon:     return set.worm
+        case .powerUp:   return Self.symbol(node.powerKind)
+        case .intrusion: return "hexagon.fill"
+        default:         return nil     // the piece is the sign
         }
     }
 
@@ -690,27 +687,6 @@ private struct FrostedBoard: View {
             .overlay(CutCorner(18).stroke(ice.opacity(0.8), lineWidth: 2))
             .allowsHitTesting(false)
             .accessibilityHidden(true)
-    }
-}
-
-/// One node glyph, rendered from the equipped `GlyphSet`: an SF Symbol, or a text
-/// character (runes / kanji / box-drawing) in the mono font at a matched optical size.
-struct GlyphMark: View {
-    let mark: GlyphSet.Glyph
-    let size: CGFloat
-    let color: Color
-
-    var body: some View {
-        Group {
-            switch mark {
-            case .symbol(let s):
-                Image(systemName: s).font(.system(size: size, weight: .bold))
-            case .text(let t):
-                Text(t).font(.system(size: size * 1.2, weight: .bold, design: .monospaced))
-            }
-        }
-        .foregroundStyle(color)
-        .neonGlow(color, radius: 4)
     }
 }
 

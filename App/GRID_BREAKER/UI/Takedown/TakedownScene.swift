@@ -27,6 +27,9 @@ extension BreachKind {
         default:       return Float(rawValue)
         }
     }
+
+    /// The same shape, dressed in a set of daemons. The campaign's own pieces have only one look.
+    func look(in set: Int) -> Float { look < 5 ? look + 100 * Float(set) : look }
 }
 
 extension BreachEvent.CutReason {
@@ -57,6 +60,11 @@ struct StageProp: Equatable, Identifiable {
         /// `guards`: which of the three defences still circle it.
         case boss(Corp, damage: Float, guards: [Bool])
         case piece(BreachKind, Tint)
+        // The Loadout: a sample of a line, of a set of daemons, of a core and of a palette.
+        case line(TrailSkin)
+        case daemons(Int)
+        case core(CoreSkin.Look)
+        case palette(Palette)
     }
     var id: String
     var kind: Kind
@@ -310,17 +318,19 @@ extension BreachScene {
     // MARK: The target
 
     /// ARGUS, HYDRA, MIDAS and ZERO, as they float above the board and in the menus.
-    private func drawBoss(_ who: Corp, _ p: Vec, _ r: Float, alpha: Float, damage: Float, hit: Float, look: JobLook) {
+    func drawBoss(_ who: Corp, _ p: Vec, _ r: Float, alpha: Float, damage: Float, hit: Float, look: JobLook,
+                  tint: Tint? = nil) {
+        let tint = tint ?? who.tint
         switch who {
         case .halcyon:
-            put(.eye, p, Vec(repeating: r * 1.52), mix(who.tint, Colors.danger, damage * 0.45), alpha: alpha, seed: damage,
+            put(.eye, p, Vec(repeating: r * 1.52), mix(tint, Colors.danger, damage * 0.45), alpha: alpha, seed: damage,
                 look.gaze.x, look.gaze.y, look.lid, hit)
         case .helix:
-            put(.heart, p, Vec(repeating: r * 1.72), who.tint, alpha: alpha, look.bare, hit, damage, 2.2 + look.bare * 3)
+            put(.heart, p, Vec(repeating: r * 1.72), tint, alpha: alpha, look.bare, hit, damage, 2.2 + look.bare * 3)
         case .aurum:
-            put(.door, p, Vec(repeating: r * 1.42), who.tint, alpha: alpha, look.door, hit, damage, look.wheel)
+            put(.door, p, Vec(repeating: r * 1.42), tint, alpha: alpha, look.door, hit, damage, look.wheel)
         case .kryos:
-            put(.star, p, Vec(repeating: r * 1.62), who.tint, alpha: alpha, look.heat, hit, damage)
+            put(.star, p, Vec(repeating: r * 1.62), tint, alpha: alpha, look.heat, hit, damage)
         }
     }
 
@@ -515,10 +525,18 @@ extension BreachScene {
             job.appear[prop.id] = age
             let r = Float(min(prop.frame.width, prop.frame.height)) / 2 * (0.6 + 0.4 * (1 - pow(1 - age, 3)))
             guard r > 1 else { continue }
+            var prop = prop
+            if let sides = propBounds {
+                let room = min(prop.frame.midX - sides.lowerBound, sides.upperBound - prop.frame.midX) - prop.frame.width / 2
+                prop.alpha *= Float(max(0, min(1, 1 + room / 14)))
+                guard prop.alpha > 0 else { continue }
+            }
             switch prop.kind {
             case let .piece(kind, tint):
                 put(.node, p, Vec(repeating: r), tint, alpha: prop.alpha * age, seed: Float(kind.rawValue) * 2, extra: 0,
-                    kind.look, -1, 0, 1)
+                    kind.look(in: wear.set), -1, 0, 1)
+            case .line, .daemons, .core, .palette:
+                drawSample(prop.kind, p, r, alpha: prop.alpha * age)
             case let .boss(who, damage, guards):
                 var look = JobLook()
                 look.gaze = Vec(sin(time * 0.7) * 0.5, sin(time * 0.43) * 0.35)
