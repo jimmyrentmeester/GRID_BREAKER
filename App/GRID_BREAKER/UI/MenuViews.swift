@@ -383,17 +383,6 @@ struct CodexView: View {
         ]
     }
 
-    private var protocolObjectives: [Entry] {
-        [
-            Entry(icon: "list.number", color: NeonTheme.gold, name: "Daemon set",
-                  text: "Numbered daemons. Tap them in order. A finished set multiplies your next hit by 4."),
-            Entry(icon: "hexagon.fill", color: NeonTheme.danger, name: "Intrusion",
-                  text: "Hostile, one tap clears it. It does not charge Fever."),
-            Entry(icon: "square.dashed", color: NeonTheme.danger, name: "DMZ purge",
-                  text: "Clear every cell of the red zone. Until you do, intrusions creep over the rest of the grid. A full grid ends the run."),
-        ]
-    }
-
     private var modes: [Entry] {
         [
             Entry(icon: "scribble", color: NeonTheme.cyan, name: "Breach",
@@ -403,7 +392,7 @@ struct CodexView: View {
             Entry(icon: "infinity", color: NeonTheme.cyan, name: "Classic",
                   text: "The original game: tap for as long as your reflexes hold."),
             Entry(icon: "scope", color: NeonTheme.magenta, name: "Protocol",
-                  text: "Classic with orders: daemon sets and DMZ purges take turns."),
+                  text: "Campaign jobs in a row, with an exploit after each and a boss every fourth layer. Jobs you beat in the campaign join in."),
             Entry(icon: "calendar", color: NeonTheme.magenta, name: "Daily hack",
                   text: "One Breach run a day, the same for everyone, with a rule for every weekday. Play every day to build a streak."),
         ]
@@ -420,8 +409,7 @@ struct CodexView: View {
                     })
                     section("On the grid", targets)
                     section("Clock and score", systems)
-                    section("Power-ups in the tap modes", powerUps)
-                    section("Protocol", protocolObjectives)
+                    section("Power-ups in Classic", powerUps)
                     // The upgrades' own descriptions, so this can't drift from the real effects.
                     section("Cyberdeck", CyberdeckUpgrade.allCases.map {
                         Entry(icon: "cpu.fill", color: NeonTheme.gold, name: $0.title, text: $0.detail)
@@ -548,6 +536,8 @@ struct HighScoresView: View {
     let breachLayer: Int
     let scores: [HighScoreEntry]
     let dailyBest: Int
+    let protocolBest: Int
+    let protocolLayer: Int
     let campaignProgress: Int
     let campaignTotal: Int
     let onBack: () -> Void
@@ -580,6 +570,8 @@ struct HighScoresView: View {
                         statBox("Daily hack today", dailyBest > 0 ? dailyBest.formatted() : "None", NeonTheme.magenta)
                         statBox("Campaign", "\(campaignProgress)/\(campaignTotal)", NeonTheme.gold)
                     }
+                    statBox(protocolLayer > 0 ? "Protocol, layer \(protocolLayer)" : "Protocol",
+                            protocolBest > 0 ? protocolBest.formatted() : "None", NeonTheme.magenta)
 
                     Text("Classic").font(.neonTitle(18)).foregroundStyle(NeonTheme.textPrimary).padding(.top, 8)
                     if scores.isEmpty {

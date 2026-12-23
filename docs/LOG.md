@@ -3,6 +3,17 @@
 Append-only record of completed runs (newest first). This file — not commit
 prefixes — is the sole record of what's done.
 
+## Run #131 — Protocol becomes a run of campaign jobs (2026-12-23)
+Last of the three steps from the proposal about the other modes (D35).
+- **Protocol on BREACH** (D38): a campaign job per layer, a draft in between, a boss every fourth layer, RAM carries over.
+  `ProtocolRun.swift`, `ProtocolRules.swift`; reference and bots in `scripts/breach/protocol*.mjs`.
+- **A page of its own** with the first job in a playing example and three steps. The draft says which job is next.
+- **Its own best score**, in Top runs and on the menu, paid on the BREACH curve.
+- The Protocol on tap rules is gone from the app. Its objectives are still in `GridEngine`, unused, with their checks.
+- **Share sheet**: the daily result showed a generic text icon; now the icon of the game. It is the only share button.
+- Checked in the cloud: bot runs, and the recorded campaign and BREACH runs come out of the reference engine unchanged.
+  The pull request says what was checked on the Mac.
+
 ## Run #130 — Modifiers, leaderboard and achievements move to BREACH; Endless becomes Classic (2026-12-23)
 Second of three steps from the proposal about the other modes (D35). #129 is the Loadout, on its own branch.
 - **Run modifiers on BREACH** (D37): No Fever, Firewall storm, Sudden drain and the new Short fuse in place of Blitz.
