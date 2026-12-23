@@ -153,6 +153,17 @@ fun takeShots(repo: String, folder: String, only: String?) {
         pass(0.4)
         shot()
     }
+    // The very first start: straight into the lesson, and from there to the menu with a next step.
+    for ((name, w, h) in listOf(Triple("newcomer", 390, 844), Triple("small-newcomer", 360, 640))) {
+        shoot(name, Screen.menu, GameStore(Memory()).apply { begin() }, w, h, true) {
+            pass(6.0)
+            shot()
+            pass(90.0, 0.1)
+            shot("later")
+            back()
+            shot("pause")
+        }
+    }
     val pages = Screen.entries - setOf(Screen.menu, Screen.breach, Screen.classic, Screen.daily, Screen.protocol)
     for (screen in pages) {
         shoot("$screen", screen) { settled() }
@@ -164,10 +175,14 @@ fun takeShots(repo: String, folder: String, only: String?) {
     }
     shoot("looks", Screen.loadout) {
         pass(0.8)
+        // Every shelf, and the third look on it.
         for ((i, x) in listOf(60, 150, 240, 330).withIndex()) {
-            tap(x, 440)
-            pass(0.8)
+            tap(x, 513)
+            pass(1.5)
             shot("$i")
+            tap(310, 600)
+            pass(4.0)
+            shot("$i-try")
         }
     }
     shoot("breach", Screen.breach) {
@@ -189,7 +204,7 @@ fun takeShots(repo: String, folder: String, only: String?) {
         back()
         shot("pause")
         back()
-        pass(45.0, 0.1)
+        pass(75.0, 0.1)
         shot("over")
     }
     for ((name, w, h) in listOf(Triple("", 390, 844), Triple("small-", 360, 640), Triple("tablet-", 800, 1280))) {
@@ -200,7 +215,7 @@ fun takeShots(repo: String, folder: String, only: String?) {
                 back()
                 shot("pause")
                 back()
-                pass(45.0, 0.1)
+                pass(75.0, 0.1)
                 shot("over")
             }
         }

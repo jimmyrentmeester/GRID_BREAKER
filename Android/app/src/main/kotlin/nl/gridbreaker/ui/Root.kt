@@ -287,7 +287,8 @@ private fun RapSheetChip(sheet: RapSheet, onClick: () -> Unit) {
 
 @Composable
 private fun RowScope.Utility(label: String, icon: String, onClick: () -> Unit) {
-    Pressable(onClick, Modifier.weight(1f).height(48.dp)) {
+    // As much room as the word asks for, so the four stand apart evenly.
+    Pressable(onClick, Modifier.weight(label.length + 3.5f).height(48.dp)) {
         Box(contentAlignment = Alignment.Center) {
             IconWords(label, icon, body(13, FontWeight.SemiBold), NeonTheme.textPrimary.copy(alpha = 0.8f), shrink = 0.8)
         }

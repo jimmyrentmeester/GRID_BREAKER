@@ -32,6 +32,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import kotlin.math.min
 
@@ -128,7 +129,7 @@ fun Words(text: String, face: Face, color: Color, modifier: Modifier = Modifier,
         }
         .layout { spacer, limits ->
             fun at(scale: Double) = measurer.measure(AnnotatedString(text), face.style(color, align, scale), maxLines = lines,
-                softWrap = lines > 1, overflow = androidx.compose.ui.text.style.TextOverflow.Clip,
+                softWrap = lines > 1, overflow = if (lines > 1) TextOverflow.Ellipsis else TextOverflow.Clip,
                 constraints = Constraints(maxWidth = if (lines > 1) limits.maxWidth else Constraints.Infinity))
             var scale = 1.0
             var found = at(1.0)

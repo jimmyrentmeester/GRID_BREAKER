@@ -470,7 +470,8 @@ private fun BreachRecap(model: BreachModel, onGuide: (GuideStep) -> Unit, onEqui
             if (days != null) { RunStat("Days", days) } else { RunStat("Circuits", stats.circuits) }
             RunStat("Clutches", stats.clutches)
         }
-        if (outcome != null) { Earned(outcome, onGuide, onEquip) }
+        // A run that earns a lot asks for more room than a small phone has. The buttons always stay.
+        if (outcome != null) { Scrolling(Modifier.weight(1f, fill = false)) { Earned(outcome, onGuide, onEquip) } }
         NeonCTA("Jack back in") { model.restart() }
         Row(Modifier.padding(top = 8.dp), Arrangement.spacedBy(10.dp)) {
             val share = outcome?.share
