@@ -22,6 +22,9 @@ class StageThread(private val assets: AssetManager) {
 
     // Guarded by the lock.
     private var surface: Surface? = null
+    /// Goes up when a surface comes or goes: the phone may hand out the same object again.
+    private var turn = 0
+    private val farewells = mutableListOf<() -> Unit>()
     private var width = 0
     private var height = 0
     private var incoming = StageFrame()
@@ -29,6 +32,7 @@ class StageThread(private val assets: AssetManager) {
     private var known = false
     private var held = false        // the thread has an EGL surface on `surface`
     private var closing = false
+    private var gone = false        // the thread has said its last farewell
 
     /// How many pictures a second the screen can show, and which share of them is asked for.
     @Volatile var refresh = 60f
@@ -48,20 +52,32 @@ class StageThread(private val assets: AssetManager) {
     }
 
     fun attach(surface: Surface, width: Int, height: Int) = lock.withLock {
+        if (this.surface !== surface) { turn++ }
         this.surface = surface; this.width = width; this.height = height
         fresh = known
         changed.signalAll()
     }
 
-    /// Returns once nothing is drawn on the surface any more: after this the phone frees it.
+    /// The phone takes the surface back when this returns. So it waits for the picture being drawn,
+    /// but not for long: a late one is thrown away, a waiting finger is not.
     fun detach() = lock.withLock {
+        turn++
         surface = null
         changed.signalAll()
-        while (held && work.isAlive) { changed.awaitUninterruptibly() }
+        var left = 500_000_000L
+        while (held && left > 0) { left = changed.awaitNanos(left) }
+    }
+
+    /// Lets go of the surface without waiting; `then` runs once nothing is drawn on it any more.
+    fun detach(then: () -> Unit) = lock.withLock {
+        turn++
+        surface = null
+        if (gone) { then() } else { farewells.add(then); changed.signalAll() }
     }
 
     fun close() = lock.withLock {
         closing = true
+        turn++
         surface = null
         changed.signalAll()
     }
@@ -77,7 +93,16 @@ class StageThread(private val assets: AssetManager) {
             Log.e(TAG, "no picture", e)
             // The game itself goes on; do not leave the main thread waiting.
         }
-        lock.withLock { held = false; changed.signalAll() }
+        letGo(last = true)
+    }
+
+    private fun letGo(last: Boolean = false) {
+        lock.withLock {
+            gone = last
+            held = false
+            changed.signalAll()
+            farewells.toList().also { farewells.clear() }
+        }.forEach { it() }
     }
 
     private fun draw() {
@@ -100,12 +125,13 @@ class StageThread(private val assets: AssetManager) {
 
             val frame = StageFrame()
             var on: Surface? = null
+            var seen = 0
             var w = 0; var h = 0
             while (true) {
                 val leave: Boolean
                 lock.withLock {
-                    while (!closing && surface === on && !(fresh && on != null)) { changed.awaitUninterruptibly() }
-                    leave = closing || surface !== on
+                    while (!closing && turn == seen && !(fresh && on != null)) { changed.awaitUninterruptibly() }
+                    leave = closing || turn != seen
                     if (!leave) {
                         incoming.copyTo(frame)
                         fresh = false
@@ -115,11 +141,12 @@ class StageThread(private val assets: AssetManager) {
                 if (leave) {
                     eglMakeCurrent(display, nowhere, nowhere, context)
                     if (window != EGL_NO_SURFACE) { eglDestroySurface(display, window); window = EGL_NO_SURFACE }
-                    lock.withLock { held = false; changed.signalAll() }
+                    letGo()
                     if (lock.withLock { closing }) break
                     // Taken and held in one go, so that it cannot be given up in between.
                     lock.withLock {
                         on = surface
+                        seen = turn
                         on?.let {
                             window = try { eglCreateWindowSurface(display, config, it, intArrayOf(EGL_NONE), 0) } catch (e: IllegalArgumentException) { EGL_NO_SURFACE }
                             held = window != EGL_NO_SURFACE

@@ -93,10 +93,10 @@ class Phone(private val activity: Activity) : Platform {
                 surface?.let { stage.attach(it, width, height) }
             }
             override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean {
-                stage.detach()
-                surface?.release()
+                val old = surface
                 surface = null
-                return true
+                stage.detach { old?.release(); texture.release() }
+                return false        // given back later, by the line above
             }
             override fun onSurfaceTextureUpdated(texture: SurfaceTexture) = Unit
         }
