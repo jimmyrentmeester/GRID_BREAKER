@@ -8,10 +8,10 @@ struct BreachOutcome: Equatable {
     /// Daily only: days in a row, and a result to send to friends.
     var days: Int?
     var share: String?
-    /// What a newcomer could try next.
-    var guide: GuideStep?
     /// What the run's modifiers did to the Credits.
     var multiplier = 1.0
+    /// What a newcomer could try next.
+    var guide: GuideStep?
 }
 
 /// How a campaign job ended.
@@ -105,7 +105,8 @@ final class BreachModel {
     @ObservationIgnored private var lessonIn: Double?
 
     init(deck: Cyberdeck, daily: DailyHack? = nil, modifiers: [RunModifier] = [], opening: Bool = false, teaching: Bool,
-         coaching: Bool = false, known: Set<BreachKind>, onMeet: @escaping (BreachKind) -> Void, taught: Set<String> = [], onTeach: @escaping (String) -> Void = { _ in },
+         coaching: Bool = false, known: Set<BreachKind>, onMeet: @escaping (BreachKind) -> Void,
+         taught: Set<String> = [], onTeach: @escaping (String) -> Void = { _ in },
          record: @escaping (BreachSnapshot) -> BreachOutcome) {
         self.deck = BreachDeck(deck)
         self.daily = daily

@@ -279,8 +279,8 @@ struct RootView: View {
             // Apple's floating Game Center widget lives on the menu hub only —
             // nothing may overlay the grid (or the shops) mid-flow.
             GameCenterService.shared.menuVisible = (new == .menu)
-            if new == .menu {   // returning
-                startGameCenter() from a run/shop may have advanced meta
+            if new == .menu {   // returning from a run/shop may have advanced meta
+                startGameCenter()
                 GameCenterService.shared.syncMeta(campaignProgress: store.campaignProgress,
                                                   deck: store.cyberdeck)
                 syncPrestige()  // a run may have just earned stars / streak days
