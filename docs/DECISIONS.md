@@ -445,6 +445,22 @@ a different question every layer.
 - **Not in the daily**, which has to be the same for everyone.
 - **Classic keeps its rules, scores and leaderboard id**, and loses only the modifiers.
 
+## D40 — The first run is the lesson, and the menu points at one thing (revises D29 and D31)
+**2026-12-23.** The maintainer asked for good onboarding before 2.0. A new player landed on a menu with ten buttons, and
+the first run started at full speed with one line of help. Players of v1.3 got another game without a word about it.
+- **The first run starts with an opening**: four of the tutorial's boards (draw, longer, firewalls, break the core) with the
+  clocks stopped. The draft after them is a real one, and what you pick comes along into the run that follows.
+  D29 dropped the forced tutorial because it stood apart from the game. This is not a separate mode, takes about a minute, and Skip
+  drops you into the run at once.
+- **The rest is said when it comes up**, one line each, once: RAM, low RAM, Fever, closing a loop, the Warden (`RunTip`).
+  Kinds of daemons already introduced themselves. Only for players who have not reached layer 5.
+- **One next step** (`GuideStep`) on the recap and as a lit menu tile: upgrade, campaign, daily, look, modifiers. It goes out once
+  you have been there. Nothing is locked: friends who know the game must be able to go where they like.
+- **v1.3 players get one page**, once, with what moved and what they keep. "Show me" is the same opening.
+- **Classic explains tapping** before a first run, because whoever learned to draw would draw there too.
+- **Game Center waits for the menu** on a first launch. Its sign-in sheet would cover the opening.
+- Reset progress brings the opening back; the full tutorial of seven boards stays in Settings.
+
 ## D33 — The soundtrack is an instrument the game plays (amends D12, replaces the set of D24)
 **2026-12-22.** The maintainer asked for more modern effects, and music that moves with level and intensity.
 - **Made in code, not with Gemini.** A generated track is one finished mix; the documentation mentions no

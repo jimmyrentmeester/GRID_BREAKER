@@ -9,13 +9,15 @@ struct RootView: View {
     @State private var guidedTour: GuidedStep = .none   // meta-loop guided shop tour
     /// The day the daily page was opened on.
     @State private var day = DailyHack()
+    /// Game Center may put a sheet over the screen, so it waits until the opening is over.
+    @State private var gameCenterStarted = false
     /// The PROTOCOL run on its page, so the job shown there is the one that opens it.
     @State private var protocolSeed: UInt64 = 1
     @State private var showBoot = true            // animated boot splash on cold launch
     /// Where the menu leaves room for its core, as a fraction of the height.
     @State private var coreHeight: CGFloat = 0.4
 
-    private enum Screen { case menu, breach, modifiers, endless, dailySetup, daily, protocolSetup, protocolRun, campaign, cyberdeck, cosmetics, scores, rapSheet, tutorial, codex, settings }
+    private enum Screen { case menu, whatsNew, breach, modifiers, classicIntro, endless, dailySetup, daily, protocolSetup, protocolRun, campaign, cyberdeck, cosmetics, scores, rapSheet, tutorial, codex, settings }
     /// The guided onboarding tour through the shops (Phase C): buy → equip → done.
     private enum GuidedStep { case none, cyberdeck, cosmetics }
 
@@ -56,6 +58,54 @@ struct RootView: View {
         }
     }
 
+    /// Once, as soon as the boot screen is gone: where does this player start?
+    private func greet() {
+        switch store.arrival {
+        case .newcomer:  screen = .breach       // it begins with the opening
+        case .returning: screen = .whatsNew
+        case .regular:   break
+        }
+        store.markGreeted()
+        _ = store.grantStarterCredits()     // also reaches old players who never got them
+    }
+
+    /// Game Center (optional, report-only): auth once, then mirror the
+    /// rap sheet and the best scores.
+    private func startGameCenter() {
+        guard !gameCenterStarted else { return }
+        gameCenterStarted = true
+        GameCenterService.shared.authenticate {
+            RapDesk.shared.review()
+            Task {
+                // Earned with an older version: take it over, once.
+                if !store.rapSheet.imported, let old = await GameCenterService.shared.completed() { RapDesk.shared.adopt(old) }
+            }
+            // Retroactively push already-earned scores onto the boards (covers runs
+            // played before GC was reachable / before the boards went live).
+            GameCenterService.shared.submitBacklog(
+                breachBest: store.breachBestScore,
+                endlessBest: store.highScores.first?.score ?? 0,
+                dailyBest: store.dailyBest(forDay: DailyHack().key))
+        }
+    }
+
+    /// Follow the guide, from the menu or from a recap.
+    private func open(_ step: GuideStep) {
+        tap()
+        store.teach(step.id)
+        switch step {
+        case .upgrade:
+            guidedTour = .cyberdeck
+            screen = .cyberdeck
+        case .campaign:  screen = .campaign
+        case .daily:
+            day = DailyHack()
+            screen = .dailySetup
+        case .look:      screen = .cosmetics
+        case .modifiers: screen = .modifiers
+        }
+    }
+
     var body: some View {
         ZStack {
             // NeonTheme's statics aren't observable — these tracked reads make the
@@ -78,9 +128,11 @@ struct RootView: View {
             case .menu:
                 titleScreen.playColumn().opacity(showBoot ? 0 : 1).transition(.opacity)
             case .breach:
-                BreachView(deck: store.cyberdeck, modifiers: store.enabledModifiers, teaching: store.breachBestScore == 0,
+                BreachView(deck: store.cyberdeck, modifiers: store.enabledModifiers, opening: store.needsOpening,
+                           teaching: store.breachBestScore == 0, coaching: store.breachBestLayer < 5,
                            known: store.breachSeenKinds, onMeet: { store.meetBreachKind($0) },
-                           onExit: { screen = .menu },
+                           taught: store.campaign.taught, onTeach: { store.teach($0) },
+                           onGuide: open, onExit: { screen = .menu },
                            onEquip: { $0.equip(in: store) }) { run in
                     let isBest = run.score > store.breachBestScore
                     let pays = store.runCreditMultiplier
@@ -91,12 +143,19 @@ struct RootView: View {
                     if !unlocked.isEmpty { AudioEngine.shared.play(.record) }
                     return BreachOutcome(creditsEarned: earned, isBest: isBest, best: store.breachBestScore, unlocked: unlocked,
                                          next: PrestigeUnlocks.next(after: best).map { NextLook(item: $0.item, layer: $0.layer, best: best) },
-                                         charges: charges, multiplier: pays)
+                                         charges: charges, multiplier: pays, guide: store.guideStep)
                 }
                 .transition(.opacity)
             case .modifiers:
                 ModifiersView(store: store, onPlay: { tap(); screen = .breach },
                               onBack: { screen = .menu }).playColumn().transition(.opacity)
+            case .whatsNew:
+                WhatsNewView(credits: store.cyberdeck.credits,
+                             onShow: { tap(); screen = .breach },
+                             onMenu: { tap(); screen = .menu }).playColumn().transition(.opacity)
+            case .classicIntro:
+                ClassicIntro(onPlay: { tap(); store.teach(ClassicIntro.id); screen = .endless },
+                             onBack: { screen = .menu }).playColumn().transition(.opacity)
             case .endless:
                 GameView(deck: store.cyberdeck,
                          bestScore: store.highScores.first?.score ?? 0,
@@ -161,7 +220,7 @@ struct RootView: View {
             case .cyberdeck:
                 CyberdeckView(store: store,
                               guided: guidedTour == .cyberdeck,
-                              onGuidedDone: { guidedTour = .cosmetics; screen = .cosmetics },
+                              onGuidedDone: { guidedTour = .cosmetics; store.teach(GuideStep.look.id); screen = .cosmetics },
                               onBack: { guidedTour = .none; screen = .menu }).playColumn().transition(.opacity)
             case .cosmetics:
                 LoadoutView(store: store,
@@ -208,10 +267,11 @@ struct RootView: View {
                     .zIndex(2)
             }
 
-            if !showBoot { RapBanner().zIndex(3) }
+            // An update can file a whole list at once; the page about that update goes first.
+            if !showBoot && screen != .whatsNew { RapBanner().zIndex(3) }
 
             if showBoot {
-                BootSplash { withAnimation(.easeInOut(duration: 0.4)) { showBoot = false } }
+                BootSplash { withAnimation(.easeInOut(duration: 0.4)) { showBoot = false; greet() } }
                     .transition(.opacity)
             }
         }
@@ -236,32 +296,11 @@ struct RootView: View {
             if ProcessInfo.processInfo.environment["GB_SKIP_AUDIO_INIT"] != "1" {
                 AudioEngine.shared.start()
             }
-            // First launch: grant the starter Credits up front and leave the player on the
-            // menu. The first BREACH run shows the verb by itself; the full tutorial stays
-            // in Settings. `starterCreditsGranted` is the reliable "new player" flag.
-            if !store.starterCreditsGranted {
-                _ = store.grantStarterCredits()
-                store.markTutorialSeen()   // never auto-launch the practice tutorial
-            }
-            // Game Center (optional, report-only): auth once, then mirror the
-            // rap sheet and the best scores.
-            GameCenterService.shared.menuVisible = (screen == .menu)
-            GameCenterService.shared.authenticate {
-                RapDesk.shared.review()
-                Task {
-                    // Earned with an older version: take it over, once.
-                    if !store.rapSheet.imported, let old = await GameCenterService.shared.completed() { RapDesk.shared.adopt(old) }
-                }
-                // Retroactively push already-earned scores onto the boards (covers runs
-                // played before GC was reachable / before the boards went live).
-                GameCenterService.shared.submitBacklog(
-                    breachBest: store.breachBestScore,
-                    endlessBest: store.highScores.first?.score ?? 0,
-                    dailyBest: store.dailyBest(forDay: DailyHack().key))
-            }
             // The rap sheet first: a threat level can bring a look too.
             RapDesk.shared.open(store)
             RapDesk.shared.review()
+            GameCenterService.shared.menuVisible = (screen == .menu)
+            if store.arrival == .regular { startGameCenter() }
             // Prestige cosmetics: grant anything already earned (retroactive sweep).
             syncPrestige()
         }
@@ -274,6 +313,7 @@ struct RootView: View {
             // nothing may overlay the grid (or the shops) mid-flow.
             GameCenterService.shared.menuVisible = (new == .menu)
             if new == .menu {   // returning from a run/shop may have advanced meta
+                startGameCenter()
                 RapDesk.shared.review()
                 syncPrestige()  // a run may have just earned stars / streak days
             }
@@ -282,6 +322,7 @@ struct RootView: View {
 
     private var titleScreen: some View {
         let today = DailyHack()
+        let next = store.guideStep
         let streak = store.dailyStreak(today: today.key, yesterday: today.yesterday)
         return VStack(spacing: 10) {
             // All on the left: Game Center floats its own icon in the top right corner.
@@ -306,25 +347,33 @@ struct RootView: View {
 
             HStack(spacing: 10) {
                 MenuTile(label: "Campaign", detail: "\(store.campaignProgress)/\(TakedownJob.all.count)",
-                         systemImage: "flag.fill", color: NeonTheme.cyan) { tap(); screen = .campaign }
+                         systemImage: "flag.fill", color: NeonTheme.cyan,
+                         next: next == .campaign ? next : nil) { open(.campaign) }
                 MenuTile(label: "Modifiers",
                          detail: store.enabledModifiers.isEmpty ? "Off" : "\(store.enabledModifiers.count) on",
-                         systemImage: "slider.horizontal.3", color: NeonTheme.cyan) { tap(); screen = .modifiers }
+                         systemImage: "slider.horizontal.3", color: NeonTheme.cyan,
+                         next: next == .modifiers ? next : nil) { open(.modifiers) }
             }
             HStack(spacing: 10) {
                 MenuTile(label: "Daily hack", detail: streak > 0 ? "\(streak) day\(streak == 1 ? "" : "s")" : "Today",
-                         systemImage: "calendar", color: NeonTheme.magenta) { tap(); day = today; screen = .dailySetup }
+                         systemImage: "calendar", color: NeonTheme.magenta,
+                         next: next == .daily ? next : nil) { open(.daily) }
                 MenuTile(label: "Protocol", detail: store.protocolBestScore > 0 ? store.protocolBestScore.formatted() : "Job run",
                          systemImage: "scope", color: NeonTheme.magenta) { tap(); protocolSeed = .random(in: .min ... .max); screen = .protocolSetup }
             }
             HStack(spacing: 10) {
                 MenuTile(label: "Cyberdeck", detail: "Upgrade", systemImage: "cpu.fill",
-                         color: NeonTheme.gold) { tap(); screen = .cyberdeck }
+                         color: NeonTheme.gold, next: next == .upgrade ? next : nil) {
+                    if next == .upgrade { open(.upgrade) } else { tap(); screen = .cyberdeck }
+                }
                 MenuTile(label: "Loadout", detail: "Your look", systemImage: "paintpalette.fill",
-                         color: NeonTheme.gold) { tap(); screen = .cosmetics }
+                         color: NeonTheme.gold, next: next == .look ? next : nil) { open(.look) }
             }
             HStack(spacing: 0) {
-                utilityButton("Classic", "infinity") { tap(); screen = .endless }
+                utilityButton("Classic", "infinity") {
+                    tap()
+                    screen = store.highScores.isEmpty && !store.campaign.taught.contains(ClassicIntro.id) ? .classicIntro : .endless
+                }
                 utilityButton("Top runs", "trophy.fill") { tap(); screen = .scores }
                 utilityButton("Codex", "book.closed.fill") { tap(); screen = .codex }
                 utilityButton("Settings", "gearshape.fill") { tap(); screen = .settings }
@@ -400,6 +449,8 @@ private struct MenuTile: View {
     let detail: String
     let systemImage: String
     let color: Color
+    /// Set when this is the thing to try next.
+    var next: GuideStep?
     let action: () -> Void
 
     var body: some View {
@@ -411,14 +462,16 @@ private struct MenuTile: View {
                     .frame(width: 24)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(label).font(.neonBody(15, .bold)).foregroundStyle(NeonTheme.textPrimary)
-                    Text(detail).font(.neonBody(12)).foregroundStyle(NeonTheme.textDim)
+                    Text(next?.invite ?? detail).font(.neonBody(12, next == nil ? .medium : .bold))
+                        .foregroundStyle(next == nil ? NeonTheme.textDim : color)
                 }
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
                 Spacer(minLength: 0)
             }
             .padding(.leading, 12).padding(.trailing, 8).padding(.vertical, 10)
-            .neonPanel(color)
+            .neonPanel(color, lit: next != nil)
+            .overlay(alignment: .topTrailing) { if next != nil { NextTag(tint: color) } }
             .contentShape(Rectangle())
         }
         .buttonStyle(TerminalButtonStyle())

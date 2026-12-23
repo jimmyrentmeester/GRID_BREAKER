@@ -12,15 +12,20 @@ struct BreachView: View {
     var onCyberdeck: () -> Void = {}
     var onCosmetics: () -> Void = {}
     var onPlay: () -> Void = {}
+    /// The recap's tip was followed.
+    var onGuide: (GuideStep) -> Void = { _ in }
     /// The player puts on a look that the run just earned.
     var onEquip: (LoadoutItem) -> Void = { _ in }
 
-    init(deck: Cyberdeck, daily: DailyHack? = nil, modifiers: [RunModifier] = [], teaching: Bool, known: Set<BreachKind>,
+    init(deck: Cyberdeck, daily: DailyHack? = nil, modifiers: [RunModifier] = [], opening: Bool = false, teaching: Bool,
+         coaching: Bool = false, known: Set<BreachKind>,
          onMeet: @escaping (BreachKind) -> Void, taught: Set<String> = [], onTeach: @escaping (String) -> Void = { _ in },
-         onExit: @escaping () -> Void, onEquip: @escaping (LoadoutItem) -> Void,
-         record: @escaping (BreachSnapshot) -> BreachOutcome) {
-        _model = State(initialValue: BreachModel(deck: deck, daily: daily, modifiers: modifiers, teaching: teaching, known: known, onMeet: onMeet,
+         onGuide: @escaping (GuideStep) -> Void = { _ in }, onExit: @escaping () -> Void,
+         onEquip: @escaping (LoadoutItem) -> Void, record: @escaping (BreachSnapshot) -> BreachOutcome) {
+        _model = State(initialValue: BreachModel(deck: deck, daily: daily, modifiers: modifiers, opening: opening, teaching: teaching,
+                                                 coaching: coaching, known: known, onMeet: onMeet,
                                                  taught: taught, onTeach: onTeach, record: record))
+        self.onGuide = onGuide
         self.onExit = onExit
         self.onEquip = onEquip
     }
@@ -68,7 +73,7 @@ struct BreachView: View {
                 FloatingTexts(texts: model.texts, width: full.width, calm: reduceMotion)
                 if model.stage == .playing {
                     if let lesson = model.lesson {
-                        LessonBanner(model: model, lesson: lesson, onSkip: onExit)
+                        LessonBanner(model: model, lesson: lesson, onSkip: model.isOpening ? model.skipOpening : onExit)
                             .frame(maxWidth: 520)
                             .padding(.horizontal, 16)
                             .frame(maxWidth: .infinity)
@@ -86,7 +91,7 @@ struct BreachView: View {
                             .padding(.top, layout.top)
                     }
                     RunMeters(ram: model.ram, seconds: model.ramSeconds, heat: model.heat, hot: model.feverOn, tip: model.tip,
-                              spores: model.spores)
+                              spot: model.runTip == .ram || model.runTip == .low, spores: model.spores)
                         .frame(width: layout.board.width - 8, height: 28)
                         .offset(x: layout.board.minX + 4, y: layout.barY - 24)
                 }
@@ -177,7 +182,10 @@ struct BreachView: View {
             case .playing: EmptyView()
             case .draft:   BreachDraft(model: model).transition(.opacity)
             case .over:
-                if model.job == nil || model.isProtocol { BreachRecap(model: model, onEquip: { onEquip($0); model.dress() }, onExit: onExit).transition(.opacity) }
+                if model.job == nil || model.isProtocol {
+                    BreachRecap(model: model, onGuide: onGuide, onEquip: { onEquip($0); model.dress() }, onExit: onExit)
+                        .transition(.opacity)
+                }
             case .trained:
                 TrainingDone(onPlay: onPlay, onCyberdeck: onCyberdeck, onCosmetics: onCosmetics, onExit: onExit)
                     .transition(.opacity)
@@ -285,6 +293,8 @@ struct RunMeters: View {
     /// Fever is running, so the thin bar counts down instead of up.
     let hot: Bool
     let tip: String
+    /// The tip is about the RAM bar: draw the eye to it.
+    var spot = false
     /// QUARANTINE has no Fever. Its thin bar counts spores, and must not look like the other one.
     var spores: Int?
 
@@ -315,6 +325,7 @@ struct RunMeters: View {
                 SlantBar(fraction: ram).fill(tint).shadow(color: tint.opacity(0.8), radius: 7)
             }
             .frame(height: 10)
+            .overlay { if spot { SpotFrame().padding(-5) } }
             Group {
                 if let spores {
                     HStack(spacing: 3) {
@@ -338,6 +349,22 @@ struct RunMeters: View {
         .allowsHitTesting(false)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("RAM \(seconds) seconds" + (spores.map { ", \($0) of \(JobRule.sporeLimit) spores" } ?? ""))
+    }
+}
+
+/// A frame that breathes around what a tip is about.
+private struct SpotFrame: View {
+    @State private var dim = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        CutCorner(6).stroke(NeonTheme.gold, lineWidth: 2)
+            .shadow(color: NeonTheme.gold, radius: 6)
+            .opacity(dim ? 0.3 : 1)
+            .onAppear {
+                guard !reduceMotion else { return }
+                withAnimation(.easeInOut(duration: 0.45).repeatForever(autoreverses: true)) { dim = true }
+            }
     }
 }
 
@@ -394,7 +421,7 @@ private struct LessonBanner: View {
     let lesson: Int
     let onSkip: () -> Void
 
-    private var info: BreachLesson { BreachLesson.all[lesson] }
+    private var info: BreachLesson { model.lessons[lesson] }
     private var tint: Color { model.lessonDone ? NeonTheme.gold : NeonTheme.cyan }
 
     var body: some View {
@@ -419,14 +446,14 @@ private struct LessonBanner: View {
                 .minimumScaleFactor(0.85)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 5) {
-                ForEach(BreachLesson.all.indices, id: \.self) { i in
+                ForEach(model.lessons.indices, id: \.self) { i in
                     SlantBar().fill(i < lesson || (i == lesson && model.lessonDone) ? NeonTheme.gold
                                     : i == lesson ? NeonTheme.cyan : .white.opacity(0.14))
                         .frame(height: 5)
                 }
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Lesson \(lesson + 1) of \(BreachLesson.all.count)")
+            .accessibilityLabel("Lesson \(lesson + 1) of \(model.lessons.count)")
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
         .neonPanel(tint, lit: model.lessonDone)
@@ -469,8 +496,11 @@ private struct TrainingDone: View {
 private struct BreachDraft: View {
     let model: BreachModel
     @State private var shown = false
+    /// The draft that ends the opening.
+    private var isFirst: Bool { model.isOpening && model.lesson != nil }
 
     private var title: String {
+        if isFirst { return "Core broken" }
         guard model.isProtocol, let job = model.job else { return "Layer \(model.layer) breached" }
         return job.isBoss ? "\(job.name) is down" : "\(job.name) done"
     }
@@ -485,7 +515,11 @@ private struct BreachDraft: View {
                     .font(.neonBody(14, .bold)).foregroundStyle(NeonTheme.gold)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Text(model.draft.isEmpty ? "Every exploit is maxed out" : "Install one exploit").font(.neonBody(15)).foregroundStyle(NeonTheme.textDim).padding(.bottom, 6)
+            Text(isFirst ? "Every core gives you an exploit: an upgrade for the rest of the run. Pick one, then the real run starts."
+                 : model.draft.isEmpty ? "Every exploit is maxed out" : "Install one exploit")
+                .font(.neonBody(15)).foregroundStyle(isFirst ? NeonTheme.textPrimary.opacity(0.85) : NeonTheme.textDim)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.bottom, 6)
             ForEach(Array(model.draft.enumerated()), id: \.element) { index, exploit in
                 Button { model.pick(index) } label: { ExploitCard(exploit: exploit, owned: model.level(of: exploit)) }
                     .buttonStyle(TerminalButtonStyle())
@@ -605,6 +639,7 @@ struct RunPause<Details: View>: View {
 
 private struct BreachRecap: View {
     let model: BreachModel
+    let onGuide: (GuideStep) -> Void
     let onEquip: (LoadoutItem) -> Void
     let onExit: () -> Void
 
@@ -662,12 +697,14 @@ private struct BreachRecap: View {
         .background(Scrim())
     }
 
-    /// What the run earned, or what a deeper one will.
+    /// What the run earned, or else a newcomer's next step, or else what a deeper run brings.
     @ViewBuilder private var looks: some View {
         if let outcome = model.outcome {
             if !outcome.charges.isEmpty { ChargesRow(charges: outcome.charges) }
             if !outcome.unlocked.isEmpty {
                 UnlockedLooks(items: outcome.unlocked, onEquip: onEquip)
+            } else if let step = outcome.guide {
+                GuideRow(step: step) { onGuide(step) }
             } else if let next = outcome.next, outcome.charges.isEmpty {
                 NextLookRow(next: next)
             }

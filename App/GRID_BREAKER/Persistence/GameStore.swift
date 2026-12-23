@@ -86,15 +86,9 @@ final class GameStore {
         return true
     }
 
-    var tutorialSeen: Bool { save.tutorialSeen }
     /// Whether the one-time starter Credits have been granted — also the reliable
     /// "this is a brand-new player" flag the launch flow keys off.
     var starterCreditsGranted: Bool { save.starterCreditsGranted }
-    func markTutorialSeen() {
-        guard !save.tutorialSeen else { return }
-        save.tutorialSeen = true
-        persist()
-    }
 
     // MARK: Onboarding meta-loop (Phase B)
 
@@ -113,6 +107,17 @@ final class GameStore {
         return Self.starterCredits
     }
 
+    var arrival: Arrival { Arrival(save) }
+    func markGreeted() {
+        guard save.greeted < Arrival.greeting else { return }
+        save.greeted = Arrival.greeting
+        persist()
+    }
+
+    /// The first run starts with the opening, until it has been played or skipped.
+    var needsOpening: Bool { breachBestScore == 0 && !campaign.taught.contains(BreachLesson.openingID) }
+    var guideStep: GuideStep? { GuideStep.next(save) }
+
     /// Wipe gameplay progress (Credits, upgrades, scores, cosmetics, campaign) to a
     /// fresh start. Keeps the player's *preferences* (sound/haptics) and that they've
     /// already seen the tutorial — those aren't "progress".
@@ -127,6 +132,7 @@ final class GameStore {
         fresh.tutorialSeen = save.tutorialSeen
         // Onboarding state isn't "gameplay progress" — keep it so we don't re-grant CR.
         fresh.starterCreditsGranted = save.starterCreditsGranted
+        fresh.greeted = save.greeted
         // Or Game Center would hand every old achievement back at the next launch.
         fresh.rapSheet.imported = true
         save = fresh

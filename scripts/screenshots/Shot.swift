@@ -16,7 +16,7 @@ enum Shot {
      "cyberdeck":{"ramLevel":3,"decodeSpeedLevel":2,"shieldLevel":1,"feverLevel":2,"salvageLevel":2,"credits":2480},
      "breachBestScore":18640,"breachBestLayer":9,"breachSeenKinds":[0,1,2,3,4],
      "dailyBestScore":0,"dailyStreak":5,"dailyStreakDay":"\(DailyHack().yesterday)",
-     "takedown":{"stars":[3,3,2,3,3,2,3,2,2,0,1,0,0,0,0,0],"fullAlert":[4],"loot":{},"weapon":"fang","taught":[],"attempts":14}}
+     "takedown":{"stars":[3,3,2,3,3,2,3,2,2,0,1,0,0,0,0,0],"fullAlert":[4],"loot":{},"weapon":"fang","taught":["guide.look","guide.modifiers"],"attempts":14}}
     """.utf8)
 
     @MainActor static let pilot = ShotPilot()

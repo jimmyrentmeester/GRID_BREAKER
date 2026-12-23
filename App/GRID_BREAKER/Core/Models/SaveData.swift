@@ -75,6 +75,8 @@ struct SaveData: Codable, Sendable {
     var protocolBestLayer: Int = 0
     /// Raw values of the `BreachKind`s that have been introduced, so each is explained once.
     var breachSeenKinds: [Int] = []
+    /// The version whose changes this player has been told about (`Arrival.greeting`).
+    var greeted: Int = 0
     /// The achievements: what was filed, and the counts behind them.
     var rapSheet = RapSheet()
 
@@ -87,6 +89,7 @@ struct SaveData: Codable, Sendable {
         case enabledModifierIDs
         case breachBestScore, breachBestLayer, breachSeenKinds, takedown, rapSheet
         case protocolBestScore, protocolBestLayer
+        case greeted
     }
 
     static let empty = SaveData()
@@ -196,6 +199,7 @@ extension SaveData {
         protocolBestScore = c.lenient(.protocolBestScore, or: protocolBestScore)
         protocolBestLayer = c.lenient(.protocolBestLayer, or: protocolBestLayer)
         breachSeenKinds = c.lenient(.breachSeenKinds, or: breachSeenKinds)
+        greeted = c.lenient(.greeted, or: greeted)
         rapSheet = c.lenient(.rapSheet, or: rapSheet)
     }
 }

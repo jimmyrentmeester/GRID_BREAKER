@@ -15,6 +15,8 @@ struct BreachOutcome: Equatable {
     var charges: [Charge] = []
     /// What the run's modifiers did to the Credits.
     var multiplier = 1.0
+    /// What a newcomer could try next.
+    var guide: GuideStep?
 }
 
 struct NextLook: Equatable {
@@ -63,6 +65,12 @@ final class BreachModel {
     private(set) var lesson: Int?
     private(set) var lessonNote = ""
     private(set) var lessonDone = false
+    /// The boards of the tutorial, or the few that open a first run.
+    let lessons: [BreachLesson]
+    /// These lessons lead into a real run.
+    let isOpening: Bool
+    /// The first-run tip that is showing now.
+    private(set) var runTip: RunTip?
     /// Campaign and PROTOCOL: the job at hand. In the campaign `score` counts toward its goal.
     private(set) var job: TakedownJob?
     private(set) var weapon: StolenWeapon?
@@ -112,13 +120,16 @@ final class BreachModel {
     @ObservationIgnored private var warnedLow = false
     @ObservationIgnored private var wasSlow = false
     @ObservationIgnored private var teaching: Bool
+    /// First runs: say something about RAM, Fever and the like when they come up.
+    @ObservationIgnored private let coaching: Bool
     /// Seconds until the next lesson (or the same one again) is laid out.
     @ObservationIgnored private var lessonIn: Double?
     /// Takes notes for the rap sheet; nobody watches a lesson or an example.
     @ObservationIgnored private var witness: Witness?
 
-    init(deck: Cyberdeck, daily: DailyHack? = nil, modifiers: [RunModifier] = [], teaching: Bool, known: Set<BreachKind>,
-         onMeet: @escaping (BreachKind) -> Void, taught: Set<String> = [], onTeach: @escaping (String) -> Void = { _ in },
+    init(deck: Cyberdeck, daily: DailyHack? = nil, modifiers: [RunModifier] = [], opening: Bool = false, teaching: Bool,
+         coaching: Bool = false, known: Set<BreachKind>, onMeet: @escaping (BreachKind) -> Void,
+         taught: Set<String> = [], onTeach: @escaping (String) -> Void = { _ in },
          record: @escaping (BreachSnapshot) -> BreachOutcome) {
         self.deck = BreachDeck(deck)
         self.daily = daily
@@ -126,14 +137,18 @@ final class BreachModel {
         self.known = known
         self.onMeet = onMeet
         self.record = record
-        self.teaching = teaching
+        self.teaching = teaching && !opening
+        self.coaching = coaching
         self.taught = taught
         self.onTeach = onTeach
+        isOpening = opening
+        lessons = opening ? BreachLesson.opening : []
         job = nil
         weapon = nil
         cleared = nil
         loadout = TakedownLoadout()
-        let engine = daily.map { BreachEngine(day: $0) }
+        let engine = opening ? BreachEngine(seed: Self.openingSeed, config: .training)
+            : daily.map { BreachEngine(day: $0) }
             ?? BreachEngine(seed: .random(in: .min ... .max), deck: self.deck, config: RunModifier.config(self.modifiers))
         self.engine = engine
         snapshot = engine.snapshot
@@ -141,8 +156,13 @@ final class BreachModel {
         scene.onCue = { [weak self] in self?.feel($0) }
         scene.onText = { [weak self] in self?.show($0) }
         haptics.prepare()
+        isTraining = opening
         begin()
+        if opening { startLesson(0) }
     }
+
+    /// Offers the three exploits that explain themselves: amplifier, leech and deep buffer.
+    private static let openingSeed: UInt64 = 2241
 
     /// The tutorial: same stage, same engine, seven fixed boards.
     init(training deck: Cyberdeck) {
@@ -153,6 +173,9 @@ final class BreachModel {
         onMeet = { _ in }
         record = { _ in BreachOutcome(creditsEarned: 0, isBest: false, best: 0) }
         teaching = false
+        coaching = false
+        isOpening = false
+        lessons = BreachLesson.all
         job = nil
         weapon = nil
         cleared = nil
@@ -180,6 +203,9 @@ final class BreachModel {
         self.onMeet = onMeet
         record = { _ in BreachOutcome(creditsEarned: 0, isBest: false, best: 0) }
         teaching = false
+        coaching = false
+        isOpening = false
+        lessons = []
         self.job = job
         weapon = loadout.weapon
         cleared = nil
@@ -211,6 +237,9 @@ final class BreachModel {
         self.onMeet = onMeet
         self.record = record
         teaching = false
+        coaching = false
+        isOpening = false
+        lessons = []
         self.taught = taught
         self.onTeach = onTeach
         loadout = TakedownLoadout()
@@ -271,6 +300,7 @@ final class BreachModel {
         wasSlow = false
         tip = teaching ? "Drag through the crystals, let go" : ""
         tipTime = teaching ? .infinity : 0
+        runTip = nil
         tauntIn = 3
         followJob()
         if let job {
@@ -357,7 +387,7 @@ final class BreachModel {
 
     /// The first time a new kind is on the board, time slows down to show what it does.
     private func meet() {
-        guard lesson == nil, !teaching, snapshot.phase == .play, !tempo.isActive(.meeting),
+        guard lesson == nil, !teaching, runTip == nil, snapshot.phase == .play, !tempo.isActive(.meeting),
               let node = snapshot.nodes.first(where: {
                   !known.contains($0.kind) && $0.kind.introduction != nil && $0.lifeFraction > 0.6
               }), let line = node.kind.introduction else { return }
@@ -417,7 +447,13 @@ final class BreachModel {
             tipTime = 0
             if let daily { hint(daily.twist.hint, seconds: 9) }
         }
-        if tipTime > 0 { tipTime -= dt } else if !tip.isEmpty { tip = "" }
+        if tipTime > 0 {
+            tipTime -= dt
+        } else {
+            if !tip.isEmpty { tip = "" }
+            if runTip != nil { runTip = nil }
+            coach(s, dt)
+        }
         advanceLesson(dt)
         if let job, job.isBoss, s.phase == .play, dt > 0 {
             tauntIn -= dt
@@ -470,29 +506,58 @@ final class BreachModel {
         scene.finger = nil
     }
 
+    // MARK: The opening
+
+    /// Straight to the run, without the lessons. The ghost finger still shows the verb.
+    func skipOpening() {
+        guard isOpening, lesson != nil else { return }
+        dropLine()
+        startFirstRun(with: nil)
+    }
+
+    /// The clocks start. What the player picked in the last lesson comes along.
+    private func startFirstRun(with exploit: BreachExploit?) {
+        lesson = nil
+        lessonIn = nil
+        lessonDone = false
+        lessonNote = ""
+        isTraining = false
+        teaching = exploit == nil
+        onTeach(BreachLesson.openingID)
+        engine = BreachEngine(seed: .random(in: .min ... .max), deck: deck, config: RunModifier.config(modifiers))
+        if let exploit {
+            engine.install(exploit)
+            // The lessons went around these, so there is no need to stop for one again.
+            if known.insert(.firewall).inserted { onMeet(.firewall) }
+        }
+        begin()
+        scene.announce("LAYER 1", danger: false)
+    }
+
     // MARK: Training
 
     private func startLesson(_ index: Int) {
         lesson = index
         lessonNote = ""
         lessonDone = false
+        scene.showsHint = index == 0
         layOut()
     }
 
     private func layOut() {
         guard let lesson else { return }
-        let l = BreachLesson.all[lesson]
+        let l = lessons[lesson]
         engine.setUp(l.nodes, sweepRow: l.sweepRow, ram: l.ram, coreLeft: l.coreLeft)
         snapshot = engine.snapshot
     }
 
     private func judge(_ events: [BreachEvent]) {
         guard let lesson, !lessonDone, stage == .playing,
-              let passed = BreachLesson.all[lesson].verdict(events) else { return }
+              let passed = lessons[lesson].verdict(events) else { return }
         lessonDone = passed
-        lessonNote = passed ? "" : BreachLesson.all[lesson].retry
+        lessonNote = passed ? "" : lessons[lesson].retry
         // The last lesson ends in the draft, which the engine opens by itself.
-        if passed && lesson == BreachLesson.all.count - 1 { return }
+        if passed && lesson == lessons.count - 1 { return }
         lessonIn = passed ? 1.5 : 1.0
     }
 
@@ -503,7 +568,7 @@ final class BreachModel {
             guard left - dt <= 0 else { return }
             lessonIn = nil
             if lessonDone { startLesson(lesson + 1) } else { layOut() }
-        } else if !lessonDone, BreachLesson.all[lesson].sweepRow != nil, snapshot.sweeps.isEmpty {
+        } else if !lessonDone, lessons[lesson].sweepRow != nil, snapshot.sweeps.isEmpty {
             lessonIn = 0.7     // the trace passed without a line in its way: send another
         }
     }
@@ -514,6 +579,7 @@ final class BreachModel {
 
     func pick(_ index: Int) {
         guard stage == .draft else { return }
+        let chosen = draft.indices.contains(index) ? draft[index] : nil
         let events = engine.pick(index)
         guard !events.isEmpty else { return }
         AudioEngine.shared.play(.install)
@@ -521,6 +587,10 @@ final class BreachModel {
         haptics.success()
         stage = .playing
         draft = []
+        if isOpening && lesson != nil {
+            startFirstRun(with: chosen)
+            return
+        }
         scene.beginLayer()
         apply(events)
         followJob()
@@ -556,7 +626,19 @@ final class BreachModel {
         if lesson.atBoss { scene.pointAtCore() }
     }
 
+    /// The next tip of a first run, as soon as it is about something on screen.
+    private func coach(_ run: BreachSnapshot, _ dt: Double) {
+        guard coaching, !teaching, lesson == nil, dt > 0, overIn == nil,
+              let next = RunTip.next(for: run, given: taught) else { return }
+        taught.insert(next.id)
+        onTeach(next.id)
+        hint(next.text)
+        runTip = next
+        if next == .ram { slowDown(.meeting) }
+    }
+
     private func hint(_ text: String, seconds: Double = 5) {
+        runTip = nil
         tip = text
         tipTime = seconds
     }

@@ -40,6 +40,13 @@ Maintainer: make as much as possible ready for the App Store release. Nothing wa
 - Checked: app build with the manifest at its root, and every picture on iPhone and iPad. The pictures show main at cae15e1; take
   them again when a screen on them changes. Not made yet: the new app preview video.
 
+## Run #134 — Onboarding for 2.0 (2026-12-23)
+Maintainer: make sure the onboarding is good.
+- **The first run teaches itself**: four boards without a clock, a real draft, then the run (D40). Skip goes straight to the run.
+- **Tips in the first runs**, each once, with a frame around the RAM bar when it is about RAM.
+- **One next step** on the recap and in the menu. **A page for v1.3 players**, and a short word before Classic.
+- Who sees what is decided in `Core/Models/Newcomer.swift`, from the save alone. New check: `scripts/enginecheck/run.sh newcomer`.
+
 ## Run #133 — The rap sheet: achievements from the ground up (2026-12-23)
 Maintainer: achievements may go to the next level, from the ground up.
 - **49 charges** in seven chapters (`Charge.swift`), with a bounty, six threat levels and three sealed ones (D39). They cover
