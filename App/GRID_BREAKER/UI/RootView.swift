@@ -89,7 +89,7 @@ struct RootView: View {
                     if !unlocked.isEmpty { AudioEngine.shared.play(.record) }
                     return BreachOutcome(creditsEarned: earned, isBest: isBest, best: store.breachBestScore, unlocked: unlocked,
                                          next: PrestigeUnlocks.next(after: best).map { NextLook(item: $0.item, layer: $0.layer, best: best) },
-                                         multiplier: pays, charges: charges)
+                                         charges: charges, multiplier: pays)
                 }
                 .transition(.opacity)
             case .modifiers:
