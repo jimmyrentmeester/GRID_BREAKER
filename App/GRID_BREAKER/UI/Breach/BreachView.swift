@@ -12,11 +12,15 @@ struct BreachView: View {
     var onCyberdeck: () -> Void = {}
     var onCosmetics: () -> Void = {}
     var onPlay: () -> Void = {}
+    /// The recap's tip was followed.
+    var onGuide: (GuideStep) -> Void = { _ in }
 
-    init(deck: Cyberdeck, daily: DailyHack? = nil, modifiers: [RunModifier] = [], teaching: Bool, known: Set<BreachKind>,
+    init(deck: Cyberdeck, daily: DailyHack? = nil, modifiers: [RunModifier] = [], opening: Bool = false, teaching: Bool,
+         coaching: Bool = false, known: Set<BreachKind>,
          onMeet: @escaping (BreachKind) -> Void, taught: Set<String> = [], onTeach: @escaping (String) -> Void = { _ in },
          onExit: @escaping () -> Void, record: @escaping (BreachSnapshot) -> BreachOutcome) {
-        _model = State(initialValue: BreachModel(deck: deck, daily: daily, modifiers: modifiers, teaching: teaching, known: known, onMeet: onMeet,
+        _model = State(initialValue: BreachModel(deck: deck, daily: daily, modifiers: modifiers, opening: opening, teaching: teaching,
+                                                 coaching: coaching, known: known, onMeet: onMeet,
                                                  taught: taught, onTeach: onTeach, record: record))
         self.onExit = onExit
     }
@@ -53,7 +57,7 @@ struct BreachView: View {
                 FloatingTexts(texts: model.texts, width: full.width, calm: reduceMotion)
                 if model.stage == .playing {
                     if let lesson = model.lesson {
-                        LessonBanner(model: model, lesson: lesson, onSkip: onExit)
+                        LessonBanner(model: model, lesson: lesson, onSkip: model.isOpening ? model.skipOpening : onExit)
                             .frame(maxWidth: 520)
                             .padding(.horizontal, 16)
                             .frame(maxWidth: .infinity)
@@ -70,7 +74,8 @@ struct BreachView: View {
                             .padding(.trailing, layout.board.minX)
                             .padding(.top, layout.top)
                     }
-                    RunMeters(ram: model.ram, seconds: model.ramSeconds, heat: model.heat, hot: model.feverOn, tip: model.tip)
+                    RunMeters(ram: model.ram, seconds: model.ramSeconds, heat: model.heat, hot: model.feverOn, tip: model.tip,
+                              spot: model.runTip == .ram || model.runTip == .low)
                         .frame(width: layout.board.width - 8, height: 28)
                         .offset(x: layout.board.minX + 4, y: layout.barY - 24)
                 }
@@ -147,7 +152,7 @@ struct BreachView: View {
             case .playing: EmptyView()
             case .draft:   BreachDraft(model: model).transition(.opacity)
             case .over:
-                if model.job == nil { BreachRecap(model: model, onExit: onExit).transition(.opacity) }
+                if model.job == nil { BreachRecap(model: model, onGuide: onGuide, onExit: onExit).transition(.opacity) }
             case .trained:
                 TrainingDone(onPlay: onPlay, onCyberdeck: onCyberdeck, onCosmetics: onCosmetics, onExit: onExit)
                     .transition(.opacity)
@@ -254,6 +259,8 @@ struct RunMeters: View {
     /// Fever is running, so the thin bar counts down instead of up.
     let hot: Bool
     let tip: String
+    /// The tip is about the RAM bar: draw the eye to it.
+    var spot = false
 
     private var tint: Color { ram < 0.25 ? NeonTheme.danger : ram < 0.5 ? NeonTheme.gold : NeonTheme.cyan }
 
@@ -277,6 +284,7 @@ struct RunMeters: View {
                 SlantBar(fraction: ram).fill(tint).shadow(color: tint.opacity(0.8), radius: 7)
             }
             .frame(height: 10)
+            .overlay { if spot { SpotFrame().padding(-5) } }
             ZStack {
                 SlantBar().fill(.white.opacity(0.07))
                 SlantBar(fraction: heat).fill(NeonTheme.gold)
@@ -288,6 +296,22 @@ struct RunMeters: View {
         .allowsHitTesting(false)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("RAM \(seconds) seconds")
+    }
+}
+
+/// A frame that breathes around what a tip is about.
+private struct SpotFrame: View {
+    @State private var dim = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        CutCorner(6).stroke(NeonTheme.gold, lineWidth: 2)
+            .shadow(color: NeonTheme.gold, radius: 6)
+            .opacity(dim ? 0.3 : 1)
+            .onAppear {
+                guard !reduceMotion else { return }
+                withAnimation(.easeInOut(duration: 0.45).repeatForever(autoreverses: true)) { dim = true }
+            }
     }
 }
 
@@ -344,7 +368,7 @@ private struct LessonBanner: View {
     let lesson: Int
     let onSkip: () -> Void
 
-    private var info: BreachLesson { BreachLesson.all[lesson] }
+    private var info: BreachLesson { model.lessons[lesson] }
     private var tint: Color { model.lessonDone ? NeonTheme.gold : NeonTheme.cyan }
 
     var body: some View {
@@ -369,14 +393,14 @@ private struct LessonBanner: View {
                 .minimumScaleFactor(0.85)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 5) {
-                ForEach(BreachLesson.all.indices, id: \.self) { i in
+                ForEach(model.lessons.indices, id: \.self) { i in
                     SlantBar().fill(i < lesson || (i == lesson && model.lessonDone) ? NeonTheme.gold
                                     : i == lesson ? NeonTheme.cyan : .white.opacity(0.14))
                         .frame(height: 5)
                 }
             }
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Lesson \(lesson + 1) of \(BreachLesson.all.count)")
+            .accessibilityLabel("Lesson \(lesson + 1) of \(model.lessons.count)")
         }
         .padding(.horizontal, 16).padding(.vertical, 12)
         .neonPanel(tint, lit: model.lessonDone)
@@ -418,12 +442,18 @@ private struct TrainingDone: View {
 private struct BreachDraft: View {
     let model: BreachModel
     @State private var shown = false
+    /// The draft that ends the opening.
+    private var isFirst: Bool { model.isOpening && model.lesson != nil }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Spacer()
-            Text("Layer \(model.layer) breached").font(.neonTitle(30)).foregroundStyle(NeonTheme.textPrimary)
-            Text(model.draft.isEmpty ? "Every exploit is maxed out" : "Install one exploit").font(.neonBody(15)).foregroundStyle(NeonTheme.textDim).padding(.bottom, 6)
+            Text(isFirst ? "Core broken" : "Layer \(model.layer) breached").font(.neonTitle(30)).foregroundStyle(NeonTheme.textPrimary)
+            Text(isFirst ? "Every core gives you an exploit: an upgrade for the rest of the run. Pick one, then the real run starts."
+                 : model.draft.isEmpty ? "Every exploit is maxed out" : "Install one exploit")
+                .font(.neonBody(15)).foregroundStyle(isFirst ? NeonTheme.textPrimary.opacity(0.85) : NeonTheme.textDim)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.bottom, 6)
             ForEach(Array(model.draft.enumerated()), id: \.element) { index, exploit in
                 Button { model.pick(index) } label: { ExploitCard(exploit: exploit, owned: model.level(of: exploit)) }
                     .buttonStyle(TerminalButtonStyle())
@@ -520,6 +550,7 @@ struct RunPause<Details: View>: View {
 
 private struct BreachRecap: View {
     let model: BreachModel
+    let onGuide: (GuideStep) -> Void
     let onExit: () -> Void
 
     var body: some View {
@@ -554,6 +585,9 @@ private struct BreachRecap: View {
                 RunStat("Clutches", model.stats.clutches)
             }
             .padding(.vertical, 18)
+            if let step = model.outcome?.guide {
+                GuideRow(step: step) { onGuide(step) }.padding(.bottom, 8)
+            }
             NeonCTA(title: "Jack back in") { model.restart() }
             HStack(spacing: 10) {
                 if let share = model.outcome?.share {

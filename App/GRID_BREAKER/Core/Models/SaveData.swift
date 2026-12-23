@@ -69,6 +69,8 @@ struct SaveData: Codable, Sendable {
     var breachBestLayer: Int = 0
     /// Raw values of the `BreachKind`s that have been introduced, so each is explained once.
     var breachSeenKinds: [Int] = []
+    /// The version whose changes this player has been told about (`Arrival.greeting`).
+    var greeted: Int = 0
 
     enum CodingKeys: String, CodingKey {
         case version, cyberdeck, highScores, soundEnabled, hapticsEnabled, campaignProgress, tutorialSeen
@@ -78,6 +80,7 @@ struct SaveData: Codable, Sendable {
         case starterCreditsGranted, campaignBests, campaignStars
         case enabledModifierIDs
         case breachBestScore, breachBestLayer, breachSeenKinds, takedown
+        case greeted
     }
 
     static let empty = SaveData()
@@ -181,5 +184,6 @@ extension SaveData {
         breachBestScore = c.lenient(.breachBestScore, or: breachBestScore)
         breachBestLayer = c.lenient(.breachBestLayer, or: breachBestLayer)
         breachSeenKinds = c.lenient(.breachSeenKinds, or: breachSeenKinds)
+        greeted = c.lenient(.greeted, or: greeted)
     }
 }

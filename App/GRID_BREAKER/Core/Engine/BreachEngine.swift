@@ -306,16 +306,18 @@ struct BreachEngine: Sendable {
     mutating func pick(_ index: Int) -> [BreachEvent] {
         guard phase == .draft, draft.isEmpty || draft.indices.contains(index) else { return [] }
         if !draft.isEmpty {
-            let exploit = draft[index]
-            exploits[exploit] = level(exploit) + 1
-            if exploit == .buffer {
-                ramMax += 5
-                ram = min(ramMax, ram + 5)
-            }
+            install(draft[index])
         }
         draft = []
         enterLayer()
         return [.layerStarted(layer: layer)]
+    }
+
+    mutating func install(_ exploit: BreachExploit) {
+        exploits[exploit] = level(exploit) + 1
+        guard exploit == .buffer else { return }
+        ramMax += 5
+        ram = min(ramMax, ram + 5)
     }
 
     // MARK: Time
