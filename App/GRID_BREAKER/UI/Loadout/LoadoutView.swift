@@ -430,7 +430,7 @@ private struct LookRow<Trailing: View>: View {
                     LookSample(item: item, calm: reduceMotion)
                 }
             }
-            .frame(width: 84, height: 64)
+            .frame(width: 74, height: 64)        // or a name like "Police tape line" is cut on a small phone
             .clipShape(CutCorner(10))
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 1) {

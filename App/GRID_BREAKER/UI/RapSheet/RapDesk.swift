@@ -154,7 +154,7 @@ struct ChargesRow: View {
                     .font(.neonBody(12, .semibold)).foregroundStyle(NeonTheme.gold)
                 Text(charges.map(\.title).joined(separator: ", "))
                     .font(.neonBody(14, .bold)).foregroundStyle(NeonTheme.textPrimary)
-                    .lineLimit(2).minimumScaleFactor(0.75)
+                    .lineLimit(3).minimumScaleFactor(0.75)
             }
             .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
