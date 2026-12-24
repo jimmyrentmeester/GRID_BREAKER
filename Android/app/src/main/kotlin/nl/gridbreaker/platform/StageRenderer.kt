@@ -21,8 +21,8 @@ class StageRenderer(private val assets: AssetManager) {
     private class Target(val texture: Int, val buffer: Int, val width: Int, val height: Int)
 
     private val tunnel: Program
-    /// The three parts of quad.frag. The looks of the Loadout are only built once something wears them.
-    private val quad = arrayOfNulls<Program>(3)
+    /// The four parts of quad.frag. All but the first are only built once they are needed.
+    private val quad = arrayOfNulls<Program>(4)
     private val down: Program
     private val up: Program
     private val finish: Program
@@ -150,18 +150,19 @@ class StageRenderer(private val assets: AssetManager) {
 
     /// The part of quad.frag that a quad needs, or -1 when any of them will do.
     private fun part(quads: FloatArray, at: Int): Int = when ((quads[at + 5] + 0.5f).toInt()) {
-        1 -> if (quads[at + 12] > 99.5f) 1 else 0
+        1 -> if (quads[at + 12] > 99.5f) 1 else if (quads[at + 12] > 7.5f) 3 else 0
         2, 3, 4 -> -1
         5 -> if (quads[at + 14] > 0.5f) 2 else 0
+        in 10..16 -> 3
         17 -> 2
         else -> 0
     }
 
-    private fun looks(part: Int): Program {
+    private fun build(part: Int): Program {
         val began = System.nanoTime()
         return program("quad.vert", "quad.frag", part).also {
             quad[part] = it
-            Log.i(StageThread.TAG, "looks $part in ${(System.nanoTime() - began) / 1_000_000} ms")
+            Log.i(StageThread.TAG, "part $part in ${(System.nanoTime() - began) / 1_000_000} ms")
         }
     }
 
@@ -196,7 +197,7 @@ class StageRenderer(private val assets: AssetManager) {
                     until += 1
                 }
                 part = max(part, 0)
-                use(quad[part] ?: looks(part), frame)
+                use(quad[part] ?: build(part), frame)
                 for (i in 0 until 4) { glVertexAttribPointer(i, 4, GL_FLOAT, false, 64, from * 64 + i * 16) }
                 glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, until - from)
                 from = until

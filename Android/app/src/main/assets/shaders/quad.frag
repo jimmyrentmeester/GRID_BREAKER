@@ -5,19 +5,22 @@ flat in vec4 vC;
 flat in vec4 vP;
 out vec4 oColor;
 
-// This file makes three programs, because all of it at once is more than a poor driver can take.
-// StageRenderer sets PART: 1 draws the daemon sets, 2 the line styles and the singularity, 0 the
-// rest. All three know the light around things (kinds 2 to 4). Without PART everything is in.
+// This file makes four programs, because all of it at once is more than a poor driver can take.
+// StageRenderer sets PART: 1 draws the daemon sets, 2 the line styles and the singularity, 3 what
+// belongs to the campaign, 0 the rest. All of them know the light around things (kinds 2 to 4). Without PART everything is in.
 #ifndef PART
 #define PLAIN
 #define DRESSED
 #define STYLED
+#define CAMPAIGN
 #elif PART == 0
 #define PLAIN
 #elif PART == 1
 #define DRESSED
-#else
+#elif PART == 2
 #define STYLED
+#else
+#define CAMPAIGN
 #endif
 
 // MARK: Convex solids
@@ -950,19 +953,19 @@ void main() {
 #ifdef PLAIN
     case 0: q = drawSocket(uv, px, vHS, c, vP, T) * vC.a; break;
 #endif
-#if defined(PLAIN) || defined(DRESSED)
     case 1: {                                                                               // a node, or a campaign piece
-#ifdef PLAIN
+#ifdef CAMPAIGN
         int shape = int(vP.x + .5);
         if (shape > 7 && shape < 100) {
             q = drawPiece(shape, uv, vK.z, c, vP) * vC.a;
             break;
         }
 #endif
+#if defined(PLAIN) || defined(DRESSED)
         q = drawNode(uv, vHS, vK.z, c, vP, vK.w) * vC.a;
+#endif
         break;
     }
-#endif
     case 2: q.rgb = c * vC.a * pow(max(0., 1. - length(uv)), 2.2); break;                 // glow
     case 3: {                                                                               // spark
         float x = 1. - abs(uv.x);
@@ -988,6 +991,8 @@ void main() {
     case 6: q = drawCore(uv, c, vC.a, vP); break;
     case 7: q.rgb = drawSweep(uv, px, vP, T); break;
     case 8: q.rgb = drawDial(px, vHS, c, vP); break;
+#endif
+#ifdef CAMPAIGN
     case 10: q = drawEye(uv, vK.z, c, vP) * vC.a; break;
     case 11: q.rgb = drawLight(uv, c, vP, T) * vC.a; break;
     case 12: q.rgb = drawPort(uv, c, vP, T) * vC.a; break;
@@ -995,6 +1000,8 @@ void main() {
     case 14: q = drawDoor(uv, c, vP) * vC.a; break;
     case 15: q = drawStar(uv, c, vP) * vC.a; break;
     case 16: q = drawFrost(uv, c, vP) * vC.a; break;
+#endif
+#ifdef PLAIN
     default: q = crystal(0, .50, rotation(vP.xyz), uv * .9, c, .09, .4) * vC.a; break;   // shard
 #endif
 #ifdef STYLED
