@@ -14,6 +14,8 @@ Maintainer: yes to bringing the Android app level with the iPhone (everything of
 - **Rules**: 14 daily and 5 Protocol games replay exactly as well, next to the recordings that were there.
 - **Found by looking**: on a small phone a run that earned a lot pushed "Jack back in" off the screen. What it earned scrolls
   now and the buttons stay. The iPhone app has the same layout, so a very small iPhone could show it too.
+- **The picture is made by three smaller programs** instead of one large one. The looks of the Loadout made it twice as big,
+  and that crashed the old software driver in the tests. They are only built once something wears them.
 - `phonetest/play.py` also plays the lesson, the Loadout shelves, the daily and Protocol.
 - Saves of the first two builds keep working. Not checked: a real phone.
 

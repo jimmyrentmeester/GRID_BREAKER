@@ -13,6 +13,7 @@ APP = "nl.gridbreaker.app"
 apk, out = sys.argv[1], Path(sys.argv[2])
 out.mkdir(parents=True, exist_ok=True)
 failed = []
+diary = out / "log.txt"
 
 
 def adb(*args, raw=False, timeout=90):
@@ -26,6 +27,8 @@ def adb(*args, raw=False, timeout=90):
 def give_up(why):
     """What the phone still has to say is worth more than a stack trace of this script."""
     print("FAIL", why)
+    if diary.exists():          # kept on this side, so it survives a phone that is gone
+        print(diary.read_text(errors="replace")[-6000:])
     for command in ("logcat -d -b crash", "logcat -d -t 400"):
         try:
             print(subprocess.run(["adb", "shell", command], capture_output=True, timeout=40).stdout.decode(errors="replace")[-9000:])
@@ -121,6 +124,7 @@ print("phone:", shell("getprop ro.product.model").strip(), "Android", shell("get
 installed = adb("install", "-r", apk, timeout=300)
 if not check("installs", "Success" in installed, installed.strip()[-200:]):
     sys.exit(1)
+subprocess.Popen(["adb", "logcat", "GridStage:V", "AndroidRuntime:E", "DEBUG:V", "libc:F", "*:S"], stdout=diary.open("wb"))
 shell("logcat -c; settings put secure immersive_mode_confirmations confirmed")
 # An emulator draws without a graphics chip. Half as sharp, with everything the same size, is
 # still slower than any real phone, but no longer a slide show.

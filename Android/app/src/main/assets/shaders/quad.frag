@@ -5,6 +5,21 @@ flat in vec4 vC;
 flat in vec4 vP;
 out vec4 oColor;
 
+// This file makes three programs, because all of it at once is more than a poor driver can take.
+// StageRenderer sets PART: 1 draws the daemon sets, 2 the line styles and the singularity, 0 the
+// rest. All three know the light around things (kinds 2 to 4). Without PART everything is in.
+#ifndef PART
+#define PLAIN
+#define DRESSED
+#define STYLED
+#elif PART == 0
+#define PLAIN
+#elif PART == 1
+#define DRESSED
+#else
+#define STYLED
+#endif
+
 // MARK: Convex solids
 
 const float S3 = .57735;
@@ -422,8 +437,11 @@ vec4 drawNode(vec2 uv, vec2 hs, float seed, vec3 c, vec4 prm, float extra) {
     vec3 cc = c * (1. + linked * .35);
     vec4 q = vec4(0.);
 
+#ifdef DRESSED
+    if (set > 0) q = drawDressed(set, shape, p, cc, seed, linked, extra, uv.y * hs.y, T);
+#endif
+#ifdef PLAIN
     if (set > 0) {
-        q = drawDressed(set, shape, p, cc, seed, linked, extra, uv.y * hs.y, T);
     } else if (shape == 0) {       // daemon
         q = crystal(0, .50, rotation(A), p, cc, .075, linked);
     } else if (shape == 1) {       // armored: two clamps, one for each link your line needs
@@ -467,6 +485,7 @@ vec4 drawNode(vec2 uv, vec2 hs, float seed, vec3 c, vec4 prm, float extra) {
             q.rgb = mix(q.rgb, vec3(0.), ss(.052, .030, min(length(pupil - across * .105), length(pupil + across * .105))));
         }
     }
+#endif
 
     // Life ring: it drains, turns red and starts to flicker. Quieter on a firewall, whose end is good news.
     float ring = abs(length(uv * 1.5) - 1.36);
@@ -928,12 +947,22 @@ void main() {
     float T = uRes.z;
     vec4 q = vec4(0.);
     switch (kind) {
+#ifdef PLAIN
     case 0: q = drawSocket(uv, px, vHS, c, vP, T) * vC.a; break;
+#endif
+#if defined(PLAIN) || defined(DRESSED)
     case 1: {                                                                               // a node, or a campaign piece
+#ifdef PLAIN
         int shape = int(vP.x + .5);
-        q = (shape > 7 && shape < 100 ? drawPiece(shape, uv, vK.z, c, vP) : drawNode(uv, vHS, vK.z, c, vP, vK.w)) * vC.a;
+        if (shape > 7 && shape < 100) {
+            q = drawPiece(shape, uv, vK.z, c, vP) * vC.a;
+            break;
+        }
+#endif
+        q = drawNode(uv, vHS, vK.z, c, vP, vK.w) * vC.a;
         break;
     }
+#endif
     case 2: q.rgb = c * vC.a * pow(max(0., 1. - length(uv)), 2.2); break;                 // glow
     case 3: {                                                                               // spark
         float x = 1. - abs(uv.x);
@@ -947,10 +976,15 @@ void main() {
     }
     case 5: {                                                                               // the line, in one of its styles
         int style = int(vP.z + .5);
+#ifdef PLAIN
         if (style == 0) q.rgb = drawWire(uv, px, vHS, vK.z, c, vC.a, vP, T);
-        else q = drawStyledWire(style, uv, px, vHS, vK.z, c, vP, T, uCB.rgb) * vC.a;
+#endif
+#ifdef STYLED
+        if (style > 0) q = drawStyledWire(style, uv, px, vHS, vK.z, c, vP, T, uCB.rgb) * vC.a;
+#endif
         break;
     }
+#ifdef PLAIN
     case 6: q = drawCore(uv, c, vC.a, vP); break;
     case 7: q.rgb = drawSweep(uv, px, vP, T); break;
     case 8: q.rgb = drawDial(px, vHS, c, vP); break;
@@ -961,8 +995,11 @@ void main() {
     case 14: q = drawDoor(uv, c, vP) * vC.a; break;
     case 15: q = drawStar(uv, c, vP) * vC.a; break;
     case 16: q = drawFrost(uv, c, vP) * vC.a; break;
-    case 17: q = drawSingularity(uv, c, vP) * vC.a; break;
     default: q = crystal(0, .50, rotation(vP.xyz), uv * .9, c, .09, .4) * vC.a; break;   // shard
+#endif
+#ifdef STYLED
+    case 17: q = drawSingularity(uv, c, vP) * vC.a; break;
+#endif
     }
     oColor = vec4(max(q.rgb, 0.), sat(q.a));
 }

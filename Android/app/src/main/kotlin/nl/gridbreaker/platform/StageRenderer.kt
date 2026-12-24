@@ -12,7 +12,7 @@ import kotlin.math.max
 
 /// Draws one picture of the stage: the tunnel, everything on the board, the glow around it, and
 /// the finish. The same five steps as BreachRenderer.swift. Lives on one graphics thread.
-class StageRenderer(assets: AssetManager) {
+class StageRenderer(private val assets: AssetManager) {
     private class Program(val id: Int) {
         val uniforms = StageFrame.names.map { glGetUniformLocation(id, it) }
         val step = glGetUniformLocation(id, "uStep")
@@ -21,7 +21,8 @@ class StageRenderer(assets: AssetManager) {
     private class Target(val texture: Int, val buffer: Int, val width: Int, val height: Int)
 
     private val tunnel: Program
-    private val quad: Program
+    /// The three parts of quad.frag. The looks of the Loadout are only built once something wears them.
+    private val quad = arrayOfNulls<Program>(3)
     private val down: Program
     private val up: Program
     private val finish: Program
@@ -38,30 +39,8 @@ class StageRenderer(assets: AssetManager) {
         private set
 
     init {
-        fun text(name: String) = assets.open("shaders/$name").use { it.readBytes().decodeToString() }
-        val common = text("common.glsl")
-        fun shader(kind: Int, name: String): Int {
-            val id = glCreateShader(kind)
-            glShaderSource(id, common + "\n" + text(name))
-            glCompileShader(id)
-            val ok = IntArray(1)
-            glGetShaderiv(id, GL_COMPILE_STATUS, ok, 0)
-            check(ok[0] != 0) { "$name: ${glGetShaderInfoLog(id)}" }
-            return id
-        }
-        fun program(vertex: String, fragment: String): Program {
-            val id = glCreateProgram()
-            val parts = listOf(shader(GL_VERTEX_SHADER, vertex), shader(GL_FRAGMENT_SHADER, fragment))
-            parts.forEach { glAttachShader(id, it) }
-            glLinkProgram(id)
-            parts.forEach { glDeleteShader(it) }
-            val ok = IntArray(1)
-            glGetProgramiv(id, GL_LINK_STATUS, ok, 0)
-            check(ok[0] != 0) { "$fragment: ${glGetProgramInfoLog(id)}" }
-            return Program(id)
-        }
         tunnel = program("screen.vert", "tunnel.frag")
-        quad = program("quad.vert", "quad.frag")
+        quad[0] = program("quad.vert", "quad.frag", 0)
         down = program("screen.vert", "down.frag")
         up = program("screen.vert", "up.frag")
         finish = program("screen.vert", "finish.frag")
@@ -72,7 +51,6 @@ class StageRenderer(assets: AssetManager) {
         glBindBuffer(GL_ARRAY_BUFFER, quads[0])
         for (i in 0 until 4) {
             glEnableVertexAttribArray(i)
-            glVertexAttribPointer(i, 4, GL_FLOAT, false, 64, i * 16)
             glVertexAttribDivisor(i, 1)
         }
         glGenTextures(1, signs, 0)
@@ -86,6 +64,30 @@ class StageRenderer(assets: AssetManager) {
         glDisable(GL_DITHER)
         val extensions = glGetString(GL_EXTENSIONS).orEmpty()
         rich = "EXT_color_buffer_float" in extensions || "EXT_color_buffer_half_float" in extensions
+    }
+
+    private fun text(name: String) = assets.open("shaders/$name").use { it.readBytes().decodeToString() }
+
+    private fun shader(kind: Int, name: String, part: Int): Int {
+        val id = glCreateShader(kind)
+        glShaderSource(id, text("common.glsl") + "\n#define PART $part\n" + text(name))
+        glCompileShader(id)
+        val ok = IntArray(1)
+        glGetShaderiv(id, GL_COMPILE_STATUS, ok, 0)
+        check(ok[0] != 0) { "$name $part: ${glGetShaderInfoLog(id)}" }
+        return id
+    }
+
+    private fun program(vertex: String, fragment: String, part: Int = 0): Program {
+        val id = glCreateProgram()
+        val parts = listOf(shader(GL_VERTEX_SHADER, vertex, part), shader(GL_FRAGMENT_SHADER, fragment, part))
+        parts.forEach { glAttachShader(id, it) }
+        glLinkProgram(id)
+        parts.forEach { glDeleteShader(it) }
+        val ok = IntArray(1)
+        glGetProgramiv(id, GL_LINK_STATUS, ok, 0)
+        check(ok[0] != 0) { "$fragment $part: ${glGetProgramInfoLog(id)}" }
+        return Program(id)
     }
 
     private fun smooth() {
@@ -146,6 +148,23 @@ class StageRenderer(assets: AssetManager) {
         glViewport(0, 0, target.width, target.height)
     }
 
+    /// The part of quad.frag that a quad needs, or -1 when any of them will do.
+    private fun part(quads: FloatArray, at: Int): Int = when ((quads[at + 5] + 0.5f).toInt()) {
+        1 -> if (quads[at + 12] > 99.5f) 1 else 0
+        2, 3, 4 -> -1
+        5 -> if (quads[at + 14] > 0.5f) 2 else 0
+        17 -> 2
+        else -> 0
+    }
+
+    private fun looks(part: Int): Program {
+        val began = System.nanoTime()
+        return program("quad.vert", "quad.frag", part).also {
+            quad[part] = it
+            Log.i(StageThread.TAG, "looks $part in ${(System.nanoTime() - began) / 1_000_000} ms")
+        }
+    }
+
     /// `quality`: how many of the pixels are really worked out, along one side.
     fun draw(frame: StageFrame, width: Int, height: Int, quality: Float) {
         val scene = size(max(16, (width * quality).toInt()), max(16, (height * quality).toInt()))
@@ -160,14 +179,28 @@ class StageRenderer(assets: AssetManager) {
         if (frame.count > 0) {
             glEnable(GL_BLEND)
             glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA)
-            use(quad, frame)
             glBindTexture(GL_TEXTURE_2D, signs[0])      // its sampler reads place 0, like every other
             glBindVertexArray(vertices[1])
             glBindBuffer(GL_ARRAY_BUFFER, quads[0])
             upload.clear()
             upload.put(frame.quads, 0, frame.count * 16).flip()
             glBufferData(GL_ARRAY_BUFFER, frame.count * 64, upload, GL_STREAM_DRAW)
-            glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, frame.count)
+            // In order, in stretches that one program can draw.
+            var from = 0
+            while (from < frame.count) {
+                var part = -1; var until = from
+                while (until < frame.count) {
+                    val needs = part(frame.quads, until * 16)
+                    if (needs >= 0 && part >= 0 && needs != part) break
+                    if (needs >= 0) { part = needs }
+                    until += 1
+                }
+                part = max(part, 0)
+                use(quad[part] ?: looks(part), frame)
+                for (i in 0 until 4) { glVertexAttribPointer(i, 4, GL_FLOAT, false, 64, from * 64 + i * 16) }
+                glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, 4, until - from)
+                from = until
+            }
         }
 
         glDisable(GL_BLEND)
