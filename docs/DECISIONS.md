@@ -513,8 +513,11 @@ lived only in Game Center, and could not be seen in the game.
 - **Rewards are looks, never power or Credits**: levels 3, 5 and 6 bring a line, colours and an app icon (`Prestige.threat`).
 - **A `Witness` reads engine events** and cannot change a run. Where a campaign job hands a feat to you (clutches in
   TRIPWIRE, burning in QUARANTINE), it does not count.
-- **Goals come from the bots** (`scripts/breach/sim.mjs`): lines of 8, 10 and 12 fall to a hand that waits for them, layer 12 and 15 to good
+- **Goals come from the bots** (`scripts/breach/sim.mjs`): lines of 8, 10 and 12 fall to a hand that waits for them, layer 15 and 18 to very good
   players with a full deck, all four modifiers to layer 5 to a third to half of the good ones.
+- **Paced** (revised the same day, after the maintainer got a pile of them right after the tutorial): the first run brings
+  three to five, later ones about one. What everybody does in a first run is counted up over many runs instead
+  (`scripts/breach/charges-pace.mjs`). No cap per run: a feat that is done but not filed would feel broken.
 - **The thirteen old ids stay**, under new names, because a live achievement cannot be deleted and keeps its points. New ones get
   10 points each: players no longer see points, and 485 were left.
 - **Three are sealed**, with a clue. Everything else says what to do.

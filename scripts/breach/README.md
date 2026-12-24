@@ -25,5 +25,11 @@ node scripts/breach/protocol-golden.mjs scripts/enginecheck/protocol_golden.json
 scripts/enginecheck/run.sh protocol
 ```
 
+`charges-pace.mjs` shows how fast a new player fills the rap sheet, with the goals straight from `Charge.swift`.
+
+```
+node scripts/breach/charges-pace.mjs 24 30                               # 24 players per skill, 30 runs each
+```
+
 Change a number or rule in both engines, re-record, then run the check. The traces hold
 raw inputs plus checkpoints, so any drift between the two shows up with the step it starts at.

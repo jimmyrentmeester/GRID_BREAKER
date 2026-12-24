@@ -5,7 +5,7 @@
 import {createRequire} from 'node:module';import {readFileSync,writeFileSync,mkdirSync,existsSync} from 'node:fs';import {dirname,join} from 'node:path';import {fileURLToPath} from 'node:url';
 const {chromium}=createRequire(import.meta.url)('playwright');
 const root=join(dirname(fileURLToPath(import.meta.url)),'../..'),swift=readFileSync(join(root,'App/GRID_BREAKER/Core/Models/Charge.swift'),'utf8');
-export const LIST=[...swift.matchAll(/Charge\(id: "(\w+)", chapter: \.(\w+), severity: \.(\w+), title: "([^"]+)",\s*text: "([^"]+)"/g)].map(([,id,chapter,severity,title,text])=>({id,chapter,severity,title,text}));
+export const LIST=[...swift.matchAll(/Charge\(id: "(\w+)", chapter: \.(\w+), severity: \.(\w+), title: "([^"]+)",\s*text: "([^"]+)"/g)].map(([,id,chapter,severity,title,text])=>({id,chapter,severity,title,text:text.replace(/\\\(([\d_]+)\.formatted\(\)\)/,(_,n)=>(+n.replace(/_/g,'')).toLocaleString('en-US'))}));
 
 const C={cyan:'#33f2ff',pink:'#ff33cc',gold:'#ffd140',red:'#ff2e4d',violet:'#9d6bff',green:'#4dff8f',ice:'#bfe6ff',orange:'#ff8a2b',white:'#ffffff'};
 const TINT={depth:C.cyan,line:C.pink,takedown:C.orange,jobs:C.violet,gear:C.gold,classic:C.green,sealed:C.ice};
@@ -44,20 +44,20 @@ const splitGem=(c,b)=>`<g transform="translate(-26,-34)"><clipPath id="a"><polyg
 
 const ART={
  breach1:()=>splitGem(C.cyan,C.pink),
- layer5:()=>deep(5,C.cyan),layer8:()=>deep(8,C.cyan),layer12:()=>deep(12,C.violet),layer15:()=>deep(15,C.gold),
- grid4x4:()=>glow(board(5,106,(x,y)=>x===4||y===4?C.gold:x+y===3?C.cyan:null)),
- clean5:()=>glow([60,105,150,195,240].map((r,i)=>`<path d="M${-r},${60+i*18}V0A${r},${r*1.05} 0 0 1 ${r},0V${120-i*22}" fill="none" stroke="${C.cyan}" stroke-width="18" stroke-linecap="round" stroke-dasharray="${200+i*70} 34"/>`).join('')+`<path d="M0,-5V170" stroke="${C.cyan}" stroke-width="18" stroke-linecap="round"/>`)+wire([[-240,220],[240,-220]],C.pink,24),
+ layer6:()=>deep(6,C.cyan),layer12:()=>deep(12,C.cyan),layer15:()=>deep(15,C.violet),layer18:()=>deep(18,C.gold),
+ grid4x4:()=>glow(board(4,132,(x,y)=>x===3||y===3?C.gold:x+y===2?C.cyan:null)),
+ clean10:()=>glow([60,105,150,195,240].map((r,i)=>`<path d="M${-r},${60+i*18}V0A${r},${r*1.05} 0 0 1 ${r},0V${120-i*22}" fill="none" stroke="${C.cyan}" stroke-width="18" stroke-linecap="round" stroke-dasharray="${200+i*70} 34"/>`).join('')+`<path d="M0,-5V170" stroke="${C.cyan}" stroke-width="18" stroke-linecap="round"/>`)+wire([[-240,220],[240,-220]],C.pink,24),
  handicap5:()=>tri(0,20,250),
  stripped5:()=>[[0,-150],[150,20],[-150,20],[0,190]].map(p=>tri(...p,118)).join(''),
  firstfever:()=>flame(0,0,1.45),
  feverloop:()=>flame(-150,50,.85)+flame(150,50,.85)+flame(0,-30,1.15),
- loop1:()=>wire(loop,C.pink,20,true)+loop.map((p,i)=>gem(...p,82,i?C.cyan:C.gold,i?0:.5)).join(''),
- clutch1:()=>lane(150,34)+wire([[-250,110],[-110,-60],[40,60]],C.gold,20)+gem(-250,110,72,C.cyan)+gem(-110,-60,72,C.cyan)+gem(40,60,82,C.gold,.6),
- clutch5:()=>[-220,-110,0,110,220].map(x=>`<g opacity=".85">${lane(x,16)}</g>`).join('')+wire([[-330,120],[-220,-130],[-110,120],[0,-130],[110,120],[220,-130],[330,110]],C.gold,24),
+ loop50:()=>wire(loop,C.pink,20,true)+loop.map((p,i)=>gem(...p,82,i?C.cyan:C.gold,i?0:.5)).join(''),
+ clutch25:()=>lane(150,34)+wire([[-250,110],[-110,-60],[40,60]],C.gold,20)+gem(-250,110,72,C.cyan)+gem(-110,-60,72,C.cyan)+gem(40,60,82,C.gold,.6),
+ clutch10:()=>[-220,-110,0,110,220].map(x=>`<g opacity=".85">${lane(x,16)}</g>`).join('')+wire([[-330,120],[-220,-130],[-110,120],[0,-130],[110,120],[220,-130],[330,110]],C.gold,24),
  failsafe:()=>path('M0,-250L200,-175V20C200,150 100,220 0,265C-100,220 -200,150 -200,20V-175Z',C.cyan,{w:18,fill:C.cyan,o:.2})+wall(0,-5,105),
  line8:()=>snake(8,3,165,72),line10:()=>snake(10,4,145,64),line12:()=>snake(12,4,145,64),
  oneline:()=>glow(`<circle r="205" fill="${C.cyan}" fill-opacity=".12" stroke="${C.cyan}" stroke-width="16" stroke-dasharray="250 40"/>`)+shards(C.cyan,7,95,190)+wire([[-420,60],[420,-60]],C.gold,34),
- burn4:()=>wire([[0,-245],[235,0],[0,245],[-235,0]],C.pink,20,true)+[[-85,-50],[85,-50],[-85,95],[85,95]].map(p=>wall(...p,55)).join('')+flame(0,15,.62)+[[0,-245],[235,0],[0,245],[-235,0]].map(p=>gem(...p,58,C.cyan)).join(''),
+ burn6:()=>wire([[0,-245],[235,0],[0,245],[-235,0]],C.pink,20,true)+[[-95,-55],[0,-95],[95,-55],[-95,85],[0,125],[95,85]].map(p=>wall(...p,46)).join('')+flame(0,15,.62)+[[0,-245],[235,0],[0,245],[-235,0]].map(p=>gem(...p,58,C.cyan)).join(''),
  core1:()=>target(C.orange)+gem(0,0,90,C.gold,.5),
  core5:()=>[-165,-55,55,165].map(x=>wire([[x+14,-190],[x-14,190]],C.orange,26)).join('')+wire([[-265,120],[265,-120]],C.gold,30),
  core10:()=>path('M-230,150L-255,-95L-120,20L0,-190L120,20L255,-95L230,150Z',C.gold,{w:18,fill:C.gold,o:.35})+[-140,-47,47,140].map((x,i)=>gem(x,212,44,[C.cyan,C.green,C.gold,C.ice][i],.4)).join('')+[[-255,-110],[0,-205],[255,-110]].map(p=>gem(...p,38,C.white,.6)).join(''),
@@ -72,8 +72,8 @@ const ART={
  week:()=>range(7).map(i=>{const a=i*2*Math.PI/7-Math.PI/2,g=.05,b=a+2*Math.PI/7-g*2,c=[C.cyan,C.gold,C.white,C.green,C.ice,C.red,C.violet][i],A=pol(250,a+g),B=pol(250,b+g),D=pol(120,b+g),E=pol(120,a+g);return path(`M${A}A250,250 0 0 1 ${B}L${D}A120,120 0 0 0 ${E}Z`,c,{w:9,fill:c,o:.4})}).join('')+gem(0,0,78,C.violet,.5),
  contract4:()=>page(-170,-230,340,460,C.violet)+range(4).map(i=>tick(-95,-125+i*95,26,C.gold)+wire([[-35,-125+i*95],[105,-125+i*95]],C.violet,12)).join(''),
  contract12:()=>`<g opacity=".5" transform="rotate(-12)">${page(-170,-230,340,460,C.violet)}</g>`+`<rect x="-170" y="-230" width="340" height="460" fill="#070614"/>`+page(-170,-230,340,460,C.gold)+num(12,C.gold,210,0),
- links1k:()=>path('M-255,-165H255V165H-255Z',C.gold,{w:16,fill:C.gold,o:.14})+glow(`<circle cx="-125" cy="-45" r="52" fill="${C.cyan}"/><path d="M-215,105C-210,30 -40,30 -35,105Z" fill="${C.cyan}"/>`)+[-80,-10,60].map((y,i)=>wire([[25,y],[i===2?120:200,y]],C.gold,16)).join('')+wire([[-275,205],[275,-205]],C.pink,24),
- links10k:()=>[[-195,150],[-65,150],[65,150],[195,150],[-130,10],[0,10],[130,10],[-65,-130],[65,-130]].map((p,i)=>gem(...p,92,[C.cyan,C.gold,C.pink][i%3],.25)).join('')+gem(0,-250,80,C.gold,.6),
+ links3k:()=>path('M-255,-165H255V165H-255Z',C.gold,{w:16,fill:C.gold,o:.14})+glow(`<circle cx="-125" cy="-45" r="52" fill="${C.cyan}"/><path d="M-215,105C-210,30 -40,30 -35,105Z" fill="${C.cyan}"/>`)+[-80,-10,60].map((y,i)=>wire([[25,y],[i===2?120:200,y]],C.gold,16)).join('')+wire([[-275,205],[275,-205]],C.pink,24),
+ links25k:()=>[[-195,150],[-65,150],[65,150],[195,150],[-130,10],[0,10],[130,10],[-65,-130],[65,-130]].map((p,i)=>gem(...p,92,[C.cyan,C.gold,C.pink][i%3],.25)).join('')+gem(0,-250,80,C.gold,.6),
  cores100:()=>shards(C.gold,14,150,290)+gem(0,0,165,C.gold,.2)+wire([[-60,-120],[10,-40],[-40,20],[30,130]],C.white,14),
  maxtrack:()=>chip(C.gold)+wire([[0,75],[0,-75]],C.white,22)+wire([[-58,-15],[0,-78],[58,-15]],C.white,22),
  maxall:()=>chip(C.gold)+range(5).map(i=>wire([[-88+44*i,90],[-88+44*i,90-(60+28*i)]],[C.cyan,C.green,C.pink,C.orange,C.white][i],26)).join(''),
