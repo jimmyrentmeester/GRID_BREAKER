@@ -13,7 +13,21 @@ data class BreachOutcome(
     var creditsEarned: Int,
     var isBest: Boolean,
     var best: Int,
+    /// Looks this run earned, or else the next one that depth brings.
+    val unlocked: List<LoadoutItem> = listOf(),
+    val next: NextLook? = null,
+    /// Daily only: days in a row, and a result to send to friends.
+    val days: Int? = null,
+    val share: String? = null,
+    /// What the run put on your rap sheet.
+    val charges: List<Charge> = listOf(),
+    /// What the run's modifiers did to the Credits.
+    val multiplier: Double = 1.0,
+    /// What a newcomer could try next.
+    val guide: GuideStep? = null,
 )
+
+data class NextLook(val item: LoadoutItem, val layer: Int, val best: Int)
 
 /// How a campaign job ended.
 data class JobResult(
@@ -55,9 +69,30 @@ class BreachModel {
     var lesson by mutableStateOf<Int?>(null)
     var lessonNote by mutableStateOf("")
     var lessonDone by mutableStateOf(false)
-    /// Campaign: the job at hand, nil in a run. `score` then counts toward its goal.
-    val job: TakedownJob?
-    val weapon: StolenWeapon?
+    /// The boards of the tutorial, or the few that open a first run.
+    val lessons: List<BreachLesson>
+    /// These lessons lead into a real run.
+    val isOpening: Boolean
+    /// The first-run tip that is showing now.
+    var runTip by mutableStateOf<RunTip?>(null)
+        private set
+    /// Campaign and PROTOCOL: the job at hand. In the campaign `score` counts toward its goal.
+    var job by mutableStateOf<TakedownJob?>(null)
+        private set
+    var weapon by mutableStateOf<StolenWeapon?>(null)
+        private set
+    /// PROTOCOL: how far the job is. `score` is that of the whole run there.
+    var progress by mutableStateOf(0)
+        private set
+    /// PROTOCOL: the jobs beaten in the campaign, null in every other mode.
+    val cleared: Set<Int>?
+    val isProtocol: Boolean get() = cleared != null
+    /// PROTOCOL: what comes after the draft.
+    val upcoming: ProtocolRun.Turn? get() = snapshot.contract?.next
+    /// The daily: today's rule and seed. A restart plays the very same run again.
+    val daily: DailyHack?
+    /// Handicaps chosen for this run. The daily has none: it is the same for everyone.
+    val modifiers: List<RunModifier>
     private var held by mutableStateOf(false)
     var paused: Boolean
         get() = held
@@ -74,9 +109,10 @@ class BreachModel {
     var snapshot: BreachSnapshot
     private val deck: BreachDeck
     private val record: (BreachSnapshot) -> BreachOutcome
-    val loadout: TakedownLoadout
+    var loadout: TakedownLoadout
+        private set
     private var onFinish: (BreachSnapshot, Double) -> Unit = { _, _ -> }
-    /// Campaign: lessons given before, and who to tell about a new one.
+    /// Campaign and daily: lessons given before, and who to tell about a new one.
     private val taught: MutableSet<String>
     private var onTeach: (String) -> Unit = { _ -> }
     /// An example in a briefing: a recorded finger plays, without a sound or a word of help.
@@ -94,13 +130,19 @@ class BreachModel {
     private var warnedLow: Boolean = false
     private var wasSlow: Boolean = false
     private var teaching: Boolean
+    /// First runs: say something about RAM, Fever and the like when they come up.
+    private val coaching: Boolean
+    private var isTraining: Boolean
+    /// Takes notes for the rap sheet; nobody watches a lesson or an example.
+    private var witness: Witness? = null
     /// Seconds until the next lesson (or the same one again) is laid out.
     private var lessonIn: Double? = null
 
     private constructor(engine: BreachEngine, deck: BreachDeck, job: TakedownJob? = null,
         loadout: TakedownLoadout = TakedownLoadout(), known: Set<BreachKind> = setOf(), onMeet: (BreachKind) -> Unit = {},
         taught: Set<String> = setOf(), onTeach: (String) -> Unit = {}, demo: TakedownDemo? = null,
-        teaching: Boolean = false, onFinish: (BreachSnapshot, Double) -> Unit = { _, _ -> },
+        teaching: Boolean = false, coaching: Boolean = false, lessons: List<BreachLesson> = listOf(), isOpening: Boolean = false,
+        daily: DailyHack? = null, modifiers: List<RunModifier> = listOf(), cleared: Set<Int>? = null, onFinish: (BreachSnapshot, Double) -> Unit = { _, _ -> },
         record: (BreachSnapshot) -> BreachOutcome = { BreachOutcome(0, false, 0) }) {
         this.engine = engine
         this.deck = deck
@@ -113,6 +155,13 @@ class BreachModel {
         this.onTeach = onTeach
         this.demo = demo
         this.teaching = teaching
+        this.coaching = coaching
+        this.lessons = lessons
+        this.isOpening = isOpening
+        this.daily = daily
+        this.modifiers = modifiers
+        this.cleared = cleared
+        isTraining = lessons.isNotEmpty()
         this.onFinish = onFinish
         this.record = record
         pilot = demo?.let(::DemoPilot)
@@ -122,21 +171,41 @@ class BreachModel {
         scene.onCue = ::feel
         scene.onText = { texts.add(it) }
         begin()
+        if (isTraining) { startLesson(0) }
     }
 
     companion object {
         private fun seed() = Random.nextLong().toULong()
 
-        fun run(deck: Cyberdeck, teaching: Boolean, known: Set<BreachKind>, onMeet: (BreachKind) -> Unit,
-            record: (BreachSnapshot) -> BreachOutcome): BreachModel {
+        /// Offers the three exploits that explain themselves: amplifier, leech and deep buffer.
+        private const val openingSeed = 2241uL
+
+        fun run(deck: Cyberdeck, daily: DailyHack? = null, modifiers: List<RunModifier> = listOf(), opening: Boolean = false,
+            teaching: Boolean, coaching: Boolean = false, known: Set<BreachKind>, onMeet: (BreachKind) -> Unit,
+            taught: Set<String> = setOf(), onTeach: (String) -> Unit = {}, record: (BreachSnapshot) -> BreachOutcome): BreachModel {
             val installed = BreachDeck(deck)
-            return BreachModel(BreachEngine(seed = seed(), deck = installed), installed, known = known, onMeet = onMeet,
-                teaching = teaching, record = record)
+            val handicaps = if (daily == null) modifiers else listOf()
+            val engine = when {
+                opening -> BreachEngine(seed = openingSeed, config = BreachConfig.training)
+                daily != null -> BreachEngine(daily)
+                else -> BreachEngine(seed = seed(), deck = installed, config = RunModifier.config(handicaps))
+            }
+            return BreachModel(engine, installed, known = known, onMeet = onMeet, taught = taught, onTeach = onTeach,
+                teaching = teaching && !opening, coaching = coaching, lessons = if (opening) BreachLesson.opening else listOf(),
+                isOpening = opening, daily = daily, modifiers = handicaps, record = record)
+        }
+
+        /// PROTOCOL: one job after another. The page before it already showed the first one, so it brings the seed.
+        fun protocol(cleared: Set<Int>, deck: Cyberdeck, seed: ULong, known: Set<BreachKind>, onMeet: (BreachKind) -> Unit,
+            taught: Set<String>, onTeach: (String) -> Unit, record: (BreachSnapshot) -> BreachOutcome): BreachModel {
+            val installed = BreachDeck(deck)
+            return BreachModel(BreachEngine(cleared, installed, seed), installed, known = known, onMeet = onMeet, taught = taught,
+                onTeach = onTeach, cleared = cleared, record = record)
         }
 
         /// The tutorial: same stage, same engine, seven fixed boards.
-        fun training() = BreachModel(BreachEngine(seed = 7uL, config = BreachConfig.training), BreachDeck.starter)
-            .apply { startLesson(0) }
+        fun training() = BreachModel(BreachEngine(seed = 7uL, config = BreachConfig.training), BreachDeck.starter,
+            lessons = BreachLesson.all)
 
         /// A campaign job. `onFinish` gets the last state, and how many seconds it took.
         fun job(job: TakedownJob, loadout: TakedownLoadout, known: Set<BreachKind>, onMeet: (BreachKind) -> Unit,
@@ -151,14 +220,58 @@ class BreachModel {
     }
 
     fun restart() {
-        engine = job?.let { BreachEngine(it, loadout, seed()) } ?: BreachEngine(seed = seed(), deck = deck)
+        val job = job
+        engine = when {
+            cleared != null -> BreachEngine(cleared, deck, seed())
+            job != null -> BreachEngine(job, loadout, seed())
+            daily != null -> BreachEngine(daily)
+            else -> BreachEngine(seed = seed(), deck = deck, config = RunModifier.config(modifiers))
+        }
         AudioEngine.nextRun()
         begin()
         AudioEngine.play(Sfx.start)
     }
 
+    /// Takes over what is equipped now.
+    fun dress() {
+        scene.colors = BreachScene.Colors.equipped()
+        scene.wear = Wear.equipped()
+    }
+
+    /// PROTOCOL: the engine decides which job is on the board.
+    private fun followJob() {
+        val rule = snapshot.rule
+        if (!isProtocol || rule == null) return
+        job = rule.job
+        weapon = rule.weapon
+        loadout = TakedownLoadout(exploits = snapshot.exploits, weapon = rule.weapon, defences = rule.up)
+        scene.beginJob(rule.job.corp)
+    }
+
+    private fun watch() {
+        if (isDemo || isTraining) return
+        RapDesk.beginRun()
+        val kind = when {
+            isProtocol -> Witness.Kind.Protocol
+            job != null -> Witness.Kind.Job
+            daily != null -> Witness.Kind.Daily
+            else -> Witness.Kind.Breach(modifiers.size)
+        }
+        witness = Witness(kind, RapDesk.sheet.fork())
+    }
+
+    /// Before the run is banked, so that the recap knows about it.
+    private fun testify(events: List<BreachEvent>, before: BreachSnapshot) {
+        val witness = witness ?: return
+        val filed = witness.see(events, before, snapshot, System.currentTimeMillis())
+        val isOver = snapshot.phase == BreachPhase.over || snapshot.phase == BreachPhase.won
+        if (filed.isNotEmpty() || isOver) { RapDesk.commit(witness.sheet.fork(), filed) }
+    }
+
     private fun begin() {
         snapshot = engine.snapshot
+        watch()
+        dress()
         tempo = BreachTempo()
         stage = Stage.playing
         outcome = null
@@ -169,10 +282,15 @@ class BreachModel {
         wasSlow = false
         tip = if (teaching) "Drag through the crystals, let go" else ""
         tipTime = if (teaching) Double.POSITIVE_INFINITY else 0.0
+        runTip = null
         tauntIn = 3.0
+        followJob()
+        val job = job
         if (job != null) {
             tip = job.hint
             tipTime = 9.0
+        } else if (daily != null && !teaching) {
+            hint(daily.twist.hint, seconds = 9.0)
         }
         scene.showsHint = teaching
         scene.beginRun()
@@ -237,7 +355,7 @@ class BreachModel {
 
     /// The first time a new kind is on the board, time slows down to show what it does.
     private fun meet() {
-        if (lesson != null || teaching || snapshot.phase != BreachPhase.play || tempo.isActive(BreachTempo.Moment.meeting)) return
+        if (lesson != null || teaching || runTip != null || snapshot.phase != BreachPhase.play || tempo.isActive(BreachTempo.Moment.meeting)) return
         val node = snapshot.nodes.firstOrNull {
             it.kind !in known && it.kind.introduction != null && it.lifeFraction > 0.6
         } ?: return
@@ -255,10 +373,12 @@ class BreachModel {
     }
 
     private fun apply(events: List<BreachEvent>) {
+        val before = snapshot
         snapshot = engine.snapshot
         if (events.isEmpty()) return
         scene.handle(events, snapshot)
         if (isDemo) return
+        testify(events, before)
         events.forEach(::feel)
         judge(events)
     }
@@ -266,10 +386,12 @@ class BreachModel {
     private fun refresh(dt: Double) {
         val s = snapshot
         // A boss can heal, so in the campaign the count may also go down.
-        val points = (if (job == null) s.score else s.coreMax - s.core).toDouble()
+        val job = job
+        val points = (if (job == null || isProtocol) s.score else s.coreMax - s.core).toDouble()
         shownScore = if (abs(points - shownScore) < 1) points else shownScore + (points - shownScore) * min(1.0, dt * 13)
         // A write of the same value updates nothing.
         score = shownScore.rounded().toInt()
+        progress = s.coreMax - s.core
         layer = s.layer
         isBoss = s.isBoss
         ram = (s.ramFraction * 300).rounded() / 300
@@ -289,8 +411,15 @@ class BreachModel {
             teaching = false
             scene.showsHint = false
             tipTime = 0.0
+            if (daily != null) { hint(daily.twist.hint, seconds = 9.0) }
         }
-        if (tipTime > 0) { tipTime -= dt } else if (tip.isNotEmpty()) { tip = "" }
+        if (tipTime > 0) {
+            tipTime -= dt
+        } else {
+            tip = ""
+            runTip = null
+            coach(s, dt)
+        }
         advanceLesson(dt)
         if (job != null && job.isBoss && s.phase == BreachPhase.play && dt > 0) {
             tauntIn -= dt
@@ -304,7 +433,7 @@ class BreachModel {
             if (left - dt <= 0) {
                 overIn = null
                 stage = Stage.over
-                if (job != null) { onFinish(s, engine.clock) }
+                if (job != null && !isProtocol) { onFinish(s, engine.clock) }
             }
         }
     }
@@ -339,18 +468,47 @@ class BreachModel {
         scene.finger = null
     }
 
+    // MARK: The opening
+
+    /// Straight to the run, without the lessons. The ghost finger still shows the verb.
+    fun skipOpening() {
+        if (!isOpening || lesson == null) return
+        dropLine()
+        startFirstRun(null)
+    }
+
+    /// The clocks start. What the player picked in the last lesson comes along.
+    private fun startFirstRun(exploit: BreachExploit?) {
+        lesson = null
+        lessonIn = null
+        lessonDone = false
+        lessonNote = ""
+        isTraining = false
+        teaching = exploit == null
+        onTeach(BreachLesson.openingID)
+        engine = BreachEngine(seed = seed(), deck = deck, config = RunModifier.config(modifiers))
+        if (exploit != null) {
+            engine.install(exploit)
+            // The lessons went around these, so there is no need to stop for one again.
+            if (known.add(BreachKind.firewall)) { onMeet(BreachKind.firewall) }
+        }
+        begin()
+        scene.announce("LAYER 1", false)
+    }
+
     // MARK: Training
 
     private fun startLesson(index: Int) {
         lesson = index
         lessonNote = ""
         lessonDone = false
+        scene.showsHint = index == 0
         layOut()
     }
 
     private fun layOut() {
         val lesson = lesson ?: return
-        val l = BreachLesson.all[lesson]
+        val l = lessons[lesson]
         engine.setUp(l.nodes, l.sweepRow, l.ram, l.coreLeft)
         snapshot = engine.snapshot
     }
@@ -358,11 +516,11 @@ class BreachModel {
     private fun judge(events: List<BreachEvent>) {
         val lesson = lesson ?: return
         if (lessonDone || stage != Stage.playing) return
-        val passed = BreachLesson.all[lesson].verdict(events) ?: return
+        val passed = lessons[lesson].verdict(events) ?: return
         lessonDone = passed
-        lessonNote = if (passed) "" else BreachLesson.all[lesson].retry
+        lessonNote = if (passed) "" else lessons[lesson].retry
         // The last lesson ends in the draft, which the engine opens by itself.
-        if (passed && lesson == BreachLesson.all.size - 1) { return }
+        if (passed && lesson == lessons.size - 1) { return }
         lessonIn = if (passed) 1.5 else 1.0
     }
 
@@ -374,7 +532,7 @@ class BreachModel {
             if (left - dt > 0) return
             lessonIn = null
             if (lessonDone) { startLesson(lesson + 1) } else { layOut() }
-        } else if (!lessonDone && BreachLesson.all[lesson].sweepRow != null && snapshot.sweeps.isEmpty()) {
+        } else if (!lessonDone && lessons[lesson].sweepRow != null && snapshot.sweeps.isEmpty()) {
             lessonIn = 0.7     // the trace passed without a line in its way: send another
         }
     }
@@ -385,6 +543,7 @@ class BreachModel {
 
     fun pick(index: Int) {
         if (stage != Stage.draft) return
+        val chosen = draft.getOrNull(index)
         val events = engine.pick(index)
         if (events.isEmpty()) return
         AudioEngine.play(Sfx.install)
@@ -392,20 +551,32 @@ class BreachModel {
         Haptics.success()
         stage = Stage.playing
         draft = listOf()
+        if (isOpening && lesson != null) {
+            startFirstRun(chosen)
+            return
+        }
         scene.beginLayer()
         apply(events)
+        followJob()
         refresh(0.0)
         if (lesson != null) {
             stage = Stage.trained
             return
         }
         if (snapshot.isBoss) { AudioEngine.play(Sfx.warden) }
+        val job = job
+        if (isProtocol && job != null) {
+            tauntIn = 3.0
+            scene.announce(job.name, job.isBoss)
+            hint(job.hint, seconds = 9.0)
+            return
+        }
         scene.announce((if (snapshot.isBoss) "WARDEN" else "LAYER ${snapshot.layer}"), snapshot.isBoss)
         if (snapshot.core < snapshot.coreMax) { scene.announceOverkill(1 - snapshot.coreFraction) }
-        if (snapshot.layer == 3) { hint("Red lane: let go at the last moment") }
+        if (snapshot.layer == 3 && daily?.twist != DailyTwist.wires) { hint("Red lane: let go at the last moment") }
     }
 
-    /// The rules of the campaign explain themselves when they show up. The first time you get
+    /// The rules of the campaign, and of the day, explain themselves when they show up. The first time you get
     /// a slow moment to look, after that only the words.
     private fun teach(lesson: JobLesson) {
         val isNew = taught.add(lesson.id)
@@ -417,7 +588,19 @@ class BreachModel {
         if (lesson.atBoss) { scene.pointAtCore() }
     }
 
+    /// The next tip of a first run, as soon as it is about something on screen.
+    private fun coach(run: BreachSnapshot, dt: Double) {
+        if (!coaching || teaching || lesson != null || dt <= 0 || overIn != null) return
+        val next = RunTip.next(run, taught) ?: return
+        taught.add(next.id)
+        onTeach(next.id)
+        hint(next.text)
+        runTip = next
+        if (next == RunTip.ram) { slowDown(BreachTempo.Moment.meeting) }
+    }
+
     private fun hint(text: String, seconds: Double = 5.0) {
+        runTip = null
         tip = text
         tipTime = seconds
     }
@@ -510,7 +693,7 @@ class BreachModel {
     /// What a campaign rule reports, on the sounds and taps the game already has.
     private fun feel(event: JobEvent) {
         val audio = AudioEngine
-        job?.let { event.lesson(it.rule) }?.let(::teach)
+        snapshot.rule?.let { event.lesson(it.job.rule) }?.let(::teach)
         when (event) {
             is JobEvent.Stasis -> {
                 audio.play(Sfx.powerUp)

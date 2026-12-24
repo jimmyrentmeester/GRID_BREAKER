@@ -32,6 +32,7 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 import kotlin.math.min
 
@@ -128,7 +129,7 @@ fun Words(text: String, face: Face, color: Color, modifier: Modifier = Modifier,
         }
         .layout { spacer, limits ->
             fun at(scale: Double) = measurer.measure(AnnotatedString(text), face.style(color, align, scale), maxLines = lines,
-                softWrap = lines > 1, overflow = androidx.compose.ui.text.style.TextOverflow.Clip,
+                softWrap = lines > 1, overflow = if (lines > 1) TextOverflow.Ellipsis else TextOverflow.Clip,
                 constraints = Constraints(maxWidth = if (lines > 1) limits.maxWidth else Constraints.Infinity))
             var scale = 1.0
             var found = at(1.0)
@@ -303,11 +304,39 @@ fun RowScope.RunStat(label: String, value: Int) {
 fun PlayColumn(content: @Composable () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize(), Alignment.TopCenter) {
         val density = LocalDensity.current
-        val scale = if (maxWidth < 600.dp) 1f else maxOf(1.15f, minOf(1.7f, maxHeight.value / 900, maxWidth.value * 0.82f / 480))
+        val scale = if (LocalEnlarged.current) 1f else columnScale(maxWidth, maxHeight)
         CompositionLocalProvider(LocalDensity provides Density(density.density * scale, 1f)) {
             Box(Modifier.widthIn(max = 480.dp).fillMaxHeight()) { content() }
         }
     }
+}
+
+private fun columnScale(width: Dp, height: Dp) =
+    if (width < 600.dp) 1f else maxOf(1.15f, minOf(1.7f, height.value / 900, width.value * 0.82f / 480))
+
+/// The screens over a run (draft, pause, recap): the whole screen as one canvas, so on a tablet they
+/// grow by the same factor as the menus while their backgrounds still reach the edges.
+@Composable
+fun PlayCanvas(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val scale = columnScale(maxWidth, maxHeight)
+        CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density * scale, 1f), LocalEnlarged provides true) {
+            Box(modifier.fillMaxSize(), content = content)
+        }
+    }
+}
+
+/// Already enlarged: a column inside must not do it again.
+private val LocalEnlarged = staticCompositionLocalOf { false }
+
+/// How much larger the words of a run are, see `BreachLayout.textScale`.
+val LocalRunText = staticCompositionLocalOf { 1.0 }
+
+/// Words shown during a run, at the size `BreachLayout` has made room for.
+@Composable
+fun RunText(content: @Composable () -> Unit) {
+    val density = LocalDensity.current
+    CompositionLocalProvider(LocalDensity provides Density((density.density * LocalRunText.current).toFloat(), 1f), content = content)
 }
 
 /// Takes the first of `options` whose content fits the height; the last one scrolls when even
@@ -376,6 +405,8 @@ interface Platform {
     /// A finger on the board plays the game, also at the very edge of the glass.
     fun board(modifier: Modifier): Modifier = modifier
     fun share(text: String)
+    /// A picture that came along with the game; null when it cannot be read. Takes a moment.
+    fun picture(path: String): ImageBitmap?
     val version: String
 }
 

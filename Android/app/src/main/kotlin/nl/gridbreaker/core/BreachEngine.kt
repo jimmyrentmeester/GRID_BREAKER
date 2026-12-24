@@ -60,7 +60,7 @@ data class BreachDetonation(
     var refill: Double,
     /// What it took off the core. The damage in a run; in the campaign the rule decides.
     var gain: Int = 0,
-    /// A word from the campaign rule, such as TOO SHORT.
+    /// A word from the rule in play, such as TOO SHORT.
     var note: String = "",
     var good: Boolean = true,
 ) {
@@ -122,10 +122,17 @@ data class BreachSnapshot(
     val exploits: Map<BreachExploit, Int>,
     val ghostCharges: Int,
     val stats: BreachStats,
-    /// Campaign only: the rule in play and everything it keeps track of.
+    /// The rule in play and everything it keeps track of: a campaign job, or the rule of the day.
     val rule: JobRule? = null,
+    /// PROTOCOL only.
+    val contract: ProtocolRun? = null,
+    /// Daily only.
+    val twist: DailyTwist? = null,
     val isSlowed: Boolean = false,
 ) {
+    /// The job being played, in the campaign or in PROTOCOL; null in a run, also when the daily borrows a rule from one.
+    val job: TakedownJob? get() = if (twist == null) rule?.job else null
+
     val ramFraction: Double get() = max(0.0, min(1.0, ram / ramMax))
     val coreFraction: Double get() = if (coreMax > 0) core.toDouble() / coreMax.toDouble() else 0.0
     fun nodeAt(cell: Int): BreachNode? = nodes.firstOrNull { it.cell == cell }
@@ -135,7 +142,8 @@ data class BreachSnapshot(
     val carriesPacket: Boolean get() = chain.firstOrNull()?.let(::nodeAt)?.kind == packet
 }
 
-/// The campaign adds its rules in TakedownRules.swift, which is why nothing here is private.
+/// The campaign adds its rules in TakedownRules.kt, PROTOCOL in ProtocolRules.kt and the daily in DailyRules.kt,
+/// which is why nothing here is private.
 /// Views never hold an engine: they get a snapshot.
 class BreachEngine {
     var config: BreachConfig
@@ -162,7 +170,7 @@ class BreachEngine {
     /// Node ids of the line, in link order.
     var chain: MutableList<Int> = mutableListOf()
 
-    val rng: SeededRNG
+    var rng: SeededRNG
     var nextID: Int = 1
     var cooldowns: MutableList<Double> = mutableListOf()
     var finger = Touch(0.0, 0.0)
@@ -175,8 +183,13 @@ class BreachEngine {
     var deckGhosts: Int
     var rebootUsed: Boolean = false
     var overkill: Int = 0
-    /// Campaign only.
+    /// A campaign job, or the moving parts of the daily rule.
     var rule: JobRule? = null
+    /// PROTOCOL only: the run that the job on the board is part of.
+    var contract: ProtocolRun? = null
+    /// Daily only: the date as a number, and its rule.
+    var day: ULong? = null
+    var twist: DailyTwist? = null
     /// Extra daemons this one blast arcs to (HYDRA FANG).
     var bonusArcs: Int = 0
 
@@ -187,13 +200,17 @@ class BreachEngine {
         ramMax = config.ramBase + deck.ramBonus
         ram = ramMax
         deckGhosts = deck.ghosts
+        // Like in the draft: no Surge in a run without Fever.
+        deck.start?.let { if (!(it == surge && config.heatPerLink == 0.0)) { install(it) } }
         enterLayer()
     }
 
     // MARK: Derived
 
     fun level(exploit: BreachExploit): Int = exploits[exploit] ?: 0
-    val isBoss: Boolean get() = rule?.job?.isBoss ?: (layer % config.bossEvery == 0)
+    /// The job being played, in the campaign or in PROTOCOL; null in every other run.
+    val job: TakedownJob? get() = if (twist == null) rule?.job else null
+    val isBoss: Boolean get() = job?.isBoss ?: (layer % config.bossEvery == 0)
     val cellCount: Int get() = columns * columns
     val feverMax: Double get() = config.feverTime + deck.feverBonus
 
@@ -208,14 +225,14 @@ class BreachEngine {
         val line = chain.mapNotNull { id -> nodes.firstOrNull { it.id == id } }
         val mult = multiplier(line.size)
         val sum = line.sumOf { config.points(it.kind) }
-        return BreachSnapshot(phase = phase, layer = layer, isBoss = isBoss, columns = columns, score = score,
+        return BreachSnapshot(phase = phase, layer = contract?.depth ?: layer, isBoss = isBoss, columns = columns, score = score,
             ram = ram, ramMax = ramMax, heat = heat, fever = fever, feverMax = feverMax, core = core, coreMax = coreMax,
             nodes = nodes.map { it.copy() }, chain = line.map { it.cell }, multiplier = mult,
             pendingDamage = pending(sum.toDouble() * mult * (if (fever > 0) config.feverMult else 1.0), line),
             circuitMin = circuitMin, sweeps = sweeps.map { it.copy() }, sweepWarn = config.sweepWarn,
             sweepLive = config.sweepLive, clutchOpen = isClutch(line), holding = holding, draft = draft,
             exploits = exploits.toMap(), ghostCharges = layerGhosts + deckGhosts, stats = stats.copy(),
-            rule = rule?.copy(), isSlowed = isSlowed)
+            rule = rule?.copy(), contract = contract?.copy(), twist = twist, isSlowed = isSlowed)
     }
 
     fun indexOf(id: Int): Int? = nodes.indexWhere { it.id == id }
@@ -260,6 +277,7 @@ class BreachEngine {
 
     fun enterLayer() {
         layer += 1
+        day?.let { rng = SeededRNG(seed = DailyHack.layerSeed(it, layer)) }
         columns = if (layer >= config.gridGrowLayer) 5 else 4
         coreMax = (config.coreBase * power(config.coreGrowth,
             layer - 1) * (if (isBoss) config.bossFactor else 1.0)).rounded().toInt()
@@ -276,11 +294,14 @@ class BreachEngine {
         layerGhosts = level(ghost)
         phase = play
         phaseTimer = 0.0
+        setUpTwist()
     }
 
     fun rollDraft(): List<BreachExploit> {
+        day?.let { return dailyDraft(it) }
         val pool = BreachExploit.entries.filter {
             level(it) < it.maxLevel && !(it == reboot && rebootUsed)
+                && !(it == surge && config.heatPerLink == 0.0)     // a run without Fever
         }.toMutableList()
         var picks: MutableList<BreachExploit> = mutableListOf()
         while (picks.size < 3 && !pool.isEmpty()) {
@@ -294,16 +315,18 @@ class BreachEngine {
     fun pick(index: Int): List<BreachEvent> {
         if (!(phase == BreachPhase.draft && draft.isEmpty() || draft.indices.contains(index))) return listOf()
         if (!draft.isEmpty()) {
-            val exploit = draft[index]
-            exploits[exploit] = level(exploit) + 1
-            if (exploit == buffer) {
-                ramMax += 5.0
-                ram = min(ramMax, ram + 5)
-            }
+            install(draft[index])
         }
         draft = listOf()
-        enterLayer()
-        return listOf(BreachEvent.LayerStarted(layer = layer))
+        if (contract == null) { enterLayer() } else { nextContract() }
+        return listOf(BreachEvent.LayerStarted(layer = contract?.depth ?: layer))
+    }
+
+    fun install(exploit: BreachExploit) {
+        exploits[exploit] = level(exploit) + 1
+        if (exploit != buffer) return
+        ramMax += 5.0
+        ram = min(ramMax, ram + 5)
     }
 
     // MARK: Time
@@ -313,12 +336,13 @@ class BreachEngine {
         if (phase == breach) {
             phaseTimer += dt
             if (phaseTimer < config.breachTime) return listOf()
-            if (rule != null) {
+            if (job != null && contract == null) {
                 phase = BreachPhase.won
                 return listOf(BreachEvent.Job(JobEvent.Won))
             }
             phase = BreachPhase.draft
             draft = rollDraft()
+            if (contract != null) { planContract() }
             return listOf(BreachEvent.DraftReady)
         }
 
@@ -410,8 +434,8 @@ class BreachEngine {
         if (fever <= 0) {
             val wall = min(config.firewallMax, config.firewallChance + config.firewallPerLayer * (layer - 1).toDouble())
             val cache = config.cacheChance * (1 + level(honeypot)).toDouble()
-            val armored = if (layer >= 2) config.armoredChance else 0.0
-            val worm = if (layer >= 3) config.wormChance else 0.0
+            val armored = if (layer >= config.armoredFrom) config.armoredChance else 0.0
+            val worm = if (layer >= config.wormFrom) config.wormChance else 0.0
             if (roll < wall) { kind = BreachKind.firewall }
             else if (roll < wall + cache) { kind = BreachKind.cache }
             else if (roll < wall + cache + armored) { kind = BreachKind.armored }
@@ -634,7 +658,7 @@ class BreachEngine {
     }
 
     fun resolve(circuit: Boolean, events: MutableList<BreachEvent>) {
-        if (rule == null) { detonate(circuit, events) } else { ruleResolve(circuit, events) }
+        if (job == null) { detonate(circuit, events) } else { ruleResolve(circuit, events) }
     }
 
     fun detonate(circuit: Boolean, events: MutableList<BreachEvent>) {
@@ -654,7 +678,8 @@ class BreachEngine {
 
         val sum = (hit + arcs).sumOf { config.points(it.kind) } + burned.size * 10
         val clutch = isClutch(hit)
-        val mult = multiplier(count) * (if (fever > 0) config.feverMult else 1.0) * (if (circuit) config.circuitMult + 0.5 * level(BreachExploit.circuit).toDouble() else 1.0) * (if (clutch) config.clutchMult else 1.0)
+        val twisted = twistBonus(hit, clutch)
+        val mult = multiplier(count) * (if (fever > 0) config.feverMult else 1.0) * (if (circuit) config.circuitMult + 0.5 * level(BreachExploit.circuit).toDouble() else 1.0) * (if (clutch) config.clutchMult else 1.0) * twisted.factor
         val damage = (sum.toDouble() * mult).rounded().toInt()
         score += damage
         core -= damage
@@ -676,7 +701,7 @@ class BreachEngine {
         if (clutch) { stats.clutches += 1 }
         events.add(BreachEvent.Detonated(BreachDetonation(cells = hit.map { it.cell }, kinds = hit.map { it.kind },
             arcs = arcs.map { it.cell }, burned = burned.map { it.cell }, damage = damage, circuit = circuit,
-            clutch = clutch, refill = refill, gain = damage)))
+            clutch = clutch, refill = refill, gain = damage, note = twisted.note)))
 
         if (core <= 0) {
             overkill = -core

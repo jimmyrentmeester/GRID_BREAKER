@@ -55,17 +55,27 @@ data class SaveData(
     var ownedGlyphIDs: MutableList<String> = mutableListOf("classic"),
     /// Currently equipped node glyph set.
     var equippedGlyphID: String = "classic",
+    /// Core IDs owned ("data" is always owned; the rest is earned) and the one that is equipped.
+    var ownedCoreIDs: MutableList<String> = mutableListOf("data"),
+    var equippedCoreID: String = "data",
     /// App-icon style IDs owned ("classic" is always owned). Which icon is *equipped*
     /// lives in iOS itself (`UIApplication.alternateIconName`), not here.
     var ownedIconIDs: MutableList<String> = mutableListOf("classic"),
-    /// Endless run-modifier IDs currently enabled (harder run → more Credits). Persisted
+    /// BREACH run-modifier IDs currently enabled (harder run → more Credits). Persisted
     /// so the choice carries between runs.
     var enabledModifierIDs: MutableList<String> = mutableListOf(),
     /// Best BREACH run: its score, and the deepest layer ever reached.
     var breachBestScore: Int = 0,
     var breachBestLayer: Int = 0,
+    /// Best PROTOCOL run since it is a run of TAKEDOWN jobs.
+    var protocolBestScore: Int = 0,
+    var protocolBestLayer: Int = 0,
     /// Raw values of the `BreachKind`s that have been introduced, so each is explained once.
     var breachSeenKinds: MutableList<Int> = mutableListOf(),
+    /// The version whose changes this player has been told about (`Arrival.greeting`).
+    var greeted: Int = 0,
+    /// The achievements: what was filed, and the counts behind them.
+    var rapSheet: RapSheet = RapSheet(),
 ) {
 
     /// Insert a score, keep the top `limit` sorted descending.

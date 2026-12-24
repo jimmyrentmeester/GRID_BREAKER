@@ -6,6 +6,7 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioPlaybackConfiguration
+import android.media.AudioTimestamp
 import android.media.AudioTrack
 import android.media.MediaCodec
 import android.media.MediaExtractor
@@ -19,6 +20,7 @@ import nl.gridbreaker.core.MusicScore
 import nl.gridbreaker.core.MusicSector
 import nl.gridbreaker.sound.LoopDeck
 import nl.gridbreaker.sound.LoopMixer
+import nl.gridbreaker.sound.LoopPulse
 import nl.gridbreaker.sound.Resampler
 import nl.gridbreaker.sound.SoundDesk
 import nl.gridbreaker.ui.AudioEngine
@@ -44,6 +46,10 @@ class PhoneSound(context: Context) : SoundOutput {
     private val desk = SoundDesk()
     @Volatile private var effects: Map<Sfx, List<ShortArray?>> = emptyMap()
     private var player: Player? = null
+    /// Per track: where the drums hit.
+    private val pulses = try {
+        LoopPulse.read(assets.open("beats.json").use { it.readBytes().decodeToString() })
+    } catch (e: Exception) { Log.w(TAG, "no beats", e); emptyMap() }
 
     // Music: what is asked, and where the reading stands. Main thread only.
     private var score = MusicScore.menu
@@ -83,6 +89,8 @@ class PhoneSound(context: Context) : SoundOutput {
         push()
         look()
     }
+
+    override fun beat(ahead: Double): Double = LoopPulse.beat(pulses, desk.music.clock, System.nanoTime() / 1e9 + ahead)
 
     // MARK: In front and away
 
@@ -273,9 +281,17 @@ class PhoneSound(context: Context) : SoundOutput {
                 val out = FloatArray(burst * 2)
                 track.play()
                 var late = 0; var turns = 0
+                // When a frame that is written now will be heard: the phone tells now and then which
+                // one is at the speaker, over Bluetooth too.
+                val stamp = AudioTimestamp(); var written = 0L; var known = false
                 Log.i(TAG, "speaker open: $rate Hz, burst $burst, queue $queue of ${track.bufferCapacityInFrames}, mode ${track.performanceMode}")
                 while (going) {
+                    if (turns % 64 == 0) { known = track.getTimestamp(stamp) }
+                    val heard = if (known) stamp.nanoTime / 1e9 + (written - stamp.framePosition) / rate.toDouble()
+                        else System.nanoTime() / 1e9 + queue / rate.toDouble()
+                    desk.music.mark(heard)
                     source.render(out, burst)
+                    written += burst
                     val n = track.write(out, 0, out.size, AudioTrack.WRITE_BLOCKING)
                     check(n >= 0) { "error $n" }
                     if (++turns % 16 == 0 && track.underrunCount > late) {

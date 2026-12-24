@@ -20,6 +20,8 @@ data class Cyberdeck(
     var salvageLevel: Int = 0,
     /// Spendable cryptocurrency earned by cracking data cores.
     var credits: Int = 0,
+    /// The finished upgrade whose exploit is installed at the start of a BREACH run.
+    var start: CyberdeckUpgrade? = null,
 ) {
 
     companion object {
@@ -51,54 +53,49 @@ enum class CyberdeckUpgrade {
         }
     }
 
-    /// Player-facing explanation of the effect. Uses the real `GameConfig` values
-    /// so the description can't drift from the actual numbers.
+    /// Player-facing explanation of the effect. Uses the real numbers of both rule sets,
+    /// so the description can't drift from what the engines apply.
     val detail: String get() {
-        val c = GameConfig.standard
         when (this) {
-            ram -> {
-                return "Bigger time buffer: start each run with +${c.ramSecondsPerLevel.toInt()}s of RAM per level."
-            }
-            decodeSpeed -> {
-                return "Each decode restores +${plain(c.decodeBonusPerLevel)}s of RAM per level (your only refill in Campaign)."
-            }
+            ram -> return "Start with more RAM. $perLevel per level."
+            decodeSpeed -> return "Every daemon you hit gives back more RAM. $perLevel per level."
             shield -> {
-                return "Absorbs one mistake per level, a mistap or a firewall, without a penalty."
+                return "In Breach your line passes through one firewall per level, once each. In the tap modes it takes one mistake per level."
             }
-            feverCapacitor -> {
-                return "Fever Mode lasts +${plain(c.feverBonusPerLevel)}s longer per level, so more golden time."
-            }
-            salvage -> {
-                return "Earn +${(c.salvageBonusPerLevel * 100).toInt()}% Credits from every run, per level."
-            }
+            feverCapacitor -> return "Fever lasts longer. $perLevel per level."
+            salvage -> return "Every run pays more Credits, in every mode. $perLevel per level."
         }
     }
 
-    /// The total effect bought *so far* at `level` — the cumulative bonus this
-    /// upgrade currently contributes. Shown on the upgrade row so the player can
-    /// see what their purchases add up to (not just what one more level does).
-    /// Reads the real `GameConfig` values (like `detail`) so it can't drift from
-    /// what the engine actually applies.
+    private val perLevel: String get() = cumulativeEffect(1)
+
+    /// The total effect bought *so far* at `level`: what the purchases add up to.
     fun cumulativeEffect(level: Int): String {
-        val c = GameConfig.standard
+        val tap = GameConfig.standard; val n = level.toDouble()
+        fun both(breach: Double, tap: Double): String {
+            return "+${plain(breach * n)}s in Breach, +${plain(tap * n)}s in the tap modes"
+        }
         when (this) {
-            ram -> {
-                return "+${c.ramSecondsPerLevel.toInt() * level}s RAM buffer"
-            }
-            decodeSpeed -> {
-                return "+${plain(c.decodeBonusPerLevel * level.toDouble())}s per decode"
-            }
-            shield -> {
-                return if (level == 1) "1 mistake absorbed" else "$level mistakes absorbed"
-            }
-            feverCapacitor -> {
-                return "+${plain(c.feverBonusPerLevel * level.toDouble())}s Fever duration"
-            }
-            salvage -> {
-                return "+${(c.salvageBonusPerLevel * 100).toInt() * level}% Credits per run"
-            }
+            ram -> return both(BreachDeck.ramPerLevel, tap.ramSecondsPerLevel)
+            decodeSpeed -> return both(BreachDeck.linkPerLevel, tap.decodeBonusPerLevel)
+            feverCapacitor -> return both(BreachDeck.feverPerLevel, tap.feverBonusPerLevel)
+            shield -> return if (level == 1) "1 firewall or mistake absorbed" else "$level firewalls or mistakes absorbed"
+            salvage -> return "+${(tap.salvageBonusPerLevel * n * 100).rounded().toInt()}% Credits"
         }
     }
+
+    /// What a finished track can put in your deck at the start of a BREACH run. One at a time.
+    val startExploit: BreachExploit get() {
+        when (this) {
+            ram -> return BreachExploit.buffer
+            decodeSpeed -> return BreachExploit.leech
+            shield -> return BreachExploit.ghost
+            feverCapacitor -> return BreachExploit.surge
+            salvage -> return BreachExploit.honeypot
+        }
+    }
+
+    fun isMaxed(deck: Cyberdeck): Boolean = currentLevel(deck) >= maxLevel
 
     /// Highest level purchasable for this upgrade.
     val maxLevel: Int get() {
@@ -136,5 +133,6 @@ enum class CyberdeckUpgrade {
     }
 }
 
-/// 0.45 and not 0.450000: the shortest way to write it.
-private fun plain(value: Double): String = java.math.BigDecimal(value).round(java.math.MathContext(6)).stripTrailingZeros().toPlainString()
+/// 0.45 and not 0.450000: the shortest way to write it, to three decimals.
+private fun plain(value: Double): String =
+    java.math.BigDecimal(value).setScale(3, java.math.RoundingMode.HALF_UP).stripTrailingZeros().toPlainString()

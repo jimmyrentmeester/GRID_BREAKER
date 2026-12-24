@@ -40,7 +40,9 @@ sealed interface CampaignPage {
 }
 
 /// What a finished job brought.
-data class Reward(val isFirst: Boolean, val credits: Int, val offer: List<BreachExploit>)
+data class Reward(val isFirst: Boolean, val credits: Int, val offer: List<BreachExploit>,
+    /// What it earned for the Loadout, and what it put on the rap sheet.
+    val looks: List<LoadoutItem> = emptyList(), val charges: List<Charge> = emptyList())
 
 /// TAKEDOWN from map to result. Behind every menu page the bosses float on the stage;
 /// the pages only leave room for them.
@@ -67,11 +69,12 @@ fun CampaignScreen(store: GameStore, onBack: () -> Unit, start: CampaignPage = C
         if (page != CampaignPage.Fight(job)) { return }
         val won = run.phase == BreachPhase.won
         val result = JobResult(job, fullAlert && job.isBoss, won, run.stats.cuts, seconds, if (won) 1.0 else 1 - run.coreFraction)
-        val paid = store.recordJob(result)
+        val paid = store.recordJob(result); val charges = RapDesk.close()
         val fresh = paid.first && !job.isBoss
         if (fresh) { fallen = job }
         if (paid.first && job.isBoss) { AudioEngine.play(Sfx.record) }
-        page = CampaignPage.Result(result, Reward(paid.first, paid.credits, if (fresh) store.campaign.offer(job) else emptyList()))
+        page = CampaignPage.Result(result, Reward(paid.first, paid.credits, if (fresh) store.campaign.offer(job) else emptyList(),
+            grantPrestige(store), charges))
     }
 
     val here = page
@@ -128,7 +131,7 @@ fun CampaignScreen(store: GameStore, onBack: () -> Unit, start: CampaignPage = C
                 }
                 is CampaignPage.Result -> MenuColumn {
                     val job = shown.result.job; val won = shown.result.won
-                    ResultPage(shown.result, shown.reward, store.campaign, {
+                    ResultPage(shown.result, shown.reward, store.campaign, { it.equip(store) }, {
                         AudioEngine.play(Sfx.install)
                         store.keepLoot(it, job.corp)
                         page = CampaignPage.Building(job.corp)
@@ -153,23 +156,23 @@ private fun MenuColumn(content: @Composable ColumnScope.() -> Unit) = SafeColumn
 
 // MARK: - The stage behind the pages
 
-/// Which bosses and pieces the pages want on the stage, and where.
-private class Spots {
+/// Which bosses, pieces and looks the pages want on the stage, and where.
+class Spots {
     var density = 1f
-    private val places = mutableMapOf<Any, Pair<CampaignPage, StageProp>>()
+    private val places = mutableMapOf<Any, Pair<Any, StageProp>>()
 
-    fun put(key: Any, page: CampaignPage, prop: StageProp) { places[key] = page to prop }
+    fun put(key: Any, page: Any, prop: StageProp) { places[key] = page to prop }
     fun drop(key: Any) { places.remove(key) }
     /// Only the page you are going to: its bosses appear by themselves.
-    fun on(page: CampaignPage): List<StageProp> = places.values.filter { it.first == page }.map { it.second }
+    fun on(page: Any): List<StageProp> = places.values.filter { it.first == page }.map { it.second }
 }
 
-private class SpotsOnPage(val spots: Spots, val page: CampaignPage)
-private val LocalPage = compositionLocalOf<SpotsOnPage> { error("Not in the campaign") }
+class SpotsOnPage(val spots: Spots, val page: Any)
+val LocalPage = compositionLocalOf<SpotsOnPage> { error("No spots here") }
 
-/// An empty square the stage fills with a boss or a piece.
+/// An empty square the stage fills with a boss, a piece or a look.
 @Composable
-private fun Spot(id: String, kind: StageProp.Kind, side: Double, modifier: Modifier = Modifier, alpha: Double = 1.0) {
+fun Spot(id: String, kind: StageProp.Kind, side: Double, modifier: Modifier = Modifier, alpha: Double = 1.0) {
     if (LocalProbe.current) {
         Spacer(modifier.size(side.dp))
         return
@@ -327,7 +330,7 @@ private fun ColumnScope.BriefingPage(job: TakedownJob, save: TakedownSave, fullA
     FirstThatFits(rooms, Modifier.weight(1f), Alignment.Bottom) { room ->
         val got = save.stars(job)
         Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp)) {
-            JobExample(job, example, up.isNotEmpty(), Modifier.padding(bottom = 4.dp).height(room.example.dp))
+            JobExample(example, up.isNotEmpty(), job.corp.color, Modifier.padding(bottom = 4.dp).height(room.example.dp))
             Row(Modifier, Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), Arrangement.spacedBy(8.dp)) {
                     Words("${job.corp.label} ${if (job.isBoss) "boss" else "job"}", body(14, FontWeight.SemiBold), job.corp.color)
@@ -366,7 +369,7 @@ private fun ColumnScope.BriefingPage(job: TakedownJob, save: TakedownSave, fullA
             // Laid out on top of each other where that fits, so the example keeps its size when you look around.
             Layered(if (room.alone) listOf(part) else parts, part) { item ->
                 when (item) {
-                    Part.how -> JobSteps(job, up)
+                    Part.how -> JobSteps(job.steps(up), job.corp.color)
                     Part.defences -> Defences(job, up)
                     Part.weapon -> Weapons(save, onCarry)
                 }
@@ -422,12 +425,12 @@ private fun Weapons(save: TakedownSave, onCarry: (StolenWeapon?) -> Unit) {
 /// The job as it is played: a recorded finger on the real board, over and over. The stage is
 /// laid out as wide as a phone and then drawn smaller, so everything keeps its proportions.
 @Composable
-private fun JobExample(job: TakedownJob, model: BreachModel?, isEasier: Boolean, modifier: Modifier) {
+fun JobExample(model: BreachModel?, isEasier: Boolean, tint: Color, modifier: Modifier) {
     if (LocalProbe.current || model == null) {
         Spacer(modifier)
         return
     }
-    val tint = job.corp.color; val calm = LocalCalm.current; val active = LocalActive.current; val platform = LocalPlatform.current
+    val calm = LocalCalm.current; val active = LocalActive.current; val platform = LocalPlatform.current
     BoxWithConstraints(modifier.fillMaxWidth().clip(CutCorner(16.0)).cutFill(NeonTheme.background, 16.0).clearAndSetSemantics {}) {
         val width = maxWidth.value.toDouble(); val height = maxHeight.value.toDouble()
         val scale = BreachLayout.example(Extent(width, height)).board.width / 350
@@ -450,13 +453,13 @@ private fun JobExample(job: TakedownJob, model: BreachModel?, isEasier: Boolean,
     }
 }
 
-/// The rule in numbered steps. The pause menu shows them too.
+/// What to do, one two three. The pause menu shows them too.
 @Composable
-fun JobSteps(job: TakedownJob, up: Set<BossDefence>) {
+fun JobSteps(steps: List<String>, tint: Color) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        job.steps(up).forEachIndexed { index, step ->
+        steps.forEachIndexed { index, step ->
             Row(Modifier.semantics(true) {}, Arrangement.spacedBy(8.dp)) {
-                Words("${index + 1}", title(15), job.corp.color, Modifier.width(20.dp), align = TextAlign.Center)
+                Words("${index + 1}", title(15), tint, Modifier.width(20.dp), align = TextAlign.Center)
                 Words(step, body(14), NeonTheme.textPrimary.copy(alpha = 0.9f))
             }
         }
@@ -481,7 +484,7 @@ private fun news(result: JobResult, reward: Reward, save: TakedownSave): String 
 }
 
 @Composable
-private fun ColumnScope.ResultPage(result: JobResult, reward: Reward, save: TakedownSave, onKeep: (BreachExploit) -> Unit, onNext: () -> Unit,
+private fun ColumnScope.ResultPage(result: JobResult, reward: Reward, save: TakedownSave, onEquip: (LoadoutItem) -> Unit, onKeep: (BreachExploit) -> Unit, onNext: () -> Unit,
     onOther: () -> Unit) {
     val job = result.job; val won = result.won
     // Fixed when the page opens: what you keep must not change the page while it fades.
@@ -523,6 +526,8 @@ private fun ColumnScope.ResultPage(result: JobResult, reward: Reward, save: Take
             }
             if (told.isNotEmpty()) { Words(told, body(15), NeonTheme.textPrimary.copy(alpha = 0.9f)) }
             IconWords("+${reward.credits.grouped} CR", "bitcoinsign.circle.fill", body(16, FontWeight.Bold), NeonTheme.gold)
+            if (reward.charges.isNotEmpty()) { ChargesRow(reward.charges, Modifier.padding(top = 4.dp)) }
+            if (reward.looks.isNotEmpty()) { UnlockedLooks(reward.looks, onEquip, Modifier.padding(top = 4.dp)) }
             if (reward.offer.isNotEmpty()) {
                 Words("Keep one exploit for ${job.corp.label}", title(18), NeonTheme.textPrimary, Modifier.padding(top = 6.dp), lines = 1, shrink = 0.7)
                 reward.offer.forEachIndexed { index, exploit ->

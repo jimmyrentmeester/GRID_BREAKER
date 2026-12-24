@@ -7,7 +7,7 @@ precision highp int;
 
 uniform vec4 uRes;      // width, height (points), time, slow motion 0...1
 uniform vec4 uCA, uCB, uCC, uCBG;
-uniform vec4 uCoreTint, uWallTint;
+uniform vec4 uCoreTint, uWallTint;   // uCoreTint.w: the core's light on the beat, 1 at rest
 uniform vec4 uCore;     // centre x, y, light radius, camera zoom toward it
 uniform vec4 uBoard;    // centre x, y, half width, half height
 uniform vec4 uMotion;   // time, camera z, warp, fever

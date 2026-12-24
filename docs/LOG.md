@@ -3,13 +3,29 @@
 Append-only record of completed runs (newest first). This file — not commit
 prefixes — is the sole record of what's done.
 
-## Run #141 — The last store pictures and a new app preview (2026-12-23)
+## Run #142 — The last store pictures and a new app preview (2026-12-24)
 - **Pictures**: every iPad run, boss and draft picture again with the larger words of #137, on iPhone the line, Fever and ARGUS.
 - **App preview** (`scripts/screenshots/preview.py`): a filmed run for iPhone (21.6 s) and iPad (23.3 s), without the stalls of the
   simulator and with the game's own music and effects under it. The sound is laid under it afterwards, on the moments of the film.
   The files are too big for the repo; the landing page has a small copy without sound.
 - **Landing page**: new link preview (`scripts/screenshots/og.mjs`, replaces `makeog.swift`), film and first picture.
 - Not checked: the film on a phone, and by ear. Both films passed Apple's sizes, length, rate and codec on paper only.
+
+## Run #141 — Android level with the iPhone (2026-12-24)
+Maintainer: yes to bringing the Android app level with the iPhone (everything of #126 to #137, and #140).
+- **Modes**: the daily with its rule of the day, Protocol as a run of campaign jobs, modifiers on BREACH, Classic with a short
+  explanation. **Loadout** with the fitting room you can play in, the start exploit, and every node set, line and core.
+- **Rap sheet**: all 49 charges at the pace of #140, badges, banner, threat levels. Share sends text there, not a poster.
+- **Onboarding**: a new player starts in the lesson; the menu lights up one next step. No page about what is new, because
+  there never was an older Android version.
+- **The core beats with the music**, and the words of a run grow on a tablet.
+- **Rules**: 14 daily and 5 Protocol games replay exactly as well, next to the recordings that were there.
+- **Found by looking**: on a small phone a run that earned a lot pushed "Jack back in" off the screen. What it earned scrolls
+  now and the buttons stay. The iPhone app has the same layout, so a very small iPhone could show it too.
+- **The board is drawn by four smaller shader programs** instead of one large one. The looks of the Loadout made it twice as
+  big, and that crashed the old software driver in the tests. Looks and campaign pieces are only built once they are needed.
+- `phonetest/play.py` also plays the lesson, the Loadout shelves, the daily and Protocol.
+- Saves of the first two builds keep working. Not checked: a real phone.
 
 ## Run #140 — The rap sheet fills at a slower pace (2026-12-23)
 Maintainer, on build 39: straight from the tutorial a whole lot of achievements unlocked very quickly.

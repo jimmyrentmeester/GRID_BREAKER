@@ -233,6 +233,11 @@ private fun BreachEngine.take(job: TakedownJob, loadout: TakedownLoadout) {
     exploits = loadout.exploits.filter { it.value > 0 }.toMutableMap()
     ramMax += 5.0 * level(buffer).toDouble()
     ram = ramMax
+    start(job, loadout)
+}
+
+/// Puts a job on the board. RAM, exploits and heat stay as they are, so a run can go on to the next one.
+fun BreachEngine.start(job: TakedownJob, loadout: TakedownLoadout) {
     layer = job.tier
     columns = job.columns
     cooldowns = MutableList(cellCount) { 0.0 }
@@ -449,6 +454,7 @@ fun BreachEngine.ruleEnter(i: Int, events: MutableList<BreachEvent>): Boolean {
 
 /// What letting go would take off the core, for the dial.
 fun BreachEngine.pending(damage: Double, line: List<BreachNode>): Double {
+    if (twist != null) return damage * twistFactor(line)
     val rule = rule ?: return damage
     if (!rule.job.countsDamage) return 0.0
     when (rule.job.rule) {
@@ -499,13 +505,17 @@ fun BreachEngine.ruleResolve(circuit: Boolean, events: MutableList<BreachEvent>)
     blast.good = result.good ?: (blast.gain > 0)
     events[at] = BreachEvent.Detonated(blast)
     core -= blast.gain
-    if (core > 0) return
+    if (core > 0) {
+        countContract()
+        return
+    }
     core = 0
     phase = breach
     phaseTimer = 0.0
     nodes = mutableListOf()
     sweeps = mutableListOf()
-    events.add(BreachEvent.Breached(layer = layer, bonus = 0))
+    val bonus = finishContract()
+    events.add(BreachEvent.Breached(layer = contract?.depth ?: layer, bonus = bonus))
 }
 
 /// Before a line goes off. An empty chain afterwards means nothing detonates.
@@ -776,7 +786,7 @@ private fun BreachEngine.placePorts() {
 
 // MARK: Lights
 
-private fun BreachEngine.addLight(speed: Double, radius: Double, chases: Boolean = false) {
+fun BreachEngine.addLight(speed: Double, radius: Double, chases: Boolean = false) {
     val x = randomUnit() * columns.toDouble(); val y = randomUnit() * columns.toDouble()
     rule!!.lights!!.list.add(JobRule.Light(x, y, speed = speed, radius = radius, chases = chases))
     aimLight(rule!!.lights!!.list.size - 1)
@@ -1142,7 +1152,7 @@ private fun BreachEngine.tickFloor(dt: Double, events: MutableList<BreachEvent>)
     events.add(BreachEvent.Job(JobEvent.Drifted))
 }
 
-private fun BreachEngine.takeColdBonus(): Int {
+fun BreachEngine.takeColdBonus(): Int {
     val m = rule!!.cold?.multiplier ?: return 1
     rule!!.cold!!.multiplier = 1
     return m
