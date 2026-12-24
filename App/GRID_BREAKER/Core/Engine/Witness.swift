@@ -28,6 +28,7 @@ struct Witness: Sendable {
         for event in events { see(event, before, after) }
         if isRun {
             sheet.raise(.fevers, to: after.stats.fevers)
+            if after.stats.fevers >= Tally.breachRush { sheet.raise(.feverRush, to: 1) }
             sheet.raise(.clutchesInRun, to: after.stats.clutches)
             sheet.raise(.cutsInRun, to: after.stats.cuts)
         } else if after.stats.fevers > 0 {
@@ -42,8 +43,8 @@ struct Witness: Sendable {
             linesOnCore += 1
             sheet.add(blast.count, to: .links)
             sheet.raise(.line, to: blast.count)
-            if blast.circuit { sheet.raise(.loops, to: 1) }
-            if blast.clutch { sheet.raise(.clutches, to: 1) }
+            if blast.circuit { sheet.add(1, to: .loops) }
+            if blast.clutch { sheet.add(1, to: .clutches) }
             if blast.circuit && blast.clutch { sheet.raise(.showOff, to: 1) }
             if isPlain { sheet.raise(.burned, to: blast.burned.count) }
         case .ghosted:
@@ -54,7 +55,6 @@ struct Witness: Sendable {
             if before.ram < 1 { sheet.raise(.lastSecond, to: 1) }
         case let .layerStarted(layer):
             linesOnCore = 0
-            if isPlain && after.columns > 4 { sheet.raise(.bigGrid, to: 1) }
             guard case let .breach(modifiers) = kind else { break }
             sheet.raise(.layer, to: layer)
             if after.stats.cuts == 0 { sheet.raise(.cleanLayer, to: layer) }

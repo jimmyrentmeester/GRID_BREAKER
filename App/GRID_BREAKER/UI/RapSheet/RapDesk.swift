@@ -19,7 +19,11 @@ final class RapDesk {
 
     var sheet: RapSheet { store?.rapSheet ?? RapSheet() }
 
-    func open(_ store: GameStore) { self.store = store }
+    /// What the save already earned is old news: it waits on the sheet, marked as new, without a banner.
+    func open(_ store: GameStore) {
+        self.store = store
+        _ = store.updateSheet()
+    }
 
     // MARK: Runs
 
@@ -53,16 +57,11 @@ final class RapDesk {
         GameCenterService.shared.mirror(sheet)
     }
 
-    /// What Game Center had before this sheet existed. Only the first time.
+    /// What Game Center had before this sheet existed. Only the first time. After a reinstall this arrives
+    /// right behind the tutorial, so it goes on the sheet without a banner and is not marked as new.
     func adopt(_ ids: Set<String>) {
         guard !sheet.imported else { return }
-        var old: [Charge] = []
-        let more = store?.updateSheet { sheet in
-            sheet.imported = true
-            old = Charge.all.filter { ids.contains($0.gameCenterID) && !sheet.isFiled($0) }
-            for charge in old { sheet.file(charge, on: Date()) }
-        } ?? []
-        take(old + more)
+        take(store?.updateSheet { $0.adopt(ids, on: Date()) } ?? [])
     }
 
     func markRead() { _ = store?.updateSheet { $0.unread = [] } }

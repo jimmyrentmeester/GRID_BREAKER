@@ -165,6 +165,7 @@ struct RootView: View {
                              let earned = store.recordSession(score: score, on: Date())
                              let desk = RapDesk.shared
                              desk.note(.fevers, run.feversTriggered)
+                             if run.feversTriggered >= Tally.classicRush { desk.note(.feverRush) }
                              desk.note(.classicStreak, run.bestCleanStreak)
                              desk.note(.classicScore, score)
                              return SessionOutcome(creditsEarned: earned, isHighScore: isHigh, charges: desk.close())
@@ -298,7 +299,6 @@ struct RootView: View {
             }
             // The rap sheet first: a threat level can bring a look too.
             RapDesk.shared.open(store)
-            RapDesk.shared.review()
             GameCenterService.shared.menuVisible = (screen == .menu)
             if store.arrival == .regular { startGameCenter() }
             // Prestige cosmetics: grant anything already earned (retroactive sweep).

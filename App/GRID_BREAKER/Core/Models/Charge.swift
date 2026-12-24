@@ -9,11 +9,11 @@ enum Tally: String, CaseIterable, Sendable {
     // BREACH runs. `layer` is also raised from the save.
     case layer, cleanLayer, handicapLayer, strippedLayer
     // Runs: BREACH, the daily and Protocol.
-    case cores, fevers, clutchesInRun, cutsInRun, lastSecond
+    case cores, fevers, feverRush, clutchesInRun, cutsInRun, lastSecond
     // Any line, anywhere.
     case links, line, loops, clutches, showOff, saves
     // BREACH and the daily: cores without a job attached.
-    case oneLine, burned, bigGrid
+    case oneLine, burned
     // The campaign.
     case jobs, argus, hydra, midas, zero, alerts, stars
     // The other modes.
@@ -21,9 +21,10 @@ enum Tally: String, CaseIterable, Sendable {
     // The gear.
     case maxedTracks, looks
     // Classic.
-    case classicScore, classicStreak, powerUps
+    case classicScore, classicStreak, powerUps, bigGrid
 
-    var isTotal: Bool { self == .links || self == .cores }
+    /// Fevers in one run that make a `feverRush`. In Classic the number of v1.3, elsewhere they come much faster.
+    static let classicRush = 3, breachRush = 12
 
     static func boss(_ corp: Corp) -> Tally {
         switch corp {
@@ -82,44 +83,44 @@ struct Charge: Identifiable, Sendable, Equatable {
     /// Within a chapter from easy to hard. The ids of v1.3 (firstfever, feverloop, streak25, failsafe, toolbelt,
     /// grid4x4, score100, score250, score500, core1, core5, core10, maxtrack) are live in Game Center:
     /// they can never change, and must keep meaning what they meant.
+    /// The goals are paced: a first run should bring two or three, and later runs one at a time.
+    /// `node scripts/breach/charges-pace.mjs` shows it. Look there before making anything easier.
     static let all: [Charge] = [
         Charge(id: "breach1", chapter: .depth, severity: .petty, title: "Breaking and entering",
                text: "Break your first core.", tally: .cores, goal: 1),
-        Charge(id: "layer5", chapter: .depth, severity: .petty, title: "Trespassing",
-               text: "Reach layer 5 in Breach.", tally: .layer, goal: 5),
-        Charge(id: "grid4x4", chapter: .depth, severity: .petty, title: "Land grab",
-               text: "Make the grid grow: layer 6 in Breach, 4×4 in Classic.", tally: .bigGrid, goal: 1),
-        Charge(id: "layer8", chapter: .depth, severity: .serious, title: "Deep cover",
-               text: "Reach layer 8 in Breach.", tally: .layer, goal: 8),
-        Charge(id: "clean5", chapter: .depth, severity: .serious, title: "No fingerprints",
-               text: "Reach layer 5 in Breach without a single cut.", tally: .cleanLayer, goal: 5),
+        Charge(id: "layer6", chapter: .depth, severity: .petty, title: "Trespassing",
+               text: "Reach layer 6 in Breach.", tally: .layer, goal: 6),
+        Charge(id: "layer12", chapter: .depth, severity: .serious, title: "Deep cover",
+               text: "Reach layer 12 in Breach.", tally: .layer, goal: 12),
         Charge(id: "handicap5", chapter: .depth, severity: .serious, title: "Reckless conduct",
                text: "Reach layer 5 in Breach with a modifier on.", tally: .handicapLayer, goal: 5),
-        Charge(id: "layer12", chapter: .depth, severity: .federal, title: "Below the radar",
-               text: "Reach layer 12 in Breach.", tally: .layer, goal: 12),
+        Charge(id: "clean10", chapter: .depth, severity: .serious, title: "No fingerprints",
+               text: "Reach layer 10 in Breach without a single cut.", tally: .cleanLayer, goal: 10),
+        Charge(id: "layer15", chapter: .depth, severity: .federal, title: "Below the radar",
+               text: "Reach layer 15 in Breach.", tally: .layer, goal: 15),
         Charge(id: "stripped5", chapter: .depth, severity: .federal, title: "Nothing to lose",
                text: "Reach layer 5 in Breach with all four modifiers on.", tally: .strippedLayer, goal: 5),
-        Charge(id: "layer15", chapter: .depth, severity: .federal, title: "Rock bottom",
-               text: "Reach layer 15 in Breach.", tally: .layer, goal: 15),
+        Charge(id: "layer18", chapter: .depth, severity: .federal, title: "Rock bottom",
+               text: "Reach layer 18 in Breach.", tally: .layer, goal: 18),
 
         Charge(id: "firstfever", chapter: .line, severity: .petty, title: "Disturbing the peace",
                text: "Start a Fever.", tally: .fevers, goal: 1),
-        Charge(id: "loop1", chapter: .line, severity: .petty, title: "Loophole",
-               text: "Close a loop by ending your line where it began.", tally: .loops, goal: 1),
-        Charge(id: "clutch1", chapter: .line, severity: .petty, title: "Narrow escape",
-               text: "Let go just before a trace cuts your line.", tally: .clutches, goal: 1),
         Charge(id: "failsafe", chapter: .line, severity: .petty, title: "Plausible deniability",
                text: "Let a ghost charge or a shield take the blame for a mistake.", tally: .saves, goal: 1),
+        Charge(id: "clutch25", chapter: .line, severity: .petty, title: "Narrow escape",
+               text: "Let go just before a trace cuts your line, 25 times.", tally: .clutches, goal: 25),
+        Charge(id: "loop50", chapter: .line, severity: .petty, title: "Loophole",
+               text: "Close 50 loops by ending your line where it began.", tally: .loops, goal: 50),
         Charge(id: "feverloop", chapter: .line, severity: .petty, title: "Fever dream",
-               text: "Start 3 Fevers in one run.", tally: .fevers, goal: 3),
+               text: "Start 3 Fevers in one Classic run, or 12 in any other run.", tally: .feverRush, goal: 1),
         Charge(id: "line8", chapter: .line, severity: .serious, title: "Daisy chain",
                text: "Set off a line of 8.", tally: .line, goal: 8),
         Charge(id: "oneline", chapter: .line, severity: .serious, title: "One clean hit",
                text: "Break a core with a single line.", tally: .oneLine, goal: 1),
-        Charge(id: "clutch5", chapter: .line, severity: .serious, title: "Escape artist",
-               text: "Get away with 5 clutches in one run.", tally: .clutchesInRun, goal: 5),
-        Charge(id: "burn4", chapter: .line, severity: .serious, title: "Arson",
-               text: "Burn 4 firewalls with one line in Breach or the daily hack.", tally: .burned, goal: 4),
+        Charge(id: "clutch10", chapter: .line, severity: .serious, title: "Escape artist",
+               text: "Get away with 10 clutches in one run.", tally: .clutchesInRun, goal: 10),
+        Charge(id: "burn6", chapter: .line, severity: .serious, title: "Arson",
+               text: "Burn 6 firewalls with one line in Breach or the daily hack.", tally: .burned, goal: 6),
         Charge(id: "line10", chapter: .line, severity: .serious, title: "Chain reaction",
                text: "Set off a line of 10.", tally: .line, goal: 10),
         Charge(id: "line12", chapter: .line, severity: .federal, title: "Conspiracy",
@@ -157,8 +158,8 @@ struct Charge: Identifiable, Sendable, Equatable {
         Charge(id: "contract12", chapter: .jobs, severity: .federal, title: "Organized crime",
                text: "Finish 12 jobs in one Protocol run.", tally: .contracts, goal: 12),
 
-        Charge(id: "links1k", chapter: .gear, severity: .petty, title: "Identity theft",
-               text: "Link \(1_000.formatted()) daemons.", tally: .links, goal: 1_000),
+        Charge(id: "links3k", chapter: .gear, severity: .petty, title: "Identity theft",
+               text: "Link \(3_000.formatted()) daemons.", tally: .links, goal: 3_000),
         Charge(id: "maxtrack", chapter: .gear, severity: .serious, title: "Illegal upgrade",
                text: "Finish a Cyberdeck upgrade.", tally: .maxedTracks, goal: 1),
         Charge(id: "looks", chapter: .gear, severity: .serious, title: "Master of disguise",
@@ -167,13 +168,15 @@ struct Charge: Identifiable, Sendable, Equatable {
                text: "Break 100 cores.", tally: .cores, goal: 100),
         Charge(id: "maxall", chapter: .gear, severity: .federal, title: "Armed and dangerous",
                text: "Finish every Cyberdeck upgrade.", tally: .maxedTracks, goal: CyberdeckUpgrade.allCases.count),
-        Charge(id: "links10k", chapter: .gear, severity: .federal, title: "Grand larceny",
-               text: "Link \(10_000.formatted()) daemons.", tally: .links, goal: 10_000),
+        Charge(id: "links25k", chapter: .gear, severity: .federal, title: "Grand larceny",
+               text: "Link \(25_000.formatted()) daemons.", tally: .links, goal: 25_000),
 
         Charge(id: "score100", chapter: .classic, severity: .petty, title: "Juvenile record",
                text: "Score 100 in Classic.", tally: .classicScore, goal: 100),
         Charge(id: "toolbelt", chapter: .classic, severity: .petty, title: "Possession of tools",
                text: "Grab a power-up in Classic.", tally: .powerUps, goal: 1),
+        Charge(id: "grid4x4", chapter: .classic, severity: .petty, title: "Land grab",
+               text: "Make the grid grow to 4×4 in Classic.", tally: .bigGrid, goal: 1),
         Charge(id: "streak25", chapter: .classic, severity: .petty, title: "Steady hands",
                text: "Make 25 clean hits in a row in Classic.", tally: .classicStreak, goal: 25),
         Charge(id: "score250", chapter: .classic, severity: .petty, title: "Old habits",
@@ -255,6 +258,12 @@ struct RapSheet: Codable, Sendable, Equatable {
         unread.insert(charge.id)
     }
 
+    /// Takes over what Game Center remembers from an older version or another device. Old news, so not unread.
+    mutating func adopt(_ ids: Set<String>, on date: Date) {
+        imported = true
+        for charge in Charge.all where ids.contains(charge.gameCenterID) && !isFiled(charge) { filed[charge.id] = date }
+    }
+
     /// Takes over what another copy of this sheet has learned since.
     mutating func merge(_ other: RapSheet) {
         tally.merge(other.tally, uniquingKeysWith: max)
@@ -294,7 +303,6 @@ extension RapSheet {
         raise(.layer, to: save.breachBestLayer)
         // Older saves kept no count: whoever got to layer n broke at least the cores above it.
         raise(.cores, to: save.breachBestLayer - 1)
-        if save.breachBestLayer >= BreachConfig().gridGrowLayer { raise(.bigGrid, to: 1) }
         raise(.jobs, to: max(save.campaignProgress, save.takedown.finished))
         for corp in Corp.allCases where save.takedown.isDone(corp.boss) { raise(.boss(corp), to: 1) }
         raise(.alerts, to: save.takedown.fullAlert.count)
