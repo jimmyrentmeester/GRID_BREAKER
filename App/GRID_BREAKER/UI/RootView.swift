@@ -471,7 +471,8 @@ private struct MenuTile: View {
             }
             .padding(.leading, 12).padding(.trailing, 8).padding(.vertical, 10)
             .neonPanel(color, lit: next != nil)
-            .overlay(alignment: .topTrailing) { if next != nil { NextTag(tint: color) } }
+            // Rides on the top edge, above the text: beside it there is no room on an iPhone SE.
+            .overlay(alignment: .topTrailing) { if next != nil { NextTag(tint: color).offset(x: -10, y: -9) } }
             .contentShape(Rectangle())
         }
         .buttonStyle(TerminalButtonStyle())
