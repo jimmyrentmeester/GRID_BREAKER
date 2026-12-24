@@ -257,7 +257,7 @@ for name in ("Daily hack", "Protocol"):
     go = wait("Jack in", 8)
     if go is None:
         # Where the button stands on every phone: above Back.
-        go = width // 2, int(height - 175 * dots)
+        go = width // 2, int(height - 140 * dots)
     shell(f"input tap {go[0]} {go[1]}")
     time.sleep(4)
     for i in range(4):
