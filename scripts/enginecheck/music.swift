@@ -147,5 +147,23 @@ timed.set(score: score, volume: 0, slow: 0)
 for i in 400..<500 { timed.render(512, left, right, at: 100 + Double(i * 512) / 44_100) }
 check(timed.clock()?.1.beat == 0, "no music, no pulse")
 
+// MARK: Sound that stops without a word
+
+var watch = SilenceWatch()
+var asked = false
+for i in 500..<540 {                                // the music is off, the engine runs
+    timed.render(512, left, right, at: 100 + Double(i * 512) / 44_100)
+    asked = asked || watch.mustRestart(heartbeat: timed.heartbeat)
+}
+check(!asked, "silent music is not a dead engine")
+var tries: [Int] = []
+for look in 1...60 where watch.mustRestart(heartbeat: timed.heartbeat) { tries.append(look) }
+check(tries == [1, 3, 6, 11, 20, 37, 54], "a dead engine is started at once, then less and less often")
+timed.render(512, left, right, at: 200)
+check(!watch.mustRestart(heartbeat: timed.heartbeat) && watch.mustRestart(heartbeat: timed.heartbeat), "after a recovery it is quick again")
+let fresh = LoopMixer()
+var early = SilenceWatch()
+check(!early.mustRestart(heartbeat: fresh.heartbeat) && early.mustRestart(heartbeat: fresh.heartbeat), "an engine that never started counts as dead")
+
 print(failures == 0 ? "music: all good" : "music: \(failures) failed")
 exit(failures == 0 ? 0 : 1)

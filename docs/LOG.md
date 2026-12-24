@@ -3,7 +3,7 @@
 Append-only record of completed runs (newest first). This file — not commit
 prefixes — is the sole record of what's done.
 
-## Run #139 — The rap sheet fills at a slower pace (2026-12-23)
+## Run #140 — The rap sheet fills at a slower pace (2026-12-23)
 Maintainer, on build 39: straight from the tutorial a whole lot of achievements unlocked very quickly.
 - **Measured** with bots as new players (`scripts/breach/charges-pace.mjs`): the first run of BREACH brought 6 to 11 charges.
   Now 3 for a casual player, 4 for a good one and 5 for a very good one, then about one per run.
@@ -15,6 +15,18 @@ Maintainer, on build 39: straight from the tutorial a whole lot of achievements 
   reinstall Game Center's list used to arrive in one go, right behind the tutorial.
 - Eleven pictures got a new name with their goal; Land grab has a new one. `achievements.json` changed; still 49, 875 points.
 - Charges earned on a test build under a goal that changed are open again.
+
+## Run #139 — Sound comes back after a locked screen (2026-12-24)
+Maintainer on build 39: after pausing the game and locking the screen, the sound was gone.
+- **Two holes in `AudioEngine`**: on return it believed `engine.isRunning`, which can be true for an engine that makes no sound, and
+  a start that failed was never tried again. Both leave the game silent until the next visit to the background.
+- **The engine now stops by itself** when the app goes to the background, and starts clean on return.
+- **A watch** (`SilenceWatch`): twice a second, while the game is on screen, it looks whether the mixer is still being asked for
+  samples. If not: stop, reopen the session, start again, with longer pauses between attempts.
+- **Checked** on the Mac: all 19 engine checks, Debug and Release builds without warnings. In an iOS 27.3 simulator, muted: after
+  another app the engine runs again within a quarter of a second; an engine paused or stopped mid-game comes back within
+  1.2 s (the old code stayed silent); two failed starts in a row are survived. Starting again holds the main thread for about 0.2 s, on return only.
+- Not reproduced: the locked iPhone itself, so which hole it was is unknown. Not handled: a reset of the media services of iOS.
 
 ## Run #138 — Android: the whole of 2.0 as an app for friends (2026-12-23)
 Maintainer: make an APK that friends with an Android phone can play, do all that it needs and test it well.
