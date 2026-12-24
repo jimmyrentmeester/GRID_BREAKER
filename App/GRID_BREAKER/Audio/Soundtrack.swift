@@ -64,6 +64,9 @@ final class Soundtrack {
 
     func duck(to depth: Double, release: Double) { mixer.duck(to: depth, release: release) }
 
+    /// Changes for as long as the engine asks for samples, also while the music is silent.
+    var heartbeat: Double { mixer.heartbeat }
+
     /// How hard the music hits at this moment, 0...1: the drums, or the bare tempo while only the
     /// bass plays. Zero when nothing sounds. `time` is host time in seconds.
     func beat(at time: Double) -> Double {
