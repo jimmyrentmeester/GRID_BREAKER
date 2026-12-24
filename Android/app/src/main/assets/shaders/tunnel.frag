@@ -47,7 +47,7 @@ void main() {
     // The light at the end.
     float r0 = length((px - uCore.xy) / uCore.z);
     col += mix(uCoreTint.rgb, mix(uWallTint.rgb, uCC.rgb, fever), .35)
-         * (.07 * exp(-r0 * 1.2) + .10 * exp(-r0 * r0 * 1.1)) * (1. + warp * 1.5);
+         * (.07 * exp(-r0 * 1.2) + .10 * exp(-r0 * r0 * 1.1)) * (1. + warp * 1.5) * uCoreTint.w;
     col *= 1. + warp * 1.3;
 
     // Slow motion drains the world of colour and lets rings of light hang in the air.

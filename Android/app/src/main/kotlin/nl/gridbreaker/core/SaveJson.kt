@@ -14,7 +14,8 @@ fun SaveData.toJson(): String = JSONObject()
         .put("shieldLevel", cyberdeck.shieldLevel)
         .put("feverLevel", cyberdeck.feverLevel)
         .put("salvageLevel", cyberdeck.salvageLevel)
-        .put("credits", cyberdeck.credits))
+        .put("credits", cyberdeck.credits)
+        .put("start", cyberdeck.start?.name))
     .put("highScores", JSONArray(highScores.map { JSONObject().put("score", it.score).put("date", it.date) }))
     .put("soundEnabled", soundEnabled)
     .put("hapticsEnabled", hapticsEnabled)
@@ -35,11 +36,23 @@ fun SaveData.toJson(): String = JSONObject()
     .put("equippedTrailID", equippedTrailID)
     .put("ownedGlyphIDs", JSONArray(ownedGlyphIDs))
     .put("equippedGlyphID", equippedGlyphID)
+    .put("ownedCoreIDs", JSONArray(ownedCoreIDs))
+    .put("equippedCoreID", equippedCoreID)
     .put("enabledModifierIDs", JSONArray(enabledModifierIDs))
     .put("breachBestScore", breachBestScore)
     .put("breachBestLayer", breachBestLayer)
+    .put("protocolBestScore", protocolBestScore)
+    .put("protocolBestLayer", protocolBestLayer)
     .put("breachSeenKinds", JSONArray(breachSeenKinds))
+    .put("greeted", greeted)
+    .put("rapSheet", rapSheet.toJson())
     .toString()
+
+private fun RapSheet.toJson(): JSONObject = JSONObject()
+    .put("tally", JSONObject(tally.toMap()))
+    .put("filed", JSONObject(filed.toMap()))
+    .put("unread", JSONArray(unread))
+    .put("rules", JSONArray(rules))
 
 private fun TakedownSave.toJson(): JSONObject = JSONObject()
     .put("stars", JSONArray(stars))
@@ -61,6 +74,7 @@ fun readSave(text: String): SaveData? {
             cyberdeck.feverLevel = it.optInt("feverLevel")
             cyberdeck.salvageLevel = it.optInt("salvageLevel")
             cyberdeck.credits = it.optInt("credits")
+            cyberdeck.start = CyberdeckUpgrade.entries.firstOrNull { up -> up.name == it.optString("start") }
         }
         highScores = json.items("highScores") { list, i ->
             list.getJSONObject(i).let { HighScoreEntry(it.getInt("score"), it.optLong("date")) }
@@ -84,10 +98,16 @@ fun readSave(text: String): SaveData? {
         equippedTrailID = json.optString("equippedTrailID", equippedTrailID)
         ownedGlyphIDs = json.owned("ownedGlyphIDs", ownedGlyphIDs)
         equippedGlyphID = json.optString("equippedGlyphID", equippedGlyphID)
+        ownedCoreIDs = json.owned("ownedCoreIDs", ownedCoreIDs)
+        equippedCoreID = json.optString("equippedCoreID", equippedCoreID)
         enabledModifierIDs = json.strings("enabledModifierIDs") ?: enabledModifierIDs
         breachBestScore = json.optInt("breachBestScore")
         breachBestLayer = json.optInt("breachBestLayer")
         breachSeenKinds = json.items("breachSeenKinds", JSONArray::getInt) ?: breachSeenKinds
+        protocolBestScore = json.optInt("protocolBestScore")
+        protocolBestLayer = json.optInt("protocolBestLayer")
+        greeted = json.optInt("greeted")
+        json.optJSONObject("rapSheet")?.let { rapSheet = readRapSheet(it) }
     }
 }
 
@@ -104,6 +124,13 @@ private fun readTakedown(json: JSONObject) = TakedownSave().apply {
     weapon = StolenWeapon.entries.firstOrNull { it.name == json.optString("weapon") }
     taught = json.strings("taught")?.toMutableSet() ?: taught
     attempts = json.optInt("attempts")
+}
+
+private fun readRapSheet(json: JSONObject) = RapSheet().apply {
+    json.optJSONObject("tally")?.let { all -> for (key in all.keys()) { tally[key] = all.optInt(key) } }
+    json.optJSONObject("filed")?.let { all -> for (id in all.keys()) { filed[id] = all.optLong(id) } }
+    unread = json.strings("unread")?.toMutableSet() ?: unread
+    rules = json.items("rules", JSONArray::getInt)?.toMutableSet() ?: rules
 }
 
 /// The readable elements of a list, or null when it is not there.

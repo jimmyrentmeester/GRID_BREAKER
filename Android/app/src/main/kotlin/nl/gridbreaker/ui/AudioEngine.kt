@@ -36,6 +36,8 @@ interface SoundOutput {
     fun play(sound: Sfx, variant: Int, pan: Double, volume: Double)
     fun duck(depth: Double, release: Double)
     fun music(score: MusicScore, volume: Double, slow: Double)
+    /// How hard the music hits, 0...1, this many seconds from now.
+    fun beat(ahead: Double): Double
 }
 
 /// Effects, and a soundtrack in layers that follows the game. The game and the menus just call
@@ -62,6 +64,10 @@ object AudioEngine {
             field = value
             if (score.sector !in value.tracks) { score = score.copy(sector = value.track()) }
         }
+
+    /// How hard the music hits right now (0…1), for the core on screen. A picture drawn now is
+    /// on the glass about a frame and a half later, so look that far ahead.
+    val beat: Double get() = output?.beat(0.02) ?: 0.0
 
     private val lastTake = IntArray(Sfx.entries.size) { -1 }
 

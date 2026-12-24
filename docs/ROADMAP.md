@@ -16,7 +16,7 @@ Release preparation (Run #136): texts, picture stage and landing page are ready;
 Before the release: create the leaderboards `nl.gridbreaker.lb.breach` (classic) and `nl.gridbreaker.lb.dailybreach` (recurring, daily) in App Store Connect.
 
 ## ⏳ Android for friends (2026-12-22)
-The whole of 2.0 as an APK (Run #138, D42, `docs/ANDROID.md`). Next: a first real phone, then what that turns up.
+The whole of 2.0 as an APK (Run #138, D42, `docs/ANDROID.md`), level with the iPhone since Run #141. Next: a first real phone, then what that turns up.
 Later ideas: Google Play, online scores.
 
 ## ⏳ v1.3.3 — ASO-ronde (2026-10-04)

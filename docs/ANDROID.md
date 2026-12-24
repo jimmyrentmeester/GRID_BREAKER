@@ -12,14 +12,14 @@ The whole of version 2.0 as a native Kotlin app (Android 8 and up), for friends.
 | `desk` | runs all but `platform` on any computer | |
 | `phonetest` | plays the installed app through adb | |
 
-Sounds, music and `takedown_demos.json` are taken from `App/GRID_BREAKER` during the build.
+Sounds, music, their beats, the badges of the rap sheet and `takedown_demos.json` are taken from `App/GRID_BREAKER` during the build.
 
 ## Checking
 - `cd Android/desk && gradle run --args="check <repository>"`: replays the recorded games of `scripts/breach`, the campaign
-  examples and the tutorial. Run it after every change to the rules, on either side.
+  examples, daily and Protocol games, and the tutorial. Run it after every change to the rules, on either side.
 - `--args="shots <repository> <folder> [prefix]"`: draws every screen, without the stage behind it.
 - `--args="listen <folder>"`: measures the mixer. The folder holds the music as raw 16-bit stereo, made with ffmpeg.
-- `.github/workflows/android.yml` runs `check`, builds the APK, and has `phonetest/play.py` play it on four emulators.
+- `.github/workflows/android.yml` runs `check`, builds the APK, and has `phonetest/play.py` play it on five emulators.
 
 ## Building and signing
 `cd Android && gradle :app:assembleRelease` gives an unsigned APK. Raise `versionCode` for every copy that goes out.

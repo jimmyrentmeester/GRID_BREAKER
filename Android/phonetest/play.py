@@ -13,6 +13,7 @@ APP = "nl.gridbreaker.app"
 apk, out = sys.argv[1], Path(sys.argv[2])
 out.mkdir(parents=True, exist_ok=True)
 failed = []
+diary = out / "log.txt"
 
 
 def adb(*args, raw=False, timeout=90):
@@ -26,6 +27,8 @@ def adb(*args, raw=False, timeout=90):
 def give_up(why):
     """What the phone still has to say is worth more than a stack trace of this script."""
     print("FAIL", why)
+    if diary.exists():          # kept on this side, so it survives a phone that is gone
+        print(diary.read_text(errors="replace")[-6000:])
     for command in ("logcat -d -b crash", "logcat -d -t 400"):
         try:
             print(subprocess.run(["adb", "shell", command], capture_output=True, timeout=40).stdout.decode(errors="replace")[-9000:])
@@ -121,6 +124,7 @@ print("phone:", shell("getprop ro.product.model").strip(), "Android", shell("get
 installed = adb("install", "-r", apk, timeout=300)
 if not check("installs", "Success" in installed, installed.strip()[-200:]):
     sys.exit(1)
+subprocess.Popen(["adb", "logcat", "GridStage:V", "AndroidRuntime:E", "DEBUG:V", "libc:F", "*:S"], stdout=diary.open("wb"))
 shell("logcat -c; settings put secure immersive_mode_confirmations confirmed")
 # An emulator draws without a graphics chip. Half as sharp, with everything the same size, is
 # still slower than any real phone, but no longer a slide show.
@@ -133,6 +137,13 @@ width, height = map(int, re.findall(r"(\d+)x(\d+)", shell("wm size"))[-1])
 
 launch()
 shoot("boot")
+# Who never played starts in the lesson, not at the menu.
+check("a new player gets the lesson", wait("Skip", 60) is not None)
+time.sleep(2)
+shoot("lesson")
+shell("input keyevent BACK")
+time.sleep(1)
+tap("Quit")
 check("the title comes up", wait("Jack in", 60) is not None)
 time.sleep(4)
 shoot("title")
@@ -206,7 +217,15 @@ for _ in range(3):
         break
     shell("input keyevent BACK")
 
-for name in ("Endless", "Cyberdeck", "Cosmetics", "Codex", "Settings", "Top runs"):
+def leave():
+    """Out of a run, whether it still goes on or is over already."""
+    shell("input keyevent BACK")
+    time.sleep(1)
+    tap("Quit" if wait("Quit", 6) else "Menu")
+    check("back at the title", wait("Cyberdeck", 15) is not None)
+
+
+for name in ("Modifiers", "Cyberdeck", "Codex", "Settings", "Top runs", "Rap sheet"):
     tap(name)
     check(f"{name} opens", wait("Back", 15) is not None)
     shoot(name.lower().replace(" ", "-"))
@@ -214,12 +233,51 @@ for name in ("Endless", "Cyberdeck", "Cosmetics", "Codex", "Settings", "Top runs
     time.sleep(1)
     check(f"back from {name}", wait("Cyberdeck", 10) is not None)
 
-tap("Daily hack")
+
+def still(name):
+    """A screen that never stands still, so Android may refuse to read it: judge the picture."""
+    time.sleep(5)
+    colours = len(set(shoot(name).getdata()))
+    check(f"{name} shows something", alive() and colours > 200, f"{colours} colours")
+
+
+# The Loadout plays by itself; every shelf is opened by where it is.
+tap("Loadout")
+still("loadout")
+dots = int(re.findall(r"\d+", shell("wm density"))[-1]) / 160
+shelves = [w for w in words() if w[0].startswith(("Daemons", "Core", "Colours"))]
+for label, x, y in shelves:
+    shell(f"input tap {x} {y}")
+    still("loadout-" + label.split()[0].lower())
+print("     shelves read:", len(shelves))
+shell("input keyevent BACK")
+time.sleep(1)
+check("back from Loadout", wait("Cyberdeck", 10) is not None)
+
+# The daily and Protocol, each from its page into a run.
+for name in ("Daily hack", "Protocol"):
+    tap(name)
+    still(name.lower().replace(" ", "-"))
+    go = wait("Jack in", 8)
+    if go is None:
+        # Where the button stands on every phone: above Back.
+        go = width // 2, int(height - 140 * dots)
+    shell(f"input tap {go[0]} {go[1]}")
+    time.sleep(4)
+    for i in range(4):
+        y = top + (bottom - top) * i / 3
+        shell(f"input swipe {int(left)} {int(y)} {int(right)} {int(y)} 350")
+    still(name.lower().replace(" ", "-") + "-run")
+    leave()
+
+tap("Classic")
+check("Classic is explained first", wait("The original game", 15) is not None)
+shoot("classic-intro")
+tap("Jack in")
 time.sleep(5)
-shoot("daily")
 for i in range(12):
     shell(f"input tap {int(width * (.2 + .3 * (i % 3)))} {int(height * (.6 + .13 * (i // 3 % 3)))}")
-shoot("daily-tapped")
+shoot("classic")
 check("still running after the tap mode", alive())
 
 # Stopped by force: the save has to be there, and nothing of it damaged.

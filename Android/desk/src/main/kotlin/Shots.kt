@@ -7,6 +7,8 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -18,15 +20,20 @@ import androidx.compose.ui.unit.Density
 import nl.gridbreaker.core.*
 import nl.gridbreaker.ui.*
 import org.jetbrains.skia.EncodedImageFormat
+import org.jetbrains.skia.Image
 import java.io.File
 
 /// A phone without a phone: the screens are really there and can be touched, only the stage is
 /// left open. For every picture the numbers of the stage are written beside it, for a browser to draw.
-private class PaperPhone : Platform {
+private class PaperPhone(private val repo: String) : Platform {
     class Shown(val frame: StageFrame, val x: Float, val y: Float, val w: Float, val h: Float)
     val stages = mutableMapOf<Any, Shown>()
     override val version = "v2.0 (1)"
     override fun share(text: String) = println(text)
+    override fun picture(path: String): ImageBitmap? {
+        val file = File(repo, "App/GRID_BREAKER/Assets.xcassets/Charges/${path.substringAfterLast('/').removeSuffix(".jpg")}.imageset/art.jpg")
+        return if (file.exists()) Image.makeFromEncoded(file.readBytes()).toComposeImageBitmap() else null
+    }
     var back: (() -> Unit)? = null
 
     @Composable
@@ -68,9 +75,9 @@ class Memory(vararg start: Pair<String, String>) : GameStore.Disk {
 }
 
 @OptIn(ExperimentalComposeUiApi::class)
-private class Shoot(val out: File, val name: String, val width: Int, val height: Int, val density: Float, store: GameStore, first: Screen,
+private class Shoot(repo: String, val out: File, val name: String, val width: Int, val height: Int, val density: Float, store: GameStore, first: Screen,
     boot: Boolean = false, top: Float = 47f, bottom: Float = 34f) {
-    private val phone = PaperPhone()
+    private val phone = PaperPhone(repo)
     private var now = 1L
     private val scene = ImageComposeScene((width * density).toInt(), (height * density).toInt(), Density(density)) {
         Root(store, phone, false, true, Safe(top * density, bottom * density), first, boot)
@@ -119,6 +126,7 @@ fun playedStore(): GameStore = GameStore(Memory()).apply {
     for (id in 1..4) { recordJob(JobResult(TakedownJob.job(id)!!, false, true, if (id == 2) 1 else 0, 20.0, 1.0)) }
     recordJob(JobResult(TakedownJob.job(5)!!, false, true, 0, 20.0, 1.0))
     keepLoot(BreachExploit.entries[0], Corp.halcyon)
+    updateSheet()
 }
 
 fun takeShots(repo: String, folder: String, only: String?) {
@@ -130,7 +138,7 @@ fun takeShots(repo: String, folder: String, only: String?) {
     val out = File(folder).apply { mkdirs() }
     fun shoot(name: String, first: Screen, store: GameStore = playedStore(), w: Int = 390, h: Int = 844, boot: Boolean = false, script: Shoot.() -> Unit) {
         if (only != null && !name.startsWith(only)) { return }
-        val s = Shoot(out, name, w, h, 2f, store, first, boot)
+        val s = Shoot(repo, out, name, w, h, 2f, store, first, boot)
         try { s.script() } finally { s.end() }
     }
     fun Shoot.settled() {
@@ -146,28 +154,51 @@ fun takeShots(repo: String, folder: String, only: String?) {
         pass(0.4)
         shot()
     }
-    for (screen in listOf(Screen.cyberdeck, Screen.cosmetics, Screen.scores, Screen.codex, Screen.settings, Screen.endlessSetup, Screen.campaign, Screen.tutorial)) {
+    // The very first start: straight into the lesson, and from there to the menu with a next step.
+    for ((name, w, h) in listOf(Triple("newcomer", 390, 844), Triple("small-newcomer", 360, 640))) {
+        shoot(name, Screen.menu, GameStore(Memory()).apply { begin() }, w, h, true) {
+            pass(6.0)
+            shot()
+            pass(90.0, 0.1)
+            shot("later")
+            back()
+            shot("pause")
+        }
+    }
+    val pages = Screen.entries - setOf(Screen.menu, Screen.breach, Screen.classic, Screen.daily, Screen.protocol)
+    for (screen in pages) {
         shoot("$screen", screen) { settled() }
+        shoot("small-$screen", screen, w = 360, h = 640) { settled() }
+        shoot("tablet-$screen", screen, w = 800, h = 1280) { settled() }
     }
-    shoot("small-cosmetics", Screen.cosmetics, w = 360, h = 640) { settled() }
-    shoot("small-campaign", Screen.campaign, w = 360, h = 640) {
-        settled()
-        tap(180, 280)
-        pass(0.5)
-        shot("corp")
-        tap(180, 370)
-        pass(2.0)
-        shot("briefing")
+    for (screen in listOf(Screen.cyberdeck, Screen.scores, Screen.codex, Screen.rapSheet, Screen.loadout)) {
+        shoot("long-$screen", screen, w = 390, h = 3000) { settled() }
     }
-    shoot("shops", Screen.cosmetics) {
+    shoot("charge", Screen.rapSheet) {
+        pass(0.3)
+        Thread.sleep(600)       // the page itself waits by the real clock
+        pass(1.5)
+        shot("counted")
+        tap(150, 335)
+        pass(0.6)
+        shot()
+    }
+    // Everything bought: the choice of a start exploit.
+    shoot("maxed", Screen.cyberdeck, playedStore().apply {
+        for (upgrade in CyberdeckUpgrade.entries) { repeat(upgrade.maxLevel) { purchase(upgrade) } }
+        startRuns(CyberdeckUpgrade.ram)
+    }, h = 1100) { settled() }
+    shoot("looks", Screen.loadout) {
         pass(0.8)
-        tap(200, 145)
-        shot("trails")
-        tap(320, 145)
-        shot("glyphs")
-        tap(70, 145)
-        tap(200, 300)
-        shot("palette")
+        // Every shelf, and the third look on it.
+        for ((i, x) in listOf(60, 150, 240, 330).withIndex()) {
+            tap(x, 513)
+            pass(1.5)
+            shot("$i")
+            tap(310, 600)
+            pass(4.0)
+            shot("$i-try")
+        }
     }
     shoot("breach", Screen.breach) {
         pass(3.0)
@@ -188,10 +219,23 @@ fun takeShots(repo: String, folder: String, only: String?) {
         back()
         shot("pause")
         back()
-        pass(45.0, 0.1)
+        pass(75.0, 0.1)
         shot("over")
     }
-    shoot("endless", Screen.endless) {
+    for ((name, w, h) in listOf(Triple("", 390, 844), Triple("small-", 360, 640), Triple("tablet-", 800, 1280))) {
+        for (mode in listOf(Screen.breach, Screen.daily, Screen.protocol)) {
+            shoot("${name}run-$mode", mode, w = w, h = h) {
+                pass(3.0)
+                shot()
+                back()
+                shot("pause")
+                back()
+                pass(75.0, 0.1)
+                shot("over")
+            }
+        }
+    }
+    shoot("classic", Screen.classic) {
         pass(0.4)
         shot("count")
         Thread.sleep(2600)
