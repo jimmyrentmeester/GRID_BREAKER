@@ -4,63 +4,59 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="canonical" href="https://jimmyrentmeester.nl/gridbreaker/support.html">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<title>GRID_BREAKER — Support</title>
-<style>
-  :root { --cyan:#33f2ff; --magenta:#ff33cc; --gold:#ffd24a; --bg:#05060c; --dim:#9aa3b2; }
-  * { box-sizing:border-box; }
-  body { margin:0; background:var(--bg); color:#e8ecf4; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; line-height:1.6;
-         background-image:linear-gradient(rgba(120,90,200,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(120,90,200,.06) 1px,transparent 1px); background-size:42px 42px; }
-  .wrap { max-width:720px; margin:0 auto; padding:48px 22px 80px; }
-  h1 { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-weight:800; letter-spacing:1px; color:var(--cyan); text-shadow:0 0 18px rgba(51,242,255,.45); margin:0 0 6px; font-size:28px; }
-  .tag { color:var(--magenta); font-family:ui-monospace,monospace; font-size:13px; margin-bottom:28px; }
-  h2 { color:#fff; font-size:18px; margin:30px 0 8px; }
-  p, li { color:#cdd4e0; }
-  a { color:var(--cyan); }
-  .q { color:var(--gold); font-weight:700; }
-  .card { background:rgba(255,255,255,.03); border:1px solid rgba(120,90,200,.3); border-radius:14px; padding:18px 20px; margin-top:18px; }
-  .foot { color:var(--dim); font-size:13px; margin-top:40px; }
-</style>
+<link rel="icon" href="assets/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="assets/touch-icon.png">
+<title>GRID_BREAKER: support</title>
+<meta name="theme-color" content="#05050d">
+<link rel="stylesheet" href="assets/site.css?v=2">
 </head>
 <body>
-  <div class="wrap">
-    <h1>GRID_BREAKER</h1>
-    <div class="tag">// support</div>
-
+<canvas id="tunnel" aria-hidden="true"></canvas>
+<main class="doc cyan" data-tunnel="cyan">
+    <a class="brand" href="./"><img src="assets/icon.png?v=2" alt="" width="48" height="48"><span>GRID_<b>BREAKER</b></span></a>
+    <h1>Support</h1>
     <p>A neon cyberpunk arcade game. Draw one line through the glowing daemons, steer
     around the firewalls, let go and break the core. Need a hand? Start here.</p>
 
-    <div class="card">
-      <h2>Contact</h2>
+    <div class="panel cyan"><div><h2>Contact</h2>
       <p>For any question, bug, or feedback, email
       <a href="mailto:madebyjire@icloud.com">madebyjire@icloud.com</a>. I read every
-      message.</p>
-    </div>
+      message.</p></div></div>
 
     <h2>Quick help</h2>
-    <p><span class="q">How do I play?</span> Press <strong>Jack in</strong>: the first run
+    <dl>
+      <dt>How do I play?</dt>
+      <dd>Press <strong>Jack in</strong>: the first run
     shows you the move. There is also a hands-on training under
-    <strong>Settings ▸ How to play</strong>, and the <strong>Codex</strong> explains every daemon and rule.</p>
-    <p><span class="q">What are Credits (CR) for?</span> Every run earns CR. Spend them in
+    <strong>Settings ▸ How to play</strong>, and the <strong>Codex</strong> explains every daemon and rule.</dd>
+      <dt>What are Credits (CR) for?</dt>
+      <dd>Every run earns CR. Spend them in
     the <strong>Cyberdeck</strong> on permanent upgrades and in the <strong>Loadout</strong>
-    on new looks.</p>
-    <p><span class="q">Coming from version 1.3?</span> You keep your Credits, upgrades, cosmetics and
-    scores. The campaign is new and starts empty, and Endless is now called <strong>Classic</strong>.</p>
-    <p><span class="q">Red shapes?</span> Those are firewalls. They cut your line, so draw around
-    them. In Classic: never tap them.</p>
-    <p><span class="q">Sound, haptics, motion?</span> Toggle sound/haptics and set music &amp;
-    effects volume in <strong>Settings</strong>. No music? The soundtrack stays silent while another app is playing. The game also respects iOS Reduce Motion.</p>
-    <p><span class="q">Reset my progress?</span> <strong>Settings ▸ Reset Progress</strong>
+    on new looks.</dd>
+      <dt>Coming from version 1.3?</dt>
+      <dd>You keep your Credits, upgrades, cosmetics and
+    scores. The campaign is new and starts empty, and Endless is now called <strong>Classic</strong>.</dd>
+      <dt>Red shapes?</dt>
+      <dd>Those are firewalls. They cut your line, so draw around
+    them. In Classic: never tap them.</dd>
+      <dt>Sound, haptics, motion?</dt>
+      <dd>Toggle sound/haptics and set music &amp;
+    effects volume in <strong>Settings</strong>. No music? The soundtrack stays silent while another app is playing. The game also respects iOS Reduce Motion.</dd>
+      <dt>Reset my progress?</dt>
+      <dd><strong>Settings ▸ Reset Progress</strong>
     (asks to confirm). This clears scores, credits, upgrades and cosmetics; preferences
-    are kept.</p>
-    <p><span class="q">Is my data private?</span> Yes. I collect nothing and there is no
+    are kept.</dd>
+      <dt>Is my data private?</dt>
+      <dd>Yes. I collect nothing and there is no
     GRID_BREAKER server. The only thing that ever leaves your device is your score, sent to
     Apple's Game Center, and only while you are signed in to it. See the
-    <a href="privacy.html">Privacy Policy</a>.</p>
-
-    <div class="foot"><a href="index.html">← GRID_BREAKER home</a> ·
-    <a href="/">Jimmy Rentmeester</a> · Support</div>
-  </div>
+    <a href="privacy.html">Privacy Policy</a>.</dd>
+    </dl>
+</main>
+<footer>
+  <a href="./">GRID_BREAKER</a><a href="support.html">Support</a><a href="privacy.html">Privacy</a><a href="/">Made by Jimmy Rentmeester</a>
+  <span>© 2026 Jimmy Rentmeester</span>
+</footer>
+<script src="assets/tunnel.js?v=2"></script>
 </body>
 </html>

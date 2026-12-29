@@ -3,6 +3,15 @@
 Append-only record of completed runs (newest first). This file — not commit
 prefixes — is the sole record of what's done.
 
+## Run #143 — The website in the look of 2.0 (2026-12-29)
+Maintainer, after 2.0 went live: the old logo and the look and feel of the website have to move to 2.0 too.
+- **Landing page, support and privacy** (`docs/site`): new design from the app's own parts. Slanted heavy mono, glass with cut
+  corners, the tunnel moving behind the page in the colour of the section you read. Fonts are in the folder, nothing loads from elsewhere.
+- **Tab icon**: the game's own icon instead of the site owner's.
+- **Home page of jimmyrentmeester.nl** (`docs/site-hub/update.py`): the entry still had the old logo, a 1.3 picture and 1.3 texts,
+  in English and Dutch. The script changes only that entry in a checkout of the hub repo.
+- Checked in Chromium from 360 to 1280 wide. Not checked: Safari, a real phone.
+
 ## Run #142 — The last store pictures and a new app preview (2026-12-24)
 - **Pictures**: every iPad run, boss and draft picture again with the larger words of #137, on iPhone the line, Fever and ARGUS.
 - **App preview** (`scripts/screenshots/preview.py`): a filmed run for iPhone (21.6 s) and iPad (23.3 s), without the stalls of the

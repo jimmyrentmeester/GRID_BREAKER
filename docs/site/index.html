@@ -4,123 +4,111 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="canonical" href="https://jimmyrentmeester.nl/gridbreaker/">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" href="assets/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="assets/touch-icon.png">
 <title>GRID_BREAKER: draw one line, break the core</title>
 <meta name="description" content="Draw one line through the daemons, let go and break the core. Breach runs, a campaign with four bosses and a daily with its own rule. No ads, nothing to buy.">
+<meta name="theme-color" content="#05050d">
 <!-- Open Graph / Twitter -->
 <meta property="og:type" content="website">
 <meta property="og:title" content="GRID_BREAKER: draw one line, break the core">
 <meta property="og:description" content="Draw one line through the daemons, let go and break the core. Breach runs, a campaign with four bosses and a daily with its own rule. No ads, nothing to buy.">
-<meta property="og:image" content="https://jimmyrentmeester.nl/gridbreaker/assets/og.png">
+<meta property="og:image" content="https://jimmyrentmeester.nl/gridbreaker/assets/og.png?v=2">
 <meta property="og:url" content="https://jimmyrentmeester.nl/gridbreaker/">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="GRID_BREAKER: draw one line, break the core">
 <meta name="twitter:description" content="Draw one line through the daemons, let go and break the core. Breach runs, a campaign with four bosses and a daily with its own rule. No ads, nothing to buy.">
-<meta name="twitter:image" content="https://jimmyrentmeester.nl/gridbreaker/assets/og.png">
-<style>
-  :root{ --cyan:#33f2ff; --magenta:#ff33cc; --gold:#ffd23f; --bg:#05060c; --ink:#e8ecf4; --dim:#9aa3b8; }
-  *{ box-sizing:border-box; }
-  body{ margin:0; background:var(--bg); color:var(--ink);
-        font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; line-height:1.5;
-        background-image:linear-gradient(rgba(120,90,200,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(120,90,200,.06) 1px,transparent 1px);
-        background-size:46px 46px; }
-  .wrap{ max-width:980px; margin:0 auto; padding:0 22px; }
-  .mono{ font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
-  /* hero */
-  header{ text-align:center; padding:74px 22px 40px; }
-  header img.icon{ width:104px; height:104px; border-radius:24px; box-shadow:0 0 34px rgba(51,242,255,.34); }
-  h1{ font-family:ui-monospace,Menlo,monospace; font-weight:800; letter-spacing:2px;
-      font-size:clamp(34px,8vw,64px); margin:18px 0 6px; color:var(--cyan); text-shadow:0 0 30px rgba(51,242,255,.5); }
-  .tag{ color:var(--magenta); font-family:ui-monospace,monospace; font-size:clamp(14px,3.4vw,20px); margin:0 0 30px; }
-  .badge{ display:inline-flex; align-items:center; gap:10px; padding:14px 26px; border-radius:14px; text-decoration:none;
-          font-family:ui-monospace,monospace; font-weight:700; color:#04121a; background:var(--cyan);
-          box-shadow:0 0 24px rgba(51,242,255,.4); }
-  .badge.soon{ background:transparent; color:var(--cyan); border:1.6px solid var(--cyan); }
-  .sub{ color:var(--dim); font-size:13px; margin-top:12px; }
-  /* preview video */
-  .video{ display:flex; justify-content:center; padding:30px 0 6px; }
-  .video video{ width:min(78%,304px); border-radius:30px; border:1px solid rgba(51,242,255,.28);
-                box-shadow:0 0 50px rgba(51,242,255,.22),0 18px 60px rgba(0,0,0,.6); background:#05060c; }
-  /* shots */
-  .shots{ display:flex; gap:16px; justify-content:center; flex-wrap:wrap; padding:26px 0 8px; }
-  .shots img{ width:min(30%,220px); border-radius:18px; border:1px solid rgba(51,242,255,.18); box-shadow:0 10px 40px rgba(0,0,0,.5); }
-  /* sections */
-  section{ padding:42px 0; }
-  h2{ font-family:ui-monospace,Menlo,monospace; color:var(--cyan); letter-spacing:1px; font-size:22px; text-align:center; margin:0 0 26px; }
-  .grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:16px; }
-  .card{ background:rgba(255,255,255,.03); border:1px solid rgba(120,90,200,.22); border-radius:16px; padding:20px; }
-  .card h3{ margin:0 0 6px; font-family:ui-monospace,monospace; font-size:16px; color:var(--gold); }
-  .card p{ margin:0; color:var(--dim); font-size:14px; }
-  .pure{ text-align:center; color:var(--dim); font-size:15px; max-width:640px; margin:0 auto; }
-  .pure b{ color:var(--ink); }
-  footer{ text-align:center; padding:40px 22px 60px; border-top:1px solid rgba(120,90,200,.18); margin-top:30px; }
-  footer a{ color:var(--cyan); text-decoration:none; margin:0 10px; font-family:ui-monospace,monospace; }
-  footer .small{ color:var(--dim); font-size:12px; margin-top:14px; }
-</style>
+<meta name="twitter:image" content="https://jimmyrentmeester.nl/gridbreaker/assets/og.png?v=2">
+<link rel="stylesheet" href="assets/site.css?v=2">
 </head>
 <body>
-  <header>
-    <img class="icon" src="assets/icon.png" alt="GRID_BREAKER icon">
-    <h1>GRID_BREAKER</h1>
-    <p class="tag">// draw one line. break the core.</p>
+<canvas id="tunnel" aria-hidden="true"></canvas>
+<main>
+  <section class="band hero" data-tunnel="cyan"><div class="in">
     <div>
-      <a class="badge" href="https://apps.apple.com/app/id6779888720">▼ Download on the App Store</a>
+      <img class="icon" src="assets/icon.png?v=2" alt="" width="84" height="84">
+      <h1>GRID_<b>BREAKER</b></h1>
+      <p class="lead">Draw one line. Let go. Break the core.</p>
+      <a class="cta" href="https://apps.apple.com/app/id6779888720"><span>Get it on the App Store</span></a>
+      <p class="note">iPhone and iPad. Free, no ads, nothing to buy.</p>
     </div>
-    <div class="sub">iPhone &amp; iPad · Free · No ads · No tracking</div>
-  </header>
+    <video class="phone" src="assets/preview.mp4?v=2" poster="assets/preview-poster.jpg?v=2" autoplay muted loop playsinline preload="metadata" aria-label="A run of Breach: lines through the daemons, a broken core and Fever"></video>
+  </div></section>
 
-  <div class="wrap">
-    <div class="video">
-      <video src="assets/preview.mp4" poster="assets/preview-poster.jpg"
-             autoplay muted loop playsinline preload="metadata"></video>
+  <section class="band cyan" data-tunnel="cyan"><div class="in">
+    <h2>One move, all the way down</h2>
+    <p class="lead">Longer lines hit much harder, but holding on costs RAM. <b>And your RAM is always running out.</b></p>
+    <ol class="steps">
+      <li class="cyan"><img src="assets/step-draw.jpg" alt="A line through six daemons" width="720" height="704" loading="lazy"><h3>Draw</h3><p>Drag through the glowing daemons and steer around the red firewalls.</p></li>
+      <li class="gold"><img src="assets/step-release.jpg" alt="The line detonates, worth 653 damage" width="720" height="704" loading="lazy"><h3>Let go</h3><p>The whole line detonates into the core. Close a loop for a short circuit.</p></li>
+      <li class="magenta"><img src="assets/step-dive.jpg" alt="Three exploits to choose from after layer 3" width="720" height="704" loading="lazy"><h3>Dive</h3><p>Pick one of three exploits and fall a layer deeper. Twelve to stack, so no two runs grow the same way.</p></li>
+    </ol>
+  </div></section>
+
+  <section class="band magenta" data-tunnel="magenta"><div class="in">
+    <h2>Four megacorps. Four bosses.</h2>
+    <p class="lead">Takedown is the campaign: twelve jobs, each with its own rule. Every job you finish takes away one of the boss's defenses. Beat the boss and <b>steal its weapon</b>.</p>
+    <div class="bosses">
+        <div class="boss" style="--tint:#6db8ff"><img src="assets/boss-argus.jpg" alt="ARGUS, the boss of HALCYON" width="560" height="560" loading="lazy">
+          <div><h3>ARGUS</h3><p>HALCYON, surveillance</p></div></div>
+        <div class="boss" style="--tint:#66f266"><img src="assets/boss-hydra.jpg" alt="HYDRA, the boss of HELIX" width="560" height="560" loading="lazy">
+          <div><h3>HYDRA</h3><p>HELIX, living code</p></div></div>
+        <div class="boss" style="--tint:#ffc23d"><img src="assets/boss-midas.jpg" alt="MIDAS, the boss of AURUM" width="560" height="560" loading="lazy">
+          <div><h3>MIDAS</h3><p>AURUM, private banking</p></div></div>
+        <div class="boss" style="--tint:#bfe3ff"><img src="assets/boss-zero.jpg" alt="ZERO, the boss of KRYOS" width="560" height="560" loading="lazy">
+          <div><h3>ZERO</h3><p>KRYOS, cold storage</p></div></div>
     </div>
+  </div></section>
 
-    <div class="shots">
-      <img src="assets/shot-breach.jpg" alt="Breach: a line through six daemons, about to hit the core">
-      <img src="assets/shot-takedown.jpg" alt="Takedown: a boss fight from the campaign">
-      <img src="assets/shot-daily.jpg" alt="Daily hack: the rule of the day">
-    </div>
-
-    <section>
-      <h2>// ONE MOVE</h2>
-      <p class="pure">Drag through the glowing daemons, steer around the firewalls and let go. Your whole line
-      detonates into the data core. Break it, dive a layer deeper, install an exploit, go again.
-      Longer lines hit much harder, but holding on costs RAM, and <b>your RAM is always running out</b>.</p>
-    </section>
-
-    <section>
-      <h2>// WAYS IN</h2>
-      <div class="grid">
-        <div class="card"><h3>BREACH</h3><p>The main run. Twelve exploits to draft and stack, Fever when the heat bar is full, and a Warden on every fourth layer.</p></div>
-        <div class="card"><h3>TAKEDOWN</h3><p>A campaign against four megacorps: twelve jobs that each have their own rule, and four bosses. Every job takes away one of the boss's defenses.</p></div>
-        <div class="card"><h3>DAILY HACK</h3><p>One run a day, the same for everyone, with its own rule for every weekday.</p></div>
-        <div class="card"><h3>PROTOCOL AND CLASSIC</h3><p>A run of Takedown jobs with a new rule every layer, and the original tap mode.</p></div>
+  <section class="band gold" data-tunnel="gold"><div class="in split">
+    <img class="shot" src="assets/shot-fever.jpg" alt="Fever in a fight with a Warden" width="600" height="1304" loading="lazy">
+    <div>
+      <h2>Pick your way in</h2>
+      <div class="two">
+        <div class="panel cyan"><div><h3>Breach</h3><p>The main run. Fill the heat bar for Fever, and meet a Warden on every fourth layer. Modifiers make it harder and pay more.</p></div></div>
+        <div class="panel magenta"><div><h3>Daily hack</h3><p>One run a day, the same for everyone, with its own rule for every weekday.</p></div></div>
+        <div class="panel magenta"><div><h3>Protocol</h3><p>A run of Takedown jobs. A new rule every layer, and your RAM carries over.</p></div></div>
+        <div class="panel gold"><div><h3>Classic</h3><p>The original tap mode from version 1, still here.</p></div></div>
       </div>
-    </section>
+    </div>
+  </div></section>
 
-    <section>
-      <h2>// MAKE IT YOURS</h2>
-      <div class="grid">
-        <div class="card"><h3>CYBERDECK</h3><p>Earn Credits every run and buy permanent upgrades: a bigger RAM buffer, more RAM from every link, ghost charges, longer Fever.</p></div>
-        <div class="card"><h3>LOADOUT</h3><p>Try lines, daemon sets, cores and colors on a live board and wear them in every mode. Bought with Credits you earn or taken from a boss, never paid with money.</p></div>
-        <div class="card"><h3>GAME CENTER</h3><p>Leaderboards for Breach and the daily, and 49 achievements to chase. Optional.</p></div>
+  <section class="band cyan" data-tunnel="cyan"><div class="in">
+    <div class="split flip">
+      <div>
+        <h2>Make it yours</h2>
+        <p class="lead">Try lines, daemon sets, cores and colors on a live board, then wear them in every mode. You buy them with Credits you earn, or take them from a boss.</p>
+        <p class="lead">Credits also buy permanent <b>Cyberdeck</b> upgrades: a bigger RAM buffer, ghost charges, longer Fever.</p>
       </div>
-    </section>
+      <img class="shot" src="assets/shot-loadout.jpg" alt="The Loadout, with a live board to try a line on" width="600" height="1304" loading="lazy">
+    </div>
+    <div class="badges">
+      <img src="assets/badge-breach1.jpg" alt="" width="200" height="200" loading="lazy">
+      <img src="assets/badge-line12.jpg" alt="" width="200" height="200" loading="lazy">
+      <img src="assets/badge-loop50.jpg" alt="" width="200" height="200" loading="lazy">
+      <img src="assets/badge-clutch10.jpg" alt="" width="200" height="200" loading="lazy">
+      <img src="assets/badge-firstfever.jpg" alt="" width="200" height="200" loading="lazy">
+      <img src="assets/badge-argus.jpg" alt="" width="200" height="200" loading="lazy">
+      <img src="assets/badge-cores100.jpg" alt="" width="200" height="200" loading="lazy">
+      <img src="assets/badge-week.jpg" alt="" width="200" height="200" loading="lazy">
+      <img src="assets/badge-stars48.jpg" alt="" width="200" height="200" loading="lazy">
+      <img src="assets/badge-flatline.jpg" alt="" width="200" height="200" loading="lazy">
+      <img src="assets/badge-worstenemy.jpg" alt="" width="200" height="200" loading="lazy">
+      <img src="assets/badge-showoff.jpg" alt="" width="200" height="200" loading="lazy">
+    </div>
+    <p class="lead">49 achievements to chase, and leaderboards for Breach and the daily through Game Center. Optional, like everything that goes online.</p>
+  </div></section>
 
-    <section>
-      <h2>// BUILT RIGHT</h2>
-      <p class="pure"><b>Everything runs on your device.</b> No accounts, no ads, nothing to buy, no analytics, no tracking.
-      I collect nothing. Leaderboards are optional and go through Apple's Game Center, nowhere else.
-      Plays offline and honors Reduce Motion. One line. Make it a long one.</p>
-    </section>
-  </div>
-
-  <footer>
-    <a href="support.html">SUPPORT</a>
-    <a href="privacy.html">PRIVACY</a>
-    <a href="/">MADE BY JIMMY RENTMEESTER</a>
-    <div class="small">© 2026 Jimmy Rentmeester</div>
-  </footer>
+  <section class="band end cyan" data-tunnel="magenta"><div class="in">
+    <h2>Free. The whole game.</h2>
+    <p class="lead">No ads, nothing to buy, no account, no tracking. The game runs on your device, plays offline and respects Reduce Motion.</p>
+    <a class="cta" href="https://apps.apple.com/app/id6779888720"><span>Get it on the App Store</span></a>
+  </div></section>
+</main>
+<footer>
+  <a href="#">GRID_BREAKER</a><a href="support.html">Support</a><a href="privacy.html">Privacy</a><a href="/">Made by Jimmy Rentmeester</a>
+  <span>© 2026 Jimmy Rentmeester</span>
+</footer>
+<script src="assets/tunnel.js?v=2"></script>
 </body>
 </html>

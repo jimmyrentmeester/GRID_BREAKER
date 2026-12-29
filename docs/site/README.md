@@ -1,5 +1,8 @@
 # GRID_BREAKER — site (privacy + support pages)
 
+Look: `assets/site.css` (the app's NeonKit in CSS) and `assets/tunnel.js`. After a change to either, raise `?v=` in the three pages.
+The entry on the home page is in another repo; `docs/site-hub/update.py` brought it to 2.0.
+
 Static pages for the App Store **Privacy Policy URL** (required) and **Support URL**
 (required). No build step — plain HTML, self-contained.
 
