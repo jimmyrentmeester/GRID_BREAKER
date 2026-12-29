@@ -4,40 +4,25 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="canonical" href="https://jimmyrentmeester.nl/gridbreaker/privacy.html">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<title>GRID_BREAKER — Privacy Policy</title>
-<style>
-  :root { --cyan:#33f2ff; --magenta:#ff33cc; --bg:#05060c; --dim:#9aa3b2; }
-  * { box-sizing: border-box; }
-  body { margin:0; background:var(--bg); color:#e8ecf4; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; line-height:1.6;
-         background-image:linear-gradient(rgba(120,90,200,.06) 1px,transparent 1px),linear-gradient(90deg,rgba(120,90,200,.06) 1px,transparent 1px); background-size:42px 42px; }
-  .wrap { max-width:720px; margin:0 auto; padding:48px 22px 80px; }
-  h1 { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-weight:800; letter-spacing:1px; color:var(--cyan); text-shadow:0 0 18px rgba(51,242,255,.45); margin:0 0 6px; font-size:28px; }
-  .tag { color:var(--magenta); font-family:ui-monospace,monospace; font-size:13px; margin-bottom:28px; }
-  h2 { color:#fff; font-size:18px; margin:30px 0 8px; }
-  p, li { color:#cdd4e0; }
-  .lead { font-size:18px; color:#fff; }
-  a { color:var(--cyan); }
-  .card { background:rgba(255,255,255,.03); border:1px solid rgba(120,90,200,.3); border-radius:14px; padding:18px 20px; margin-top:18px; }
-  .foot { color:var(--dim); font-size:13px; margin-top:40px; }
-</style>
+<link rel="icon" href="assets/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="assets/touch-icon.png">
+<title>GRID_BREAKER: privacy policy</title>
+<meta name="theme-color" content="#05050d">
+<link rel="stylesheet" href="assets/site.css?v=2">
 </head>
 <body>
-  <div class="wrap">
-    <h1>GRID_BREAKER</h1>
-    <div class="tag">// privacy policy</div>
-
+<canvas id="tunnel" aria-hidden="true"></canvas>
+<main class="doc cyan" data-tunnel="cyan">
+    <a class="brand" href="./"><img src="assets/icon.png?v=2" alt="" width="48" height="48"><span>GRID_<b>BREAKER</b></span></a>
+    <h1>Privacy</h1>
     <p class="lead">GRID_BREAKER has no accounts, no analytics, no advertising and no
     tracking. I do not collect, receive or store any data about you. There is one thing
     that leaves your device, and only if you choose it: Game Center. It is explained below.</p>
 
-    <div class="card">
-      <h2>What the app stores</h2>
+    <div class="panel cyan"><div><h2>What the app stores</h2>
       <p>The game saves your <strong>settings, progress, high scores, credits, and
       cosmetics</strong> locally on your device only, using Apple’s standard on-device
-      storage (UserDefaults). This data is removed when you delete the app.</p>
-    </div>
+      storage (UserDefaults). This data is removed when you delete the app.</p></div></div>
 
     <h2>Game Center</h2>
     <p>GRID_BREAKER uses <strong>Apple’s Game Center</strong> for global leaderboards and
@@ -68,9 +53,12 @@
 
     <h2>Contact</h2>
     <p>Questions? Email <a href="mailto:madebyjire@icloud.com">madebyjire@icloud.com</a>.</p>
-
-    <div class="foot"><a href="index.html">← GRID_BREAKER home</a> ·
-    <a href="/">Jimmy Rentmeester</a> · Last updated 2026-07-22</div>
-  </div>
+    <p class="note">Last updated 2026-07-22</p>
+</main>
+<footer>
+  <a href="./">GRID_BREAKER</a><a href="support.html">Support</a><a href="privacy.html">Privacy</a><a href="/">Made by Jimmy Rentmeester</a>
+  <span>© 2026 Jimmy Rentmeester</span>
+</footer>
+<script src="assets/tunnel.js?v=2"></script>
 </body>
 </html>
